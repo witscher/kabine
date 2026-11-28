@@ -8,6 +8,7 @@ Format per entry: date, title, what changed and why, where in the code (file and
 
 ## Open
 
+- **2026-11-28 Fans "home games only": away games still show in the event list once they have started.** A fan who follows a team with "home games only" missed a running away game in the list (and later under "past"). `fanGames` takes `startedBefore` (the event list passes now): with home-only, away games stay out unless they started before it, so a running away game shows under "upcoming" (with live ticker) and afterwards under "past" with the result. The SQL always binds the flag and the time (`?5 = 0 OR is_home = 1 OR starts_at <= ?6`) so the parameter count is fixed. Calendar feed and fan pushes stay home games only. Test in `test/fans.test.ts`.
 Nothing open.
 
 ## Parked
