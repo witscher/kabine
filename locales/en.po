@@ -334,6 +334,10 @@ msgstr "Add organiser"
 msgid "School holidays and public holidays of your region are already there."
 msgstr "School holidays and public holidays of your region are already there."
 
+#: worker/routes/events.ts
+msgid "Only special events can change their teams."
+msgstr "Only special events can change their teams."
+
 #: modules/duties/app/approvals.tsx
 msgid "Go to the Helpers tab"
 msgstr "Go to the Helpers tab"
@@ -399,6 +403,10 @@ msgstr "Remove from the team"
 #: worker/routes/events.ts
 msgid "Start of play and venue come from the game schedule and cannot be changed here."
 msgstr "Start of play and venue come from the game schedule and cannot be changed here."
+
+#: src/event-teams.tsx
+msgid "Whoever has said yes through a removed team is told."
+msgstr "Whoever has said yes through a removed team is told."
 
 #: modules/fans/app/pages.tsx
 msgid "Settings as a fan"
@@ -2877,6 +2885,10 @@ msgstr "More events"
 msgid "valid until {until}"
 msgstr "valid until {until}"
 
+#: modules/fans/app/pages.tsx
+msgid "Messages about moved or cancelled games and entries in your calendar only for games at home. The event list shows all games."
+msgstr "Messages about moved or cancelled games and entries in your calendar only for games at home. The event list shows all games."
+
 #: src/pages/mail-settings.tsx
 msgid "Cloudflare Email Sending sends from an address of a domain in your Cloudflare account. It needs the Workers Paid plan; set up the domain under Email in the Cloudflare dashboard."
 msgstr "Cloudflare Email Sending sends from an address of a domain in your Cloudflare account. It needs the Workers Paid plan; set up the domain under Email in the Cloudflare dashboard."
@@ -3076,11 +3088,8 @@ msgstr "{created, plural, one {# team} other {# teams}}"
 msgid "Record who was there. Without an entry the response counts."
 msgstr "Record who was there. Without an entry the response counts."
 
-#: modules/handball4all/app/index.tsx
-msgid "The live ticker opens in a new window on handball4all."
-msgstr "The live ticker opens in a new window on handball4all."
-
 #: worker/domain/events.ts
+#: worker/routes/events.ts
 #: worker/routes/events.ts
 #: worker/routes/events.ts
 #: worker/routes/events.ts
@@ -4219,10 +4228,6 @@ msgstr "has access set up"
 msgid "Played"
 msgstr "Played"
 
-#: modules/handball4all/app/live.tsx
-msgid "Opening {title} …"
-msgstr "Opening {title} …"
-
 #: worker/routes/events.ts
 msgid "Registration per family: {title}"
 msgstr "Registration per family: {title}"
@@ -4278,6 +4283,8 @@ msgstr "There are votes already: an anonymous poll stays anonymous."
 #: modules/fans/app/pages.tsx
 #: modules/gameday/app/pages.tsx
 #: src/duty-blocks.tsx
+#: src/event-teams.tsx
+#: src/event-teams.tsx
 #: src/list-import.tsx
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
@@ -4354,10 +4361,6 @@ msgstr "Send test message"
 #: src/pages/admin.tsx
 msgid "Not active for over {staleDays} days"
 msgstr "Not active for over {staleDays} days"
-
-#: modules/handball4all/app/live.tsx
-msgid "Game report"
-msgstr "Game report"
 
 #: src/pages/event.tsx
 msgid "With \"Unexcused\", linked parents are told at once that their child did not arrive."
@@ -4696,6 +4699,10 @@ msgstr "no access yet"
 #: worker/lib/server-errors.ts
 msgid "Today ({day}) {count} unexpected server errors occurred in {club} so far, {overload} of them from overload (e.g. of the database). People only saw a general message."
 msgstr "Today ({day}) {count} unexpected server errors occurred in {club} so far, {overload} of them from overload (e.g. of the database). People only saw a general message."
+
+#: src/event-teams.tsx
+msgid "Newly selected teams see the event without a notification."
+msgstr "Newly selected teams see the event without a notification."
 
 #: modules/duties/worker/routes.ts
 msgid "You cannot sign up for this team."
@@ -7028,10 +7035,6 @@ msgstr "All votes are lost."
 msgid "Home games all day!"
 msgstr "Home games all day!"
 
-#: modules/handball4all/app/live.tsx
-msgid "The window was blocked. Please allow pop-ups for the app."
-msgstr "The window was blocked. Please allow pop-ups for the app."
-
 #: src/pages/event.tsx
 #: src/pages/event.tsx
 #: src/pages/event.tsx
@@ -8135,10 +8138,6 @@ msgstr "{count} without last name"
 msgid "Yes, via the same parent link of the team with their own access. Two parents can be linked per child."
 msgstr "Yes, via the same parent link of the team with their own access. Two parents can be linked per child."
 
-#: modules/fans/app/pages.tsx
-msgid "Of the teams you follow, only the games at home, also for messages and the calendar"
-msgstr "Of the teams you follow, only the games at home, also for messages and the calendar"
-
 #: modules/duties/worker/notify.ts
 msgid "{helped} of {total} in the team have helped already. If the others can do it, so can you! Give yourselves a nudge and sign up for a duty."
 msgstr "{helped} of {total} in the team have helped already. If the others can do it, so can you! Give yourselves a nudge and sign up for a duty."
@@ -8473,10 +8472,6 @@ msgstr "There is no live ticker for this game (yet). You will be taken to the te
 #: src/pages/admin.tsx
 msgid "{fullName} will then no longer be {memberRole} in {name}. The person is kept."
 msgstr "{fullName} will then no longer be {memberRole} in {name}. The person is kept."
-
-#: modules/handball4all/app/live.tsx
-msgid "Continue to handball4all"
-msgstr "Continue to handball4all"
 
 #: src/duty-blocks.tsx
 msgid "Only applies to this event."
@@ -9442,6 +9437,10 @@ msgstr "{rest} and {last}"
 msgid "Address copied."
 msgstr "Address copied."
 
+#: worker/routes/events.ts
+msgid "The event is cancelled."
+msgstr "The event is cancelled."
+
 #: src/pages/join.tsx
 msgid "Personal access"
 msgstr "Personal access"
@@ -9915,6 +9914,10 @@ msgstr "Who may take duties an admin approves, e.g. youth referees"
 #: worker/routes/events.ts
 msgid "Only special events have organisers."
 msgstr "Only special events have organisers."
+
+#: worker/routes/events.ts
+msgid "{label} on {date} no longer includes your team. A yes given for it no longer counts."
+msgstr "{label} on {date} no longer includes your team. A yes given for it no longer counts."
 
 #: worker/routes/season.ts
 msgid "There is already an upcoming season."
@@ -10403,10 +10406,6 @@ msgstr "plays in {teams}: add under “From another team”, skipped here"
 #: src/pages/team.tsx
 msgid "Team {level}"
 msgstr "Team {level}"
-
-#: modules/handball4all/app/live.tsx
-msgid "Live ticker"
-msgstr "Live ticker"
 
 #: src/pages/fixture-sync.tsx
 #: src/pages/games.tsx
@@ -11853,6 +11852,10 @@ msgstr "Use the sport's age groups?"
 msgid "Kabine is free software under the AGPL-3.0 licence. <0>Source code</0>"
 msgstr "Kabine is free software under the AGPL-3.0 licence. <0>Source code</0>"
 
+#: modules/fans/app/pages.tsx
+msgid "Notifications and calendar only for home games"
+msgstr "Notifications and calendar only for home games"
+
 #: modules/carpools/app/card.tsx
 msgid "Needed: {needed}"
 msgstr "Needed: {needed}"
@@ -12979,6 +12982,7 @@ msgid "{done} done, {planned} signed up for upcoming events"
 msgstr "{done} done, {planned} signed up for upcoming events"
 
 #: worker/routes/events.ts
+#: worker/routes/events.ts
 msgid "Please choose at least one team."
 msgstr "Please choose at least one team."
 
@@ -13099,10 +13103,6 @@ msgstr "Lift cancelled"
 #: worker/routes/feedback.ts
 msgid "Admin"
 msgstr "Admin"
-
-#: modules/fans/app/pages.tsx
-msgid "Home games only"
-msgstr "Home games only"
 
 #: src/pages/join.tsx
 msgid "has access already"
@@ -13507,6 +13507,10 @@ msgstr "New start of play: {date}, {time}."
 msgid "Photo: {name}"
 msgstr "Photo: {name}"
 
+#: src/pages/audit.tsx
+msgid "{who} changed the teams of {label}: {teams}"
+msgstr "{who} changed the teams of {label}: {teams}"
+
 #: src/pages/team.tsx
 msgid "From another team"
 msgstr "From another team"
@@ -13786,6 +13790,7 @@ msgstr "{date}, {time}, {place}. The coach will announce the squad."
 
 #: modules/polls/worker/routes.ts
 #: modules/polls/worker/routes.ts
+#: worker/routes/events.ts
 #: worker/routes/plans.ts
 msgid "Unknown team."
 msgstr "Unknown team."
@@ -14955,6 +14960,10 @@ msgstr "This template does not exist."
 msgid "just now"
 msgstr "just now"
 
+#: worker/routes/events.ts
+msgid "An event for the whole club already includes every team."
+msgstr "An event for the whole club already includes every team."
+
 #: src/pages/club-settings.tsx
 msgid "For school holidays and public holidays."
 msgstr "For school holidays and public holidays."
@@ -15040,6 +15049,10 @@ msgstr "Special events and own games"
 #: modules/duties/app/approvals.tsx
 msgid "Who is approved?"
 msgstr "Who is approved?"
+
+#: worker/routes/events.ts
+msgid "No longer invited: {label}"
+msgstr "No longer invited: {label}"
 
 #: modules/duties/module.ts
 msgid "Parents or players sign up for duties at games and special events (cake, timekeeping, washing shirts)."

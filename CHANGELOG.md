@@ -6,6 +6,9 @@ Changes that are merged but not released yet go under *Unreleased*, one line eac
 
 ## Unreleased
 
+- Special events: admins can change the teams and groups of a special event afterwards in its edit sheet (until it starts, not for club-wide events). Newly added teams see it without a push; whoever had said yes through a removed team is told "No longer invited". Logged in the protocol.
+- Fans module: the event list always shows all games of the teams you follow, away games too. The switch on *Profile → Fan of …* is now *Notifications and calendar only for home games* and only filters the push and the calendar.
+- handball4all: the live ticker and the game report open in the same window instead of a window opened beforehand, which stayed blank in the installed app on some Android phones. The installed app shows the page with a close button; in a browser "back" returns to the app.
 ## v1.0.0
 
 The first stable release, shaped by a lot of feedback from coaches, players and parents who use Kabine every week.

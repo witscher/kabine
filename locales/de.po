@@ -363,6 +363,11 @@ msgid "School holidays and public holidays of your region are already there."
 msgstr "Schulferien und Feiertage deiner Region sind schon eingetragen."
 
 # ai
+#: worker/routes/events.ts
+msgid "Only special events can change their teams."
+msgstr "Nur bei Sonderterminen lassen sich die Mannschaften ändern."
+
+# ai
 #: modules/duties/app/approvals.tsx
 msgid "Go to the Helpers tab"
 msgstr "Zum Reiter Helfer"
@@ -436,6 +441,11 @@ msgstr "Aus der Mannschaft entfernen"
 #: worker/routes/events.ts
 msgid "Start of play and venue come from the game schedule and cannot be changed here."
 msgstr "Spielbeginn und Spielort kommen aus dem Spielplan und lassen sich hier nicht ändern."
+
+# ai
+#: src/event-teams.tsx
+msgid "Whoever has said yes through a removed team is told."
+msgstr "Wer über eine entfernte Mannschaft schon dabei ist, bekommt Bescheid."
 
 # ai
 #: modules/fans/app/pages.tsx
@@ -3156,6 +3166,11 @@ msgid "valid until {until}"
 msgstr "gültig bis {until}"
 
 # ai
+#: modules/fans/app/pages.tsx
+msgid "Messages about moved or cancelled games and entries in your calendar only for games at home. The event list shows all games."
+msgstr "Bescheid bei Verlegung oder Absage und Einträge in deinem Kalender nur für Heimspiele. In der Terminübersicht siehst du alle Spiele."
+
+# ai
 #: src/pages/mail-settings.tsx
 msgid "Cloudflare Email Sending sends from an address of a domain in your Cloudflare account. It needs the Workers Paid plan; set up the domain under Email in the Cloudflare dashboard."
 msgstr "Cloudflare Email Sending versendet von einer Adresse einer Domain in eurem Cloudflare-Konto. Es braucht den Workers-Paid-Tarif; richte die Domain im Cloudflare-Dashboard unter Email ein."
@@ -3382,11 +3397,8 @@ msgstr "{created, plural, one {# Mannschaft} other {# Mannschaften}}"
 msgid "Record who was there. Without an entry the response counts."
 msgstr "Trag ein, wer da war. Ohne Eintrag zählt die Rückmeldung."
 
-#: modules/handball4all/app/index.tsx
-msgid "The live ticker opens in a new window on handball4all."
-msgstr "Der Liveticker öffnet sich in einem neuen Fenster bei handball4all."
-
 #: worker/domain/events.ts
+#: worker/routes/events.ts
 #: worker/routes/events.ts
 #: worker/routes/events.ts
 #: worker/routes/events.ts
@@ -4652,10 +4664,6 @@ msgstr "hat einen Zugang"
 msgid "Played"
 msgstr "Gespielt"
 
-#: modules/handball4all/app/live.tsx
-msgid "Opening {title} …"
-msgstr "{title} wird geöffnet …"
-
 # ai
 #: worker/routes/events.ts
 msgid "Registration per family: {title}"
@@ -4719,6 +4727,8 @@ msgstr "Es gibt schon Stimmen: Eine anonyme Umfrage bleibt anonym."
 #: modules/fans/app/pages.tsx
 #: modules/gameday/app/pages.tsx
 #: src/duty-blocks.tsx
+#: src/event-teams.tsx
+#: src/event-teams.tsx
 #: src/list-import.tsx
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
@@ -4802,10 +4812,6 @@ msgstr "Test-SMS schicken"
 #: src/pages/admin.tsx
 msgid "Not active for over {staleDays} days"
 msgstr "Über {staleDays} Tage nicht aktiv"
-
-#: modules/handball4all/app/live.tsx
-msgid "Game report"
-msgstr "Spielbericht"
 
 # ai
 #: src/pages/event.tsx
@@ -5188,6 +5194,11 @@ msgstr "noch kein Zugang"
 #: worker/lib/server-errors.ts
 msgid "Today ({day}) {count} unexpected server errors occurred in {club} so far, {overload} of them from overload (e.g. of the database). People only saw a general message."
 msgstr "Heute ({day}) sind in {club} bisher {count} unerwartete Serverfehler aufgetreten, davon {overload} durch Überlast (z. B. der Datenbank). Nutzer haben dabei nur eine allgemeine Meldung gesehen."
+
+# ai
+#: src/event-teams.tsx
+msgid "Newly selected teams see the event without a notification."
+msgstr "Neu ausgewählte Mannschaften sehen den Termin ohne Benachrichtigung."
 
 #: modules/duties/worker/routes.ts
 msgid "You cannot sign up for this team."
@@ -7779,10 +7790,6 @@ msgstr "Alle Stimmen gehen verloren."
 msgid "Home games all day!"
 msgstr "Den ganzen Tag Heimspiele!"
 
-#: modules/handball4all/app/live.tsx
-msgid "The window was blocked. Please allow pop-ups for the app."
-msgstr "Das Fenster wurde blockiert. Bitte Pop-ups für die App erlauben."
-
 # ai
 #: src/pages/event.tsx
 #: src/pages/event.tsx
@@ -9014,11 +9021,6 @@ msgid "Yes, via the same parent link of the team with their own access. Two pare
 msgstr "Ja, über denselben Elternlink der Mannschaft mit eigenem Zugang. Pro Kind können zwei Elternteile verknüpft sein."
 
 # ai
-#: modules/fans/app/pages.tsx
-msgid "Of the teams you follow, only the games at home, also for messages and the calendar"
-msgstr "Von den Mannschaften, denen du folgst, nur die Heimspiele, auch bei Benachrichtigungen und im Kalender"
-
-# ai
 #: modules/duties/worker/notify.ts
 msgid "{helped} of {total} in the team have helped already. If the others can do it, so can you! Give yourselves a nudge and sign up for a duty."
 msgstr "{helped} von {total} aus der Mannschaft haben schon geholfen. Was die anderen schaffen, schafft ihr auch! Gebt euch einen Ruck und tragt euch für einen Dienst ein."
@@ -9385,10 +9387,6 @@ msgstr "Den Liveticker zu diesem Spiel gibt es (noch) nicht. Du kommst zur Seite
 #: src/pages/admin.tsx
 msgid "{fullName} will then no longer be {memberRole} in {name}. The person is kept."
 msgstr "{fullName} ist danach nicht mehr {memberRole} in {name}. Die Person bleibt erhalten."
-
-#: modules/handball4all/app/live.tsx
-msgid "Continue to handball4all"
-msgstr "Weiter zu handball4all"
 
 #: src/duty-blocks.tsx
 msgid "Only applies to this event."
@@ -10445,6 +10443,11 @@ msgstr "{rest} und {last}"
 msgid "Address copied."
 msgstr "Adresse kopiert."
 
+# ai
+#: worker/routes/events.ts
+msgid "The event is cancelled."
+msgstr "Der Termin ist abgesagt."
+
 #: src/pages/join.tsx
 msgid "Personal access"
 msgstr "Persönlicher Zugang"
@@ -10959,6 +10962,11 @@ msgstr "Wer Dienste mit Freigabe übernehmen darf, z. B. Jugendschiedsrichter"
 #: worker/routes/events.ts
 msgid "Only special events have organisers."
 msgstr "Organisatoren gibt es nur bei Sonderterminen."
+
+# ai
+#: worker/routes/events.ts
+msgid "{label} on {date} no longer includes your team. A yes given for it no longer counts."
+msgstr "{label} am {date} gilt nicht mehr für eure Mannschaft. Eine Zusage dafür ist damit hinfällig."
 
 #: worker/routes/season.ts
 msgid "There is already an upcoming season."
@@ -11492,10 +11500,6 @@ msgstr "spielt in {teams}: unter „Aus anderer Mannschaft“ aufnehmen, wird hi
 #: src/pages/team.tsx
 msgid "Team {level}"
 msgstr "{level}. Mannschaft"
-
-#: modules/handball4all/app/live.tsx
-msgid "Live ticker"
-msgstr "Liveticker"
 
 #: src/pages/fixture-sync.tsx
 #: src/pages/games.tsx
@@ -13102,6 +13106,11 @@ msgstr "Altersklassen der Sportart übernehmen?"
 msgid "Kabine is free software under the AGPL-3.0 licence. <0>Source code</0>"
 msgstr "Kabine ist freie Software unter der Lizenz AGPL-3.0. <0>Quellcode</0>"
 
+# ai
+#: modules/fans/app/pages.tsx
+msgid "Notifications and calendar only for home games"
+msgstr "Benachrichtigungen und Kalender nur bei Heimspielen"
+
 #: modules/carpools/app/card.tsx
 msgid "Needed: {needed}"
 msgstr "Gesucht: {needed}"
@@ -14341,6 +14350,7 @@ msgid "{done} done, {planned} signed up for upcoming events"
 msgstr "{done} erledigt, {planned} eingetragen für kommende Termine"
 
 #: worker/routes/events.ts
+#: worker/routes/events.ts
 msgid "Please choose at least one team."
 msgstr "Bitte wähle mindestens eine Mannschaft."
 
@@ -14468,11 +14478,6 @@ msgstr "Mitfahrt abgesagt"
 #: worker/routes/feedback.ts
 msgid "Admin"
 msgstr "Admin"
-
-# ai
-#: modules/fans/app/pages.tsx
-msgid "Home games only"
-msgstr "Nur Heimspiele"
 
 #: src/pages/join.tsx
 msgid "has access already"
@@ -14916,6 +14921,11 @@ msgstr "Neuer Spielbeginn: {date}, {time} Uhr."
 msgid "Photo: {name}"
 msgstr "Foto: {name}"
 
+# ai
+#: src/pages/audit.tsx
+msgid "{who} changed the teams of {label}: {teams}"
+msgstr "{who} hat die Mannschaften von {label} geändert: {teams}"
+
 #: src/pages/team.tsx
 msgid "From another team"
 msgstr "Aus anderer Mannschaft"
@@ -15230,6 +15240,7 @@ msgstr "{date}, {time}, {place}. Den Kader gibt der Trainer bekannt."
 
 #: modules/polls/worker/routes.ts
 #: modules/polls/worker/routes.ts
+#: worker/routes/events.ts
 #: worker/routes/plans.ts
 msgid "Unknown team."
 msgstr "Unbekannte Mannschaft."
@@ -16508,6 +16519,11 @@ msgid "just now"
 msgstr "gerade eben"
 
 # ai
+#: worker/routes/events.ts
+msgid "An event for the whole club already includes every team."
+msgstr "Ein Termin für den ganzen Verein gilt schon für alle Mannschaften."
+
+# ai
 #: src/pages/club-settings.tsx
 msgid "For school holidays and public holidays."
 msgstr "Für Schulferien und Feiertage."
@@ -16602,6 +16618,11 @@ msgstr "Sondertermine und eigene Spiele"
 #: modules/duties/app/approvals.tsx
 msgid "Who is approved?"
 msgstr "Wer wird freigegeben?"
+
+# ai
+#: worker/routes/events.ts
+msgid "No longer invited: {label}"
+msgstr "Nicht mehr eingeladen: {label}"
 
 # ai
 #: modules/duties/module.ts

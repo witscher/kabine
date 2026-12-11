@@ -1416,7 +1416,7 @@ test("Export: Datenschutzhinweis vor dem Download", async () => {
   expect((await download).suggestedFilename()).toMatch(/^kabine-export.*\.json$/);
 });
 
-test("Liveticker und Spielbericht: erst beim Antippen ein Abruf, Seite öffnet im neuen Fenster ohne Referrer", async () => {
+test("Liveticker und Spielbericht: erst beim Antippen ein Abruf, Seite öffnet im selben Fenster ohne Referrer", async () => {
   const { page } = coach;
   // Spiel, das vor 30 Minuten angepfiffen wurde, über den normalen Import anlegen
   const berlin = (minutesAgo: number) =>
@@ -1473,13 +1473,18 @@ test("Liveticker und Spielbericht: erst beim Antippen ein Abruf, Seite öffnet i
   // Ohne Antippen kein Abruf bei handball4all
   expect(h4aRequests).toEqual([]);
 
-  const popup = page.waitForEvent("popup");
+  const popups: string[] = [];
+  page.on("popup", (p) => popups.push(p.url()));
   await card.getByRole("button", { name: "Liveticker bei handball4all" }).click();
-  const w = await popup;
-  await w.waitForURL("https://spo.handball4all.de/service/ticker/index.html?token=abc123def4567890abc123def4567890");
-  expect(h4aRequests).toEqual(["https://spo.handball4all.de/service/if_g_json.php?cmd=ps&og=216&cl=555&ct=999"]);
+  // In the same window, without a blank window beforehand (that one stayed at about:blank on Android)
+  await page.waitForURL("https://spo.handball4all.de/service/ticker/index.html?token=abc123def4567890abc123def4567890");
+  // One fetch of the schedule, then the ticker page itself
+  expect(h4aRequests).toEqual([
+    "https://spo.handball4all.de/service/if_g_json.php?cmd=ps&og=216&cl=555&ct=999",
+    "https://spo.handball4all.de/service/ticker/index.html?token=abc123def4567890abc123def4567890",
+  ]);
   expect(tickerReferers).toEqual([undefined]);
-  await w.close();
+  await page.goBack();
   // Das beendete Spiel steht nicht mehr als „läuft gerade“
   await expect(card).not.toContainText("SG Beispielstadt");
 
@@ -1496,13 +1501,15 @@ test("Liveticker und Spielbericht: erst beim Antippen ein Abruf, Seite öffnet i
   await expect(table.getByRole("row", { name: /SV Musterstadt/ })).toHaveClass("own");
   await expect(table).toContainText("Testliga · Stand");
   expect(h4aRequests).toEqual([]);
-  const popup2 = page.waitForEvent("popup");
   await page.getByRole("button", { name: "Spielbericht bei handball4all" }).click();
-  const r = await popup2;
-  await r.waitForURL("https://spo.handball4all.de/misc/sboPublicReports.php?sGID=4242");
-  expect(h4aRequests).toEqual(["https://spo.handball4all.de/service/if_g_json.php?cmd=ps&og=216&cl=555&ct=999"]);
+  await page.waitForURL("https://spo.handball4all.de/misc/sboPublicReports.php?sGID=4242");
+  expect(h4aRequests).toEqual([
+    "https://spo.handball4all.de/service/if_g_json.php?cmd=ps&og=216&cl=555&ct=999",
+    "https://spo.handball4all.de/misc/sboPublicReports.php?sGID=4242",
+  ]);
   expect(reportReferers).toEqual([undefined]);
-  await r.close();
+  expect(popups).toEqual([]);
+  await page.goto("/");
   await ctx.unroute("https://spo.handball4all.de/misc/sboPublicReports.php*");
   await ctx.unroute("https://spo.handball4all.de/service/if_g_json.php*");
   await ctx.unroute("https://spo.handball4all.de/service/ticker/**");
@@ -1681,6 +1688,21 @@ test("Termin anlegen: Trainer wählt Spiel, Admin findet Sondertermine unter Ver
   await sheet.getByLabel("Beginn").fill("15:30");
   await sheet.getByRole("button", { name: "Speichern und informieren" }).click();
   await expect(a.getByText(/15:30/).first()).toBeVisible();
+  // The admin adds a team afterwards and takes it out again
+  await a.getByRole("button", { name: "Bearbeiten", exact: true }).click();
+  const chips = sheet.getByRole("group", { name: "Mannschaften" });
+  const extra = chips.locator('button[aria-pressed="false"]').first();
+  const extraName = (await extra.innerText()).trim();
+  await extra.click();
+  await expect(chips.getByRole("button", { name: extraName, exact: true })).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await a.getByRole("button", { name: "Bearbeiten", exact: true }).click();
+  await expect(chips.getByRole("button", { name: extraName, exact: true })).toHaveAttribute("aria-pressed", "true");
+  await chips.getByRole("button", { name: extraName, exact: true }).click();
+  await expect(sheet.getByText("Wer über eine entfernte Mannschaft schon dabei ist")).toBeVisible();
+  await sheet.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
 
   // Trainer: Liste unter Team → Termine
   await page.goto("/team/1");
@@ -2761,6 +2783,8 @@ test("Fans: Spielerin folgt einer anderen Mannschaft, sieht deren Spiel unter de
   await page.goto("/profil");
   await page.getByRole("link", { name: /Fan von/ }).click();
   await expect(page).toHaveURL(/\/profil\/fan$/);
+  // "Home games only" applies to push and calendar only (the event list shows every game)
+  await expect(page.getByRole("switch", { name: /^Benachrichtigungen und Kalender nur bei Heimspielen/ })).toBeVisible();
   // Own team fixed, the other one with a star
   await expect(page.getByRole("button", { name: "wT folgen" })).toHaveCount(0);
   const star = page.getByRole("button", { name: "wF folgen" });
