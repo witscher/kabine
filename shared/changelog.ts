@@ -35,6 +35,24 @@ export interface CoachNote {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: "1.0.1",
+    date: "2026-12-11",
+    items: () => [
+      everyone(t`Tap the venue of an event for your map app, Google Maps or to copy the address with the venue name.`),
+      everyone(t`The large card of the next event opens with a tap anywhere on it; games have a dark card.`),
+      everyone(t`Helpers see an info text from the coach (meeting point, what to bring) in their duty.`),
+      everyone(t`Fans see all games of the teams they follow; "home games only" now applies to notifications and calendar.`),
+      t`Helpers can be added after the event, and the event page keeps showing who helped.`,
+      t`Admins can change the teams of a special event afterwards.`,
+      t`Update notices now work: from this version on, admins learn about new versions in the app.`,
+    ],
+    coaches: () => [
+      {
+        text: t`Under Manage duties you can now write an info for the helpers (meeting point, what to bring). It is saved without a notification; the helpers see it in their duty.`,
+      },
+    ],
+  },
+  {
     version: "1.0.0",
     date: "2026-11-28",
     items: () => [

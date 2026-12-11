@@ -3049,6 +3049,11 @@ msgid "Without teams there is nothing to coach yet; you can assign coaches later
 msgstr "Ohne Mannschaften gibt es noch nichts zu trainieren; Trainer ordnest du später unter Verwaltung → Mannschaften zu."
 
 # ai
+#: shared/changelog.ts
+msgid "Helpers can be added after the event, and the event page keeps showing who helped."
+msgstr "Helfer lassen sich nach dem Termin nachtragen, und die Terminseite zeigt weiter, wer geholfen hat."
+
+# ai
 #: modules/polls/app/help.ts
 #: modules/polls/app/pages.tsx
 msgid "One vote per family"
@@ -4305,6 +4310,11 @@ msgid "Please choose"
 msgstr "Bitte wählen"
 
 # ai
+#: shared/changelog.ts
+msgid "Admins can change the teams of a special event afterwards."
+msgstr "Admins können die Mannschaften eines Sondertermins nachträglich ändern."
+
+# ai
 #: src/pages/club-settings.tsx
 msgid "State or region"
 msgstr "Bundesland oder Region"
@@ -4926,6 +4936,11 @@ msgstr "bei {opponent}"
 msgctxt "league table"
 msgid "Pos."
 msgstr "Pl."
+
+# ai
+#: shared/changelog.ts
+msgid "Fans see all games of the teams they follow; \"home games only\" now applies to notifications and calendar."
+msgstr "Fans sehen alle Spiele der Mannschaften, denen sie folgen; „nur Heimspiele“ gilt jetzt für Benachrichtigungen und Kalender."
 
 # ai
 #: modules/polls/shared/order-export.ts
@@ -6538,6 +6553,11 @@ msgstr "Auswahl"
 #: src/news.tsx
 msgid "For coaches"
 msgstr "Für Trainer"
+
+# ai
+#: shared/changelog.ts
+msgid "Helpers see an info text from the coach (meeting point, what to bring) in their duty."
+msgstr "Helfer sehen in ihrem Dienst eine Info des Trainers (Treffpunkt, was mitzubringen ist)."
 
 #: src/pages/join.tsx
 msgid "{count, plural, one {{names} is now linked to your access.} other {{names} are now linked to your access.}}"
@@ -10027,6 +10047,11 @@ msgstr "Ungültige Anfrage."
 msgid "The group's chat and special events are deleted. The people are kept."
 msgstr "Chat und Sondertermine der Gruppe werden gelöscht. Die Personen bleiben erhalten."
 
+# ai
+#: shared/changelog.ts
+msgid "Under Manage duties you can now write an info for the helpers (meeting point, what to bring). It is saved without a notification; the helpers see it in their duty."
+msgstr "Unter Dienste verwalten kannst du jetzt eine Info für die Helfer schreiben (Treffpunkt, was mitzubringen ist). Sie wird ohne Benachrichtigung gespeichert; die Helfer sehen sie in ihrem Dienst."
+
 #: src/faq.tsx
 msgid "If that does not work and you have stored an e-mail address, use <0>Code by e-mail</0>. Otherwise your coach sends you a personal link (valid for 7 days, single use) to set up a new passkey. For children, the parents can also do this under <1>Profile → Child</1>."
 msgstr "Klappt das nicht und du hast eine E-Mail-Adresse hinterlegt, nimm <0>Code per E-Mail</0>. Sonst schickt dir dein Trainer einen persönlichen Link (7 Tage gültig, einmal nutzbar), damit richtest du einen neuen Passkey ein. Bei Kindern können das auch die Eltern unter <1>Profil → Kind</1>."
@@ -10644,6 +10669,11 @@ msgstr "Ein Ferienplan gilt nur in seinem Zeitraum und hat dort Vorrang vor dem 
 #: modules/duties/app/admin.tsx
 msgid "approved by an admin"
 msgstr "Freigabe durch einen Admin"
+
+# ai
+#: shared/changelog.ts
+msgid "Update notices now work: from this version on, admins learn about new versions in the app."
+msgstr "Update-Hinweise funktionieren jetzt: Ab dieser Version erfahren Admins in der App von neuen Versionen."
 
 #: src/pages/home.tsx
 msgid "Hello {firstName}"
@@ -14052,6 +14082,11 @@ msgstr "Alle sofort benachrichtigen"
 msgid "From lower-ranked teams of the same age class and the next younger youth team."
 msgstr "Aus nachrangigen Mannschaften derselben Altersklasse und der nächstjüngeren Jugend."
 
+# ai
+#: shared/changelog.ts
+msgid "The large card of the next event opens with a tap anywhere on it; games have a dark card."
+msgstr "Die große Karte des nächsten Termins öffnet sich beim Tippen irgendwo darauf; Spiele haben eine dunkle Karte."
+
 #: src/pages/admin.tsx
 msgid "Oldest year of birth"
 msgstr "Ältester Jahrgang"
@@ -14440,6 +14475,11 @@ msgstr "Gesichter für Ergebnisse, Bilder für Heimspieltage"
 #: modules/duties/app/stats.tsx
 msgid "{done} done, {planned} signed up for upcoming events"
 msgstr "{done} erledigt, {planned} eingetragen für kommende Termine"
+
+# ai
+#: shared/changelog.ts
+msgid "Tap the venue of an event for your map app, Google Maps or to copy the address with the venue name."
+msgstr "Tippe auf den Ort eines Termins für deine Karten-App, Google Maps oder um die Adresse mit Hallennamen zu kopieren."
 
 #: worker/routes/events.ts
 #: worker/routes/events.ts
