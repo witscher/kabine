@@ -1,12 +1,11 @@
-// handball4all links of a game: live ticker while it is played, afterwards the game report, in a new window. Only when tapped
-// does the app fetch the team's fixture list once (from the device, without cookies and
+// handball4all links of a game: live ticker while it is played, afterwards the game report, in the same window. Only when
+// tapped does the app fetch the team's fixture list once (from the device, without cookies and
 // referrer), read the game's ticker key or report number from it and open the page.
 // No regular polling, nothing is stored (club decision, 11.10.2026).
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "preact/hooks";
 import type { GameRef } from "../../../shared/types";
-import { currentLocale } from "../../../src/i18n";
 import { Icon } from "../../../src/icons";
 import { toast } from "../../../src/ui";
 
@@ -55,44 +54,33 @@ async function fetchGame(event: GameRef): Promise<H4aGame | null> {
   }
 }
 
-/** Navigate within the new window so handball4all sees no referrer from the app. Without a target only the note. */
-function navigate(w: Window, url: string | null, note: string | null) {
-  const d = w.document;
-  d.body.textContent = "";
-  if (note) {
-    const p = d.createElement("p");
-    p.textContent = note;
-    d.body.appendChild(p);
-  }
-  if (!url) return;
-  const a = d.createElement("a");
+/**
+ * Leave for handball4all in the same window, through a link with rel=noreferrer, so handball4all sees no referrer from
+ * the app. No new window: in the installed app on Android a window opened beforehand stays blank (about:blank), and
+ * after the fetch browsers block a new window as a pop-up. The installed app shows the external page in its own view
+ * with a close button; in a browser tab "back" returns to the app.
+ */
+function leaveTo(url: string) {
+  const a = document.createElement("a");
   a.href = url;
   a.rel = "noreferrer";
-  a.textContent = t`Continue to handball4all`;
-  d.body.appendChild(a);
-  if (!note) a.click();
-  else w.setTimeout(() => a.click(), 2500);
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }
 
-/** Open the window right on tap (otherwise browsers block it as a pop-up), then load the target. */
-function useH4aWindow(title: string, resolve: (g: H4aGame | null) => { url: string | null; note: string | null }) {
+/** On tap fetch the fixture list once, then go to the page on handball4all; without a target only the note. */
+function useH4aLink(resolve: (g: H4aGame | null) => { url: string | null; note: string | null }) {
   const [busy, setBusy] = useState(false);
   const open = async (event: GameRef) => {
-    const w = window.open("", "_blank");
-    if (!w) {
-      toast(t`The window was blocked. Please allow pop-ups for the app.`, "error");
-      return;
-    }
-    w.opener = null;
-    const opening = t`Opening ${title} …`;
-    w.document.write(
-      `<!doctype html><html lang="${currentLocale()}"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head><body style="font-family:system-ui,sans-serif;padding:24px;line-height:1.5"><p>${opening}</p></body></html>`,
-    );
-    w.document.close();
     setBusy(true);
     try {
       const { url, note } = resolve(await fetchGame(event));
-      navigate(w, url, note);
+      if (note) toast(note);
+      if (!url) return;
+      // With a note, wait a moment so it can be read
+      if (note) await new Promise((r) => setTimeout(r, 2500));
+      leaveTo(url);
     } finally {
       setBusy(false);
     }
@@ -100,9 +88,9 @@ function useH4aWindow(title: string, resolve: (g: H4aGame | null) => { url: stri
   return { busy, open };
 }
 
-/** Button to the live ticker; opens a new window right away and forwards it to the ticker page. */
+/** Button to the live ticker: fetches the ticker key on tap and opens the ticker page. */
 export function LiveTickerLink({ event }: { event: GameRef }) {
-  const { busy, open } = useH4aWindow(t`Live ticker`, (g) => {
+  const { busy, open } = useH4aLink((g) => {
     const url = tickerUrl(g);
     return url
       ? { url, note: null }
@@ -118,7 +106,7 @@ export function LiveTickerLink({ event }: { event: GameRef }) {
 
 /** Button to the game report; handball4all publishes it about 20 to 30 minutes after the final whistle. */
 export function GameReportLink({ event }: { event: GameRef }) {
-  const { busy, open } = useH4aWindow(t`Game report`, (g) => {
+  const { busy, open } = useH4aLink((g) => {
     const url = reportUrl(g);
     return url ? { url, note: null } : { url: null, note: t`The game report has not been published yet. handball4all usually puts it online 20 to 30 minutes after the final whistle. Please try again later.` };
   });
