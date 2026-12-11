@@ -32,6 +32,9 @@ function fakeFetch(body: unknown, status = 200) {
   const seen: Seen[] = [];
   const fetcher = (async (url: string, init?: RequestInit) => {
     seen.push({ url: String(url), init });
+    // The Workers runtime checks the options like fetch does (redirect "error" needs a compatibility flag and
+    // made every real check fail while this fake answered)
+    new Request(String(url), init);
     return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   }) as unknown as typeof fetch;
   return { fetcher, seen };

@@ -77,7 +77,9 @@ export async function fetchReleaseFeed(fetcher: typeof fetch = fetch): Promise<R
     const res = await fetcher(RELEASES_URL, {
       headers: { accept: "application/json", "user-agent": `Kabine/${KABINE_VERSION}` },
       signal: AbortSignal.timeout(TIMEOUT_MS),
-      redirect: "error",
+      // "manual", not "error": the Workers runtime rejects "error" without the fetch_redirect_error flag, so every
+      // check failed. A redirect is a 3xx here, which is not ok, so it is still never followed.
+      redirect: "manual",
     });
     if (!res.ok) return null;
     return parseReleaseFeed(await res.json());
