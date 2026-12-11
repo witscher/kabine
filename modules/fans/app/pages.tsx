@@ -44,12 +44,11 @@ export function FollowPage() {
           <ul class="list" aria-label={t`Settings as a fan`}>
             <li>
               <SwitchRow
-                label={t`Home games only`}
-                sub={t`Of the teams you follow, only the games at home, also for messages and the calendar`}
+                label={t`Notifications and calendar only for home games`}
+                sub={t`Messages about moved or cancelled games and entries in your calendar only for games at home. The event list shows all games.`}
                 checked={data.homeOnly}
                 onChange={async (homeOnly) => {
                   mutate(await api.put<FollowView>("/fans/settings", { homeOnly }));
-                  invalidate("/events");
                 }}
               />
             </li>

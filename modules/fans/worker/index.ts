@@ -13,7 +13,8 @@ export default defineWorkerModule({
   routes,
   /**
    * The list on home: the teams one follows (for the star button), and with `fans.games=1` their games, with
-   * `fans.club=1` the games of every team of the club (the view of all games), each in the page's window.
+   * `fans.club=1` the games of every team of the club (the view of all games), each in the page's window. Always every
+   * game, away ones too: "Home games only" applies to push and calendar only (upstream 2026-12-07).
    */
   eventPage: async (db, actor, q): Promise<FansPage | null> => {
     const club = q.params.club === "1";
@@ -21,14 +22,12 @@ export default defineWorkerModule({
     if (!teams.length && !club) return null;
     const wanted = (club || q.params.games === "1") && (!q.kinds || q.kinds.includes("game"));
     if (!wanted) return { teams, games: [], more: null };
-    const { homeOnly } = club ? { homeOnly: false } : await fanSettings(db, actor.accountId);
     const { games, more } = await fanGames(db, actor, {
       teamIds: club ? await clubTeamIds(db) : teams.map((tm) => tm.id),
       following: teams.map((tm) => tm.id),
       from: q.from,
       to: q.to,
       desc: q.past,
-      homeOnly,
       limit: q.limit,
     });
     // Whole days, as the core's page: a day cut off at the limit is left for "More events"
