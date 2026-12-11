@@ -246,3 +246,23 @@ footer .wrap { flex-direction: column; align-items: stretch; }
   .lightbox figure { padding-bottom: 76px; }
   .lightbox img { max-height: calc(100dvh - 170px); }
 }
+
+/* Survey results under the headline: score, three figures and a quote carousel (carousel.js). Without
+   JavaScript the quotes stand one below the other. */
+.proof { margin-top: 22px; padding: 16px 18px 14px; border: 1px solid #333; border-radius: 16px; background: #1b1b1b; max-width: 34em; }
+.proof-score { margin: 0; display: flex; align-items: baseline; gap: 10px; font: 800 26px/1 var(--font-cond); }
+.proof-score .stars { color: var(--yellow); letter-spacing: 0.08em; font-size: 22px; }
+.proof-stats { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 15px; color: var(--on-dark); }
+.proof-stats strong { color: #fff; }
+.quotes { margin-top: 12px; display: grid; gap: 10px; }
+.quote { margin: 0; }
+.quote blockquote { margin: 0; font-size: 18px; line-height: 1.4; color: #fff; font-style: italic; }
+.js .quotes { display: flex; gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.js .quotes::-webkit-scrollbar { display: none; }
+.js .quote { flex: 0 0 100%; scroll-snap-align: start; padding-right: 4px; }
+.quote-dots { display: flex; gap: 6px; margin-top: 10px; }
+.quote-dots button { width: 22px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.quote-dots button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #555; }
+.quote-dots button[aria-current="true"]::before { background: var(--yellow); }
+.proof-note { margin: 10px 0 0; font-size: 12px; line-height: 1.4; color: #9a978d; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

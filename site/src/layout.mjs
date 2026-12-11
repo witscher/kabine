@@ -83,6 +83,7 @@ export function head({ lang, path, title, description, alternates = {}, jsonLd =
     `<script src="/lang.js" defer></script>`,
     `<script src="/gallery.js" defer></script>`,
     `<script src="/menu.js" defer></script>`,
+    `<script src="/carousel.js" defer></script>`,
     ...jsonLd.map((o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, "\\u003c")}</script>`),
   ].join("\n");
 }
