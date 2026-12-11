@@ -714,7 +714,14 @@ test("Helferplan: einschalten, Spiel unter Team anlegen, Dienst übernehmen, liv
   await manage.getByLabel("Name suchen").fill("Ada");
   await manage.getByRole("list", { name: "Personen" }).getByRole("button", { name: /Ada A\./ }).click();
   await expect(manage.getByRole("region", { name: "Einträge" })).toContainText("Ada A.");
+  // Info for helpers: stored silently, on the card and the event page; whoever is signed up sees "Neue Info"
+  await manage.getByLabel("Infos für Helfer (optional)").fill("Kuchen bitte bis 9:30 an die Theke");
+  await manage.getByRole("button", { name: "Infos speichern" }).click();
+  await expect(page.getByText("Infos für Helfer gespeichert.")).toBeVisible();
   await manage.getByRole("button", { name: "Schließen" }).click();
+  await expect(card.getByRole("note", { name: "Infos für Helfer" })).toContainText("Kuchen bitte bis 9:30 an die Theke");
+  await expect(page.getByRole("region", { name: "Meine Dienste" }).getByRole("link", { name: "Neue Info" })).toBeVisible();
+  await expect(adminCard.getByRole("note", { name: "Infos für Helfer" })).toBeVisible({ timeout: 10_000 });
   await expect(card.locator(".duty-slot", { hasText: "Kuchen & Theke" })).toContainText("Ada A.");
   await expect(card).toContainText("3 frei");
 
@@ -731,6 +738,10 @@ test("Helferplan: einschalten, Spiel unter Team anlegen, Dienst übernehmen, liv
   await expect(skill).toHaveAttribute("aria-checked", "true");
   await page.getByRole("link", { name: "Helfer" }).click();
   await expect(timer.getByRole("button", { name: "Eintragen" })).toBeVisible();
+  // Seen once: plain "Info" from now on, the event page shows the text
+  await expect(page.getByRole("region", { name: "Meine Dienste" }).getByRole("link", { name: "Info", exact: true })).toBeVisible();
+  await page.goto(`/termine/${turnier.id}`);
+  await expect(page.getByRole("region", { name: "Infos für Helfer" })).toContainText("Kuchen bitte bis 9:30 an die Theke");
 });
 
 test("Helferdienste: Admin pflegt Dienstarten, Trainer legt Sondertermin mit Zeitblöcken an", async () => {
@@ -940,6 +951,28 @@ test("Sondertermin ohne Helferdienste: „Helferdienste verwalten“ beginnt mit
   await expect(manage).toContainText("Noch keine Dienste.");
   await manage.getByRole("button", { name: "Schließen" }).click();
   await page.request.delete(`/api/events/${created.id}`);
+});
+
+test("After the start: the event shows its helpers, the coach adds who helped", async () => {
+  const { page } = coach;
+  await page.goto("/termine/9001");
+  const helpers = page.getByRole("region", { name: "Helfer", exact: true });
+  await expect(helpers).toContainText("Für diesen Termin waren keine Helferdienste geplant.");
+  await helpers.getByRole("button", { name: "Helfer nachtragen" }).click();
+  // Without time slots the sheet starts with the first one
+  const slot = page.getByRole("dialog", { name: "Zeitblock hinzufügen" });
+  await slot.getByLabel("Dienst").selectOption({ label: "Kuchen & Theke" });
+  await slot.getByRole("button", { name: "1 h" }).click();
+  await slot.getByRole("button", { name: "Hinzufügen" }).click();
+  const late = page.getByRole("dialog", { name: "Helfer nachtragen" });
+  await late.getByLabel("Name suchen").fill("Oma Gerda");
+  await late.getByRole("button", { name: "„Oma Gerda“ als Name ohne Zugang eintragen" }).click();
+  await expect(late.getByRole("region", { name: "Einträge" })).toContainText("Oma Gerda");
+  // No template, no info for helpers, no hiding after the start
+  await expect(late.getByLabel("Infos für Helfer (optional)")).toHaveCount(0);
+  await late.getByRole("button", { name: "Schließen" }).click();
+  await expect(helpers.getByRole("list", { name: "Dienste" })).toContainText("Kuchen & Theke");
+  await expect(helpers.getByRole("list", { name: "Dienste" })).toContainText("Oma Gerda");
 });
 
 test("Hilfe und Feedback: Spielerin im eigenen Reiter, Admin oben im Profil", async () => {

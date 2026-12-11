@@ -84,7 +84,8 @@ describe("Sondertermine: Ersteller und Organisatoren", () => {
 
     // Reiter Helfer: Mannschaft erscheint, Termin verwaltbar
     const session = await api("/session", { cookie: olgaCookie });
-    expect(session.body.me.helperTeams.map((t: any) => t.id)).toContain(wd);
+    // Loaded, but without a filter chip of its own (only through the event)
+    expect(session.body.me.helperTeams.find((t: any) => t.id === wd)).toMatchObject({ own: true, organizedOnly: true });
     const list = await api(`/duties?teamId=${wd}`, { cookie: olgaCookie });
     expect(list.body.games.find((g: any) => g.id === eventId).canManage).toBe(true);
     const block = await api(`/duties/events/${eventId}/blocks`, { cookie: olgaCookie, body: { newTypeName: "Aufbau", startsAt: `${day}T14:00`, endsAt: `${day}T15:00`, slots: 3 } });

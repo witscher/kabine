@@ -5,6 +5,8 @@ import { t } from "@lingui/core/macro";
 import { defineAppModule } from "../../../src/module-api";
 import { lazyPage } from "../../../src/update";
 import manifest from "../module";
+import { DutyEventSection } from "./event-section";
+import "./duties.css";
 
 export default defineAppModule({
   manifest,
@@ -19,6 +21,8 @@ export default defineAppModule({
   // Helpers of a team with a helper plan, approved people of lists across teams (e.g. youth referees), helpers from
   // other teams and club events with helper duties
   tab: (me) => (me.helperTeams.length || me.qualifiedLists.some((q) => q.mine) || me.helpOut || me.clubDuties ? { href: "/helfer", label: t`Helpers`, icon: "helping", match: (p) => p.startsWith("/helfer") } : null),
+  // Event page: info for helpers, and from the start on who had which duty
+  eventSection: DutyEventSection,
   // Statistics: helpers per family (coaches) and the family's duties (players, parents)
   teamStats: { label: () => t`Helpers`, shown: (stats) => stats.helperPlan, view: lazyPage(() => import("./stats").then((m) => m.HelperStatsView)) },
   myStats: lazyPage(() => import("./stats").then((m) => m.MyHelperCard)),

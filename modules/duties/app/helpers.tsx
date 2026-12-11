@@ -10,6 +10,7 @@ import { useQuery, useSearch } from "../../../src/store";
 import { blockTime, helperFromText } from "../../../src/duty-blocks";
 import { type DutyBlock, type DutyGame, type DutyRole, eventLine, forChild, ManageSheet, opponent } from "../../../src/duty-manage";
 import { Button, Empty, ErrorBox, Segmented, Sheet, Spinner, TextField, toast, TopBar, useDocumentTitle } from "../../../src/ui";
+import { isNewInfo, markInfoSeen, readSeen } from "./helper-info";
 
 type Game = DutyGame;
 type Block = DutyBlock;
@@ -130,13 +131,15 @@ export function HelpersPage() {
   });
   const [scope, setScope] = useState<"own" | "all">(() => (target.team && me.helperTeams.some((ht) => ht.id === target.team && !ht.own) ? "all" : "own"));
   const helperTeams = hasOwn && hasOthers && scope === "own" ? me.helperTeams.filter((ht) => ht.own) : me.helperTeams;
+  // Teams only through a special event one organises: loaded, but under "Own teams" without a chip of their own
+  const chipTeams = scope === "own" || !hasOthers ? helperTeams.filter((ht) => !ht.organizedOnly) : helperTeams;
   // Lists of approved people (e.g. youth referees): first for the approved, last for coaches and admins
   const listChips = me.qualifiedLists.map((l) => ({ id: listChip(l.id) as ListKey, name: l.name, mine: l.mine }));
   // Whole club in front (everyone is invited), help out at the end
   const teams: { id: ListKey; name: string }[] = [
     ...(me.clubDuties ? [{ id: "club" as const, name: t`Whole club` }] : []),
     ...listChips.filter((l) => l.mine),
-    ...helperTeams,
+    ...chipTeams,
     ...listChips.filter((l) => !l.mine),
     ...(me.helpOut ? [{ id: "help" as const, name: t`Help out` }] : []),
   ];
@@ -203,8 +206,14 @@ export function HelpersPage() {
     el.classList.add("duty-game-target");
     setTimeout(() => el.classList.remove("duty-game-target"), 2500);
   }, [list.data, clubList.data]);
+  // "New info": the state when the page was opened; what is shown here counts as seen afterwards
+  const [seenInfo] = useState(readSeen);
+  useEffect(() => {
+    if (!data) return;
+    markInfoSeen(data.games.filter((g) => !g.isPast && g.helperNotes).map((g) => ({ id: g.id, notes: g.helperNotes! })));
+  }, [list.data, clubList.data]);
 
-  if (!teams.length) {
+  if (!teams.length && !helperTeams.length) {
     return (
       <main class="page">
         <TopBar title={t`Helpers`} kicker={t`Helper plan`} />
@@ -246,7 +255,7 @@ export function HelpersPage() {
         {livePaths.map((path, i) => (
           <LiveReload key={path} path={path} poll={i === 0} reload={reload} />
         ))}
-        {teams.length > 1 || ownList || isClub || (hasOwn && hasOthers) ? (
+        {teams.length > 1 || ownList || isClub || (hasOwn && hasOthers) || chipTeams.length < helperTeams.length ? (
           <div class="chips" role="group" aria-label={t`Filter by team`}>
             {teams.map((tm) => {
               // Without a filter all teams are on (not the lists of approved people, those are lists of their own)
@@ -273,6 +282,12 @@ export function HelpersPage() {
                   <li>
                     <span>
                       {shortDate(g.startsAt)} · {b.label} · {blockTime(b, g.startsAt)}
+                      {g.helperNotes ? (
+                        <a class={`duty-info-flag ${isNewInfo(seenInfo, g.id, g.helperNotes) ? "new" : ""}`} href={`#termin-${g.id}`}>
+                          <Icon name="info" size={14} />
+                          {isNewInfo(seenInfo, g.id, g.helperNotes) ? t`New info` : t`Info`}
+                        </a>
+                      ) : null}
                     </span>
                     <span class="muted">{e.child ? forChild(e.child) : e.mine ? t`me` : e.name}</span>
                   </li>
@@ -357,6 +372,12 @@ export function HelpersPage() {
                   </span>
                 ) : null}
               </header>
+              {g.helperNotes ? (
+                <div class="duty-info" role="note" aria-label={t`Info for helpers`}>
+                  <Icon name="info" size={16} />
+                  <p>{g.helperNotes}</p>
+                </div>
+              ) : null}
               {!g.blocks.length ? (
                 <p class="small muted duty-none">
                   <Trans>No duties have been set up for this event.</Trans>

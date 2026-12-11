@@ -1,0 +1,49 @@
+/* Info for helpers on the event card of the helper plan */
+.duty-info {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 8px 14px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--yellow-tint);
+  font-size: 14px;
+}
+.duty-info svg {
+  flex: none;
+  margin-top: 2px;
+}
+.duty-info p,
+.duty-info-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.duty-info-text {
+  margin-top: 6px;
+}
+
+/* "Info" / "New info" under "My duties" */
+.duty-info-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  text-decoration: none;
+  vertical-align: 1px;
+}
+.duty-info-flag.new {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--yellow);
+  color: var(--black);
+}
+
+/* Own entries (or a child's) in the helpers of a past event */
+.duty-me {
+  font-weight: 700;
+  color: var(--text);
+}

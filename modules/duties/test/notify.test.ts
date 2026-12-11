@@ -87,6 +87,8 @@ describe("Helferplan-Benachrichtigungen", () => {
     const in1 = await game(1);
     await entry(in3, "kuchen", mona, kim);
     await entry(in1, "trikots", mona, kim);
+    // Info for helpers only at tomorrow's game: a hint in push and mail, not the text itself
+    await exec("UPDATE events SET helper_notes = 'The shirt bag is in the equipment room' WHERE id = ?", in1);
     // 1 Tag vorher zusätzlich per Mail
     await exec("INSERT INTO notification_channels (account_id, topic, push, mail) VALUES (?, 'duty_remind_1d', 1, 1)", monaAccount);
 
@@ -100,6 +102,10 @@ describe("Helferplan-Benachrichtigungen", () => {
     expect(mails).toHaveLength(1);
     expect(mails[0]).toMatchObject({ to: `p${mona}@example.org`, subject: "Erinnerung: Trikots waschen morgen", fromName: "Kabine Helferplan" });
     expect(mails[0]!.text).toContain("(für Kim)");
+    expect(mails[0]!.text).toContain("Es gibt Infos für Helfer");
+    expect(mails[0]!.text).not.toContain("equipment room");
+    expect(reminders.find((p) => p.payload.title === "Dein Helferdienst morgen")!.payload.body).toContain("Es gibt Infos für Helfer");
+    expect(reminders.find((p) => p.payload.title === "Dein Helferdienst in 3 Tagen")!.payload.body).not.toContain("Infos für Helfer");
 
     pushes = [];
     mails = [];

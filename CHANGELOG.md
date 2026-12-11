@@ -9,6 +9,9 @@ Changes that are merged but not released yet go under *Unreleased*, one line eac
 - Event page: tapping the venue (or the address of a game) opens a small sheet with the phone's map app (Apple Maps on iPhone, the choice of map apps on Android, OpenStreetMap on a computer), Google Maps, and *Copy address*, which now copies the hall's name before the address. The same on the fans module's game page. Plain links, the app loads nothing from map services.
 - Start page: a tap anywhere on the large card of the next event opens it, not only its head and date; the large card of a game has a dark body like the game rows, so a training and a game on the same day are easy to tell apart.
 - No zoom on double tap in the app (on iPhone it moved the app out of its frame); pinch zoom still works.
+- Info for helpers: whoever manages the helper duties of a game or special event can write a text for the helpers at the top of *Manage duties* (meeting point, what to bring), stored without a push. It shows on the event card of the helper plan and on the event page to whoever sees the helper plan; under *My duties* a small link "New info" leads to it, and the duty reminder says that there is info, without the text. New column `events.helper_notes` (migration) and a browser entry `kabine-helper-info-seen` (privacy texts updated).
+- Helpers after the start: from kick-off on the event page of a game or special event shows who had which duty, for good (the Helpers tab only lists upcoming events), and coaches, admins and organisers add there who really helped, until the season change, without a notification. Signing up oneself stays closed after the start.
+- Helpers tab: teams one only reaches as the creator or organiser of a special event no longer get a filter chip of their own under *Own teams*; their duties stay in the overall view.
 
 ## v1.0.0
 

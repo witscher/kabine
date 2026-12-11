@@ -2,10 +2,11 @@
 
 Parents (or the players themselves) sign up for duties at home games, special events and club events: cake and bar, timekeeping, washing shirts. Coaches choose templates per team, organisers of special events plan their own duties. Reminders go by push, e-mail or, with the SMS module, text message.
 
-- **Stores:** who takes on which duty at which game or event, optional notes (e.g. which cake), duty preferences and "I can do this" skills, approvals by admins (e.g. youth referees, also for children) and the links that grant them (hashed), the duties every home game of an age group gets, which teams the helpers of a template line or time block come from (and, when teams take turns, which team is in charge and whether its chat was told), which reminders were sent. Tables `duty_types`, `duty_templates`, `duty_template_items`, `event_duties`, `duties`, `skill_consents`, `skill_grants`, `skill_grant_links`, `age_class_duties`, `duty_notifications`.
+- **Stores:** who takes on which duty at which game or event, optional notes (e.g. which cake), duty preferences and "I can do this" skills, approvals by admins (e.g. youth referees, also for children) and the links that grant them (hashed), the duties every home game of an age group gets, which teams the helpers of a template line or time block come from (and, when teams take turns, which team is in charge and whether its chat was told), which reminders were sent, the info for helpers of an event (a free text by those who manage its duties, column `events.helper_notes`). Tables `duty_types`, `duty_templates`, `duty_template_items`, `event_duties`, `duties`, `skill_consents`, `skill_grants`, `skill_grant_links`, `age_class_duties`, `duty_notifications`.
 - **Reads, besides:** the birth year of the person who would do a duty marked "adults only" (no new data).
-- **Who sees it:** the helpers of the team see names as "First name L."; coaches and admins in full. The personal calendar link only contains one's own duties and those of one's children.
-- **Deleted:** at the season change.
+- **Who sees it:** the helpers of the team see names as "First name L."; coaches and admins in full. The personal calendar link only contains one's own duties and those of one's children. The info for helpers: whoever sees the event's helper plan.
+- **Deleted:** at the season change; the info for helpers with its event, at the latest then.
+- **On the device:** which info for helpers was already shown (`kabine-helper-info-seen` in localStorage: event numbers and a short fingerprint of the text, not the text).
 
 ## Helpers tab
 
@@ -39,6 +40,14 @@ Special events for the whole club (no team) can have time blocks, set when creat
 
 "Manage duties" (Helpers tab) and "Manage helper duties" (event page of a special event) open the same sheet (`src/duty-manage.tsx`, `GET /api/duties/events/:id/manage`): add blocks one after the other, apply a template, change time, slots and "helpers from", sign people up. Without blocks it starts with "Add time slot". Entries show the block's time. A block can be deleted with its entries after a confirmation that says how many go with it; nobody is notified, as when removing a single entry.
 
+## Info for helpers
+
+Those who manage an event's duties (coaches of the team, admins, creator and organisers) write a text for the helpers at a game or special event at the top of "Manage duties" (meeting point, what to bring, where the key is; at most 1000 characters, `PUT /api/duties/events/:id/helper-notes`, empty removes it). It is stored silently, without a push. Whoever sees the event's helper plan reads it on the event card of the helper plan and on the event page (hook `eventDetail`); under "My duties" a small link "New info" (or "Info" once seen on this device) jumps to the event card. The reminder three days and one day before (push and mail) adds "There is info for helpers, check the app.", without the text.
+
+## After the start
+
+The Helpers tab lists upcoming events only. From the start on, the event page of a game or special event shows the section "Helpers" for good: every duty with the names (own entries bold), read-only, to whoever sees the helper plan of one of its teams (club events: everyone), the managers and whoever (or whose child) has an entry; nobody else gets the section (hook `eventDetail`, `worker/event-page.ts`). Managers add helpers there afterwards, until the season change: "Add helpers" opens the same sheet without template, info for helpers, hiding and deleting the game. Signing up oneself stays closed after the start (400 `game_in_past`), as do the lists of approved people; signing up others (any person or a name, `onBehalfPersonId`/`manualName`) stays open for managers, without a notification. At games only for teams with a helper plan or where duties were set up.
+
 ## Qualifications
 
 Duties that need prior knowledge are approved by the person ("I can do this") or by an admin; duties approved by admins can be taken by the approved people from all teams, such as youth referees for the home games of the youngest age groups. See docs/dev/design.md, Qualifications. Routes in `worker/qualifications.ts` (approvals, links, the list per duty type), pages in `app/approvals.tsx` (*Administration → Approvals*, the link page `/freigabe`).
@@ -65,6 +74,8 @@ The helper plan shows up in many core screens: one's duties on event cards and i
 | `module.ts` | manifest |
 | `worker/index.ts` | routes, reminders (cron), export tables |
 | `worker/routes.ts` | `/api/duties/...`, `/api/duty-types`, `/api/duty-templates`, `/api/admin/duty-...`, `/api/profile/duty-prefs` |
+| `worker/event-page.ts`, `app/event-section.tsx` | the event page: info for helpers, helpers from the start on (hooks `eventDetail`, `eventSection`) |
+| `app/helper-info.ts` | which info for helpers this device has shown ("New info") |
 | `worker/notify.ts` | reminders three days and one day before, "helpers wanted", "<duty> wanted" for approved people, "You are assigned", the chat message for teams taking turns |
 | `worker/qualifications.ts` | approvals by admins, links, the list per duty type taken from all teams |
 | `worker/stats.ts`, `app/stats.tsx`, `types.ts` | statistics: helpers per family with a reminder, the family's duties (hooks `teamStats`, `myStats`) |

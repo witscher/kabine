@@ -182,6 +182,11 @@ export interface HelperTeam {
   roles: HelperRole[];
   /** Own team (coach, player or parent), regardless of admin rights. */
   own: boolean;
+  /**
+   * Only through a special event one created or co-organises, without a role of one's own: its duties are in the
+   * overall view, but the team gets no filter chip of its own (an event of many teams would make a long row).
+   */
+  organizedOnly: boolean;
   /** Internal: basis for rolesFor */
   parentsEnabled: boolean;
   isPlayer: boolean;
@@ -220,6 +225,7 @@ export async function clubHelperTeam(db: D1Database, actor: Actor): Promise<Help
     canManage: actor.isAdmin,
     roles: [],
     own: true,
+    organizedOnly: false,
     parentsEnabled: true,
     isPlayer: own.some(playing),
     isCoach: own.some((m) => m.role === "coach"),
@@ -305,6 +311,7 @@ export async function helperTeams(db: D1Database, actor: Actor, types?: Map<numb
       canManage,
       roles,
       own: !!own || childRoles.length > 0 || organizedTeams.has(t.id),
+      organizedOnly: !own && !childRoles.length && organizedTeams.has(t.id),
       parentsEnabled: t.parents_enabled === 1,
       isPlayer,
       isCoach,

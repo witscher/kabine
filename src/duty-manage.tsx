@@ -68,6 +68,8 @@ export interface DutyGame {
   cancelled: boolean;
   hidden: boolean;
   manual: boolean;
+  /** Info for helpers by the event's managers */
+  helperNotes?: string | null;
   blocks: DutyBlock[];
   /** Team of the event (lists across teams and several teams) */
   teamName?: string;
@@ -268,9 +270,13 @@ export function ManageSheet({
   }
 
   const blocks = refereeView ? game.blocks.filter((b) => b.referee) : game.blocks;
+  // After the start only adding afterwards: entries, slots and time slots; no template, hiding or deleting
+  const past = game.isPast;
   return (
-    <Sheet open onClose={onClose} title={t`Manage duties`}>
+    <Sheet open onClose={onClose} title={past ? t`Add helpers` : t`Manage duties`}>
       <p class="muted">{eventLine(game)}</p>
+      {/* At the top: reachable without scrolling past a long list of entries */}
+      {!refereeView && !past ? <HelperNotesField game={game} onDone={onDone} /> : null}
       <section class="stack-sm" aria-label={t`Time slots`}>
         {blocks.map((b) => {
           const label = b.label;
@@ -348,7 +354,7 @@ export function ManageSheet({
             <Trans>Add time slot</Trans>
           </Button>
         ) : null}
-        {game.kind === "special" && templates.data?.templates.length ? (
+        {game.kind === "special" && !past && templates.data?.templates.length ? (
           <div class="duty-template-apply">
             <Field label={t`Apply from template`}>
               {(id) => (
@@ -418,7 +424,7 @@ export function ManageSheet({
         ) : null}
       </section>
       {blocks.length ? <OnBehalfPicker game={game} blocks={blocks} onDone={onDone} /> : null}
-      {game.kind === "game" && !refereeView ? (
+      {game.kind === "game" && !refereeView && !past ? (
         <SwitchRow
           label={t`Hide in helper plan`}
           sub={t`Parents then don't see the game, e.g. for a game without catering.`}
@@ -429,7 +435,7 @@ export function ManageSheet({
           }}
         />
       ) : null}
-      {game.manual && !refereeView ? (
+      {game.manual && !refereeView && !past ? (
         <Button
           variant="danger"
           icon="trash"
@@ -444,6 +450,44 @@ export function ManageSheet({
         </Button>
       ) : null}
     </Sheet>
+  );
+}
+
+/** Info for helpers: stored silently, without a notification; the reminder to those signed up mentions it. */
+function HelperNotesField({ game, onDone }: { game: DutyGame; onDone: () => void }) {
+  const [text, setText] = useState(game.helperNotes ?? "");
+  const [busy, setBusy] = useState(false);
+  const changed = text.trim() !== (game.helperNotes ?? "");
+  return (
+    <section class="stack-sm" aria-label={t`Info for helpers`}>
+      <Field
+        label={t`Info for helpers (optional)`}
+        hint={t`For example the meeting point or what to bring. Whoever is signed up sees “New info”; the reminder before the event mentions it. No notification of its own.`}
+      >
+        {(id) => <textarea id={id} class="textarea" value={text} maxLength={1000} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />}
+      </Field>
+      {changed ? (
+        <Button
+          size="sm"
+          variant="coach"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await api.put(`/duties/events/${game.id}/helper-notes`, { helperNotes: text.trim() || null });
+              toast(text.trim() ? t`Info for helpers saved.` : t`Info for helpers removed.`);
+              onDone();
+            } catch (err) {
+              toast(errorMessage(err), "error");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <Trans>Save info</Trans>
+        </Button>
+      ) : null}
+    </section>
   );
 }
 
