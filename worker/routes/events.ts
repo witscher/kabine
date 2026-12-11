@@ -1109,6 +1109,81 @@ eventRoutes.delete("/events/:id", async (c) => {
   return c.json({ ok: true });
 });
 
+/**
+ * Change the teams of a special event afterwards (docs/dev/decisions.md, "Special events: changing the teams"). Admins
+ * only, so coaches cannot invite or drop teams they do not coach; meant for a forgotten team, so the newly invited get
+ * no push. Whoever counted as attending through a removed team and is not invited through another one is told.
+ * Stored responses stay but no longer count; duty entries stay.
+ */
+eventRoutes.put("/events/:id/teams", async (c) => {
+  const actor = requireActor(c);
+  requireAdmin(actor);
+  const { teamIds: input } = parse(
+    z.object({ teamIds: z.array(z.number().int().positive()).min(1, { error: () => t`Please choose at least one team.` }).max(30) }),
+    await readJson(c.req.raw),
+  );
+  const db = c.env.DB;
+  const { event, ctx, teams } = await managedEvent(db, actor, intParam(c, "id"));
+  if (event.kind !== "special") throw badRequest(t`Only special events can change their teams.`, "not_special");
+  if (event.club_wide === 1) throw badRequest(t`An event for the whole club already includes every team.`, "club_wide");
+  if (event.cancelled_at) throw conflict(t`The event is cancelled.`);
+  if (localToInstant(event.starts_at) <= Date.now()) throw conflict(t`The event has already started.`);
+  const teamIds = [...new Set(input)];
+  const known = await all<{ id: number; name: string }>(db, "SELECT id, name FROM teams WHERE id IN (SELECT value FROM json_each(?)) ORDER BY name", list(teamIds));
+  if (known.length !== teamIds.length) throw badRequest(t`Unknown team.`, "unknown_team");
+  const before = teams.map((tm) => tm.id);
+  const added = teamIds.filter((id) => !before.includes(id));
+  const removed = before.filter((id) => !teamIds.includes(id));
+  if (!added.length && !removed.length) return c.json(toDetail(event, ctx, actor, Date.now()));
+
+  await db.batch([
+    ...removed.map((id) => stmt(db, "DELETE FROM event_teams WHERE event_id = ? AND team_id = ?", event.id, id)),
+    ...added.map((id) => stmt(db, "INSERT OR IGNORE INTO event_teams (event_id, team_id) VALUES (?, ?)", event.id, id)),
+    auditStmt(db, actor, "event_teams_changed", {
+      teamId: teamIds[0],
+      eventId: event.id,
+      detail: { ...auditEvent(event), teams: known.map((tm) => tm.name).join(", ") },
+    }),
+  ]);
+  const fresh = (await loadEvent(db, event.id))!;
+  const freshCtx = await loadEventContext(db, [fresh]);
+
+  if (removed.length) {
+    const stillInvited = new Set((freshCtx.participants.get(event.id) ?? []).map((p) => p.person.id));
+    for (const m of freshCtx.members.get(event.id)?.values() ?? []) stillInvited.add(m.person_id);
+    const gone = (ctx.participants.get(event.id) ?? []).filter((p) => !stillInvited.has(p.person.id));
+    // Who counted as attending: without a decline (optional attendance: with a yes), a registered family, and for
+    // events without attendance every active member of the team (they were told about it)
+    const family = event.family_attendance === 1;
+    const counted = new Set(gone.filter((p) => !family && p.isActive && p.status === "yes").map((p) => p.person.id));
+    const goneIds = new Set(gone.map((p) => p.person.id));
+    for (const unit of ctx.families.get(event.id)?.units ?? []) {
+      if (unit.count) for (const m of unit.members) if (goneIds.has(m.id)) counted.add(m.id);
+    }
+    if (event.no_attendance === 1) {
+      for (const m of ctx.members.get(event.id)?.values() ?? []) if (m.is_active === 1 && removed.includes(m.team_id)) counted.add(m.person_id);
+    }
+    const dropped = [...counted].filter((id) => !stillInvited.has(id));
+    if (dropped.length) {
+      await notifyPersons(
+        c.env,
+        dropped,
+        "events",
+        () => {
+          const label = eventTitle(event, teams);
+          const date = shortDate(event.starts_at);
+          return { title: t`No longer invited: ${label}`, body: t`${label} on ${date} no longer includes your team. A yes given for it no longer counts.`, url: "/" };
+        },
+        { teamIds: removed, exclude: [actor.accountId] },
+      );
+    }
+    // Modules release what belonged to taking part (e.g. a lift)
+    if (gone.length) await moduleParticipantsLeft(c.env, { event, ctx, teamIds: before, personIds: gone.map((p) => p.person.id), exclude: [actor.accountId] });
+  }
+  notifyDutyHubs(c.env, [...new Set([...before, ...teamIds])], (p) => c.executionCtx.waitUntil(p));
+  return c.json(toDetail(fresh, freshCtx, actor, Date.now()));
+});
+
 // Standing absences (coaches only) ------------------------------------------
 
 const standingSchema = z.object({

@@ -148,9 +148,9 @@ describe("what fans see", () => {
     // Own teams off, star on: the fan games still come
     expect((await page(fridaCookie, "teams=none&fans.games=1"))!.games.map((g) => g.id)).toEqual([home, away]);
 
-    // Home games only
+    // "Home games only" applies to push and calendar only: the list keeps the away game
     await api("/fans/settings", { method: "PUT", cookie: fridaCookie, body: { homeOnly: true } });
-    expect((await page(fridaCookie))!.games.map((g) => g.id)).toEqual([home]);
+    expect((await page(fridaCookie))!.games.map((g) => g.id)).toEqual([home, away]);
   });
 
   it("the page of a game: game data for every signed-in person, not for trainings or groups", async () => {

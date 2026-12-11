@@ -20,6 +20,7 @@ import { Button, CoachMark, confirmDialog, ErrorBox, Field, Notice, Segmented, S
 import { useVenue } from "../club";
 import { LocationButton, LocationSheet } from "../location";
 import { type AttendanceModes, AttendanceModeNotice, AttendanceModeSwitches, FamilyCard, FamilyOverviewCard, OptionalYesCard } from "../special-attendance";
+import { EventTeamsField, useEventTeams } from "../event-teams";
 
 const kindLabel = (kind: EventDetail["kind"]) => ({ training: t`Training`, game: t`Game`, special: t`Event` })[kind];
 
@@ -863,6 +864,7 @@ function EditSheet({ event, onClose, onDone }: { event: EventDetail; onClose: ()
   const answered = (event.participants ?? []).filter((p) => p.respondedAt).length;
   const accepted = (event.participants ?? []).filter((p) => p.respondedAt && p.status === "yes").length;
   const past = event.isPast;
+  const teams = useEventTeams(event);
   const moved = `${date}T${start}` !== event.startsAt || (end ? `${date}T${end}` : null) !== (event.endsAt ?? null) || locationId !== (event.location?.id ?? null);
   return (
     <Sheet open onClose={onClose} title={t`Edit event`}>
@@ -893,6 +895,7 @@ function EditSheet({ event, onClose, onDone }: { event: EventDetail; onClose: ()
       <Field label={t`Info (optional)`}>
         {(id) => <textarea id={id} class="textarea" value={notes} maxLength={1000} onInput={(e) => setNotes((e.target as HTMLTextAreaElement).value)} />}
       </Field>
+      <EventTeamsField state={teams} />
       <ul class="list" aria-label={t`Responses`}>
         <AttendanceModeSwitches value={modes} onChange={setModes} />
       </ul>
@@ -908,12 +911,13 @@ function EditSheet({ event, onClose, onDone }: { event: EventDetail; onClose: ()
       <Button
         variant="primary"
         block
-        disabled={!title.trim() || !date || !start}
+        disabled={!title.trim() || !date || !start || (teams.canEdit && !teams.teamIds.length)}
         onClick={async () => {
           if (end && end <= start) {
             toast(t`The end must be after the start.`, "error");
             return;
           }
+          await teams.save();
           const body: Record<string, unknown> = { title: title.trim(), notes: notes.trim() || null, ...modes };
           if (!past) Object.assign(body, { startsAt: `${date}T${start}`, endsAt: end ? `${date}T${end}` : null, locationId });
           await api.patch(`/events/${event.id}`, body);

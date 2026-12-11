@@ -12,6 +12,9 @@ Changes that are merged but not released yet go under *Unreleased*, one line eac
 - Info for helpers: whoever manages the helper duties of a game or special event can write a text for the helpers at the top of *Manage duties* (meeting point, what to bring), stored without a push. It shows on the event card of the helper plan and on the event page to whoever sees the helper plan; under *My duties* a small link "New info" leads to it, and the duty reminder says that there is info, without the text. New column `events.helper_notes` (migration) and a browser entry `kabine-helper-info-seen` (privacy texts updated).
 - Helpers after the start: from kick-off on the event page of a game or special event shows who had which duty, for good (the Helpers tab only lists upcoming events), and coaches, admins and organisers add there who really helped, until the season change, without a notification. Signing up oneself stays closed after the start.
 - Helpers tab: teams one only reaches as the creator or organiser of a special event no longer get a filter chip of their own under *Own teams*; their duties stay in the overall view.
+- Special events: admins can change the teams and groups of a special event afterwards in its edit sheet (until it starts, not for club-wide events). Newly added teams see it without a push; whoever had said yes through a removed team is told "No longer invited". Logged in the protocol.
+- Fans module: the event list always shows all games of the teams you follow, away games too. The switch on *Profile → Fan of …* is now *Notifications and calendar only for home games* and only filters the push and the calendar.
+- handball4all: the live ticker and the game report open in the same window instead of a window opened beforehand, which stayed blank in the installed app on some Android phones. The installed app shows the page with a close button; in a browser "back" returns to the app.
 
 ## v1.0.0
 

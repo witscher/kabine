@@ -4,7 +4,7 @@ Game schedules of the German handball associations from [handball4all](https://w
 
 - **Access:** the public JSON interface that the portals themselves use (`spo.handball4all.de/service/if_g_json.php`). It is protected against automated access and allows browsers (CORS), so the coach's device fetches it (`fetchFrom: "device"`), like the portal page in a browser. The server never calls handball4all.
 - **Data:** games, halls, results and the league table (`content.score`, with `scoreComments` as the note) of the league. No personal data. The table comes with the schedule, no extra fetch.
-- **Links in the app:** league table, live ticker while a game is played and the game report afterwards (`app/live.tsx`); both are looked up only when tapped, from the device, without cookies or referrer.
+- **Links in the app:** league table, live ticker while a game is played and the game report afterwards (`app/live.tsx`); both are looked up only when tapped, from the device, without cookies or referrer, and open in the same window (in the installed app in its own view with a close button; in a browser tab "back" returns).
 - **Samples:** `samples/schedule.json` is an invented response in the format of the interface; `samples/links.json` holds a portal link and an API link.
 
 ## Linking a team

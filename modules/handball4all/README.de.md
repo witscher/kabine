@@ -4,7 +4,7 @@ Spielpläne der deutschen Handballverbände von [handball4all](https://www.handb
 
 - **Zugriff:** die öffentliche JSON-Schnittstelle, die die Portale selbst verwenden (`spo.handball4all.de/service/if_g_json.php`). Sie ist gegen automatisierte Zugriffe geschützt und erlaubt Browser (CORS), deshalb holt das Gerät des Trainers die Daten, wie die Portalseite im Browser. Der Server ruft handball4all nie auf.
 - **Daten:** Spiele, Hallen, Ergebnisse und die Tabelle der Liga. Keine personenbezogenen Daten. Die Tabelle kommt mit dem Spielplan, ohne zusätzlichen Abruf.
-- **Links in der App:** Tabelle, Liveticker während eines Spiels und danach der Spielbericht; beide werden erst beim Antippen nachgeschlagen, vom Gerät, ohne Cookies und Referrer.
+- **Links in der App:** Tabelle, Liveticker während eines Spiels und danach der Spielbericht; beide werden erst beim Antippen nachgeschlagen, vom Gerät, ohne Cookies und Referrer, und öffnen sich im selben Fenster (in der installierten App in einer eigenen Ansicht mit Schließen-Knopf, im Browser führt „Zurück“ in die App).
 
 ## Link der Mannschaft
 

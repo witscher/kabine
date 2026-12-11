@@ -432,3 +432,18 @@ Ported from the original club app (`docs/dev/upstream-tasks.md`, 2026-12-05, 202
 - **Who reads the info.** The club app shows it to everyone who sees the event. Here only whoever sees the event's helper plan (the same rule as for the helpers after the start), the managers and whoever has a duty there: the text is meant for helpers, and fans or players without a helper role have no use for "the key is in the box at the hall".
 - **"Add helpers" at games only with a helper plan.** Coaches of a team without a helper plan would otherwise get an empty "Helpers" card on every past game. Special events and games where duties were set up anyway keep it.
 - **Signing up others after the start does not depend on the Helpers tab.** The club app checks the team's helper plan before the permission to sign up others; an organiser of a special event that is more than a day past would no longer find its team there. Managers (`mayManageDuties`) now skip that check.
+
+## Special events: changing the teams (December 2026)
+
+Ported from the original club app (upstream 2026-12-09). A forgotten team could only be added by deleting and recreating the special event, which loses responses, duties and organisers. Now the edit sheet of a special event has the teams and groups as chips (`src/event-teams.tsx`), saved with `PUT /events/:id/teams` before the rest of the sheet.
+
+- **Admins only** (`requireAdmin`), because a coach could otherwise invite or drop teams they do not coach. Only before the start, not for cancelled events (409) and not for club-wide events (400, they include every team already). At least one team; every id must exist.
+- **Added teams get no push:** the change is meant for "forgot one", and a push to a whole team about an event that was there all along would look like a new one. They see it in the list at once.
+- **Removed teams:** whoever counted as attending through a removed team and is not still invited through another team gets "No longer invited: <title>" (topic `events`, parents by the usual rules, link to home since the event is gone for them). Counting as attending: no decline; with optional attendance a yes; with registration per family a registered family (the family's participants); without attendance every active member of the removed team, since they were told about the event (the club app has no participants there and tells nobody). Stored responses and family registrations stay and count again if the team comes back.
+- **Duties and modules:** duty entries stay (a helper may still come; helpers can come from other teams anyway), the duty hubs of old and new teams are refreshed. Modules get `participantsLeft` for everyone who is no longer invited (today only the carpools module listens, and only for games). Organisers stay.
+- **Audit:** `event_teams_changed` with the new team names.
+
+## Fans: "home games only" for push and calendar only (December 2026)
+
+Ported from the original club app (upstream 2026-12-07, replacing 2026-11-28, which Kabine had not ported). The event list always shows every game of the followed teams, away ones too; the switch, now "Notifications and calendar only for home games", filters the push and the calendar feed. Fans see the games only after switching on the star anyway, and an away game that appears only at kick-off felt inconsistent. The stored setting (`fan_home_only`) keeps its meaning for push and calendar, so nothing migrates.
+

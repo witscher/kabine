@@ -26,6 +26,7 @@ export type AuditAction =
   | "event_cancelled"
   | "event_uncancelled"
   | "event_deleted"
+  | "event_teams_changed"
   | "team_deleted"
   | "season_change"
   | "export";
