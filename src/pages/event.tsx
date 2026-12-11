@@ -16,8 +16,9 @@ import { AttendanceBadge, byGuardianText, DeclineSheet, deadlineText, PersonResp
 import { useActiveModules } from "../modules";
 import { useMe, useSession } from "../session";
 import { invalidate, useQuery, useSearch } from "../store";
-import { Button, CoachMark, confirmDialog, copyText, ErrorBox, Field, Notice, Segmented, Sheet, Spinner, SquadPill, StatusPill, SwitchRow, TextField, toast, useDocumentTitle } from "../ui";
+import { Button, CoachMark, confirmDialog, ErrorBox, Field, Notice, Segmented, Sheet, Spinner, SquadPill, StatusPill, SwitchRow, TextField, toast, useDocumentTitle } from "../ui";
 import { useVenue } from "../club";
+import { LocationButton, LocationSheet } from "../location";
 import { type AttendanceModes, AttendanceModeNotice, AttendanceModeSwitches, FamilyCard, FamilyOverviewCard, OptionalYesCard } from "../special-attendance";
 
 const kindLabel = (kind: EventDetail["kind"]) => ({ training: t`Training`, game: t`Game`, special: t`Event` })[kind];
@@ -28,10 +29,6 @@ function weekdayOf(local: string): number {
   return wd === 0 ? 7 : wd;
 }
 
-/**
- * Link that opens the device's maps or navigation app: on iPhone/iPad Apple
- * Maps, on Android the choice of installed apps (geo:), otherwise Google Maps in the browser.
- */
 /** Reason or other free text in quotation marks of the app's language. */
 function quoted(text: string): string {
   return t`“${text}”`;
@@ -45,39 +42,12 @@ function lastResponse(when: string): string {
   return t`Last response: ${when}`;
 }
 
-export function mapsHref(location: LocationRef): string | null {
-  if (!location.address) return location.mapUrl;
-  const q = encodeURIComponent(location.address);
-  const ua = navigator.userAgent;
-  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  if (ios) return `https://maps.apple.com/?q=${q}`;
-  if (/Android/.test(ua)) return `geo:0,0?q=${q}`;
-  return `https://www.google.com/maps/search/?api=1&query=${q}`;
-}
-
-function MapLink({ location }: { location: LocationRef }) {
-  const href = mapsHref(location);
-  const name = location.name;
-  const content = (
-    <>
-      <Icon name="pin" size={18} />
-      {location.name}
-    </>
-  );
-  return href ? (
-    <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" style={{ textUnderlineOffset: "3px" }} aria-label={t`${name}, open in the maps app`}>
-      {content}
-    </a>
-  ) : (
-    <span>{content}</span>
-  );
-}
-
 export function EventPage({ id }: { id: string }) {
   const me = useMe();
   const { data: event, error, loading, reload } = useQuery<EventDetail>(`/events/${id}`, { refreshMs: 10_000 });
   const [declineFor, setDeclineFor] = useState<MyParticipation | null>(null);
   const [absenceOpen, setAbsenceOpen] = useState(false);
+  const [placeOpen, setPlaceOpen] = useState(false);
   const modules = useActiveModules();
   useDocumentTitle(event ? `${kindLabel(event.kind)} ${longDate(event.startsAt)}` : t`Event`);
 
@@ -131,9 +101,15 @@ export function EventPage({ id }: { id: string }) {
             <Icon name="clock" size={18} />
             {timeRange(event.startsAt, event.endsAt)}
           </span>
-          {event.location ? <MapLink location={event.location} /> : null}
+          {event.location ? (
+            <LocationButton place={event.location} onOpen={() => setPlaceOpen(true)}>
+              <Icon name="pin" size={18} />
+              {event.location.name}
+            </LocationButton>
+          ) : null}
         </div>
       </header>
+      {event.location ? <LocationSheet place={event.location} open={placeOpen} onClose={() => setPlaceOpen(false)} /> : null}
 
       <div class="content">
         {event.cancelled ? (
@@ -146,7 +122,7 @@ export function EventPage({ id }: { id: string }) {
           </div>
         ) : null}
 
-        {event.kind === "game" && event.game ? <GameInfo event={event} /> : null}
+        {event.kind === "game" && event.game ? <GameInfo event={event} onOpenPlace={() => setPlaceOpen(true)} /> : null}
         {event.kind === "game" && event.standings ? <LeagueTableCard table={event.standings} /> : null}
         <AttendanceModeNotice event={event} />
         {/* Club events have no team, but can have helper duties too */}
@@ -244,7 +220,7 @@ export function EventPage({ id }: { id: string }) {
   );
 }
 
-function GameInfo({ event }: { event: EventDetail }) {
+function GameInfo({ event, onOpenPlace }: { event: EventDetail; onOpenPlace: () => void }) {
   const me = useMe();
   const g = event.game!;
   const helperPlan = event.teams.some((t) => me.helperTeams.some((h) => h.id === t.id));
@@ -273,10 +249,9 @@ function GameInfo({ event }: { event: EventDetail }) {
       {isLiveWindow(event) ? <GameLinks event={event} phase="live" /> : isReportWindow(event) ? <GameLinks event={event} phase="after" /> : null}
       {event.location?.address ? (
         <p class="small muted row-gap" style={{ gap: "6px", alignItems: "center" }}>
-          <span>{event.location.address}</span>
-          <button type="button" class="icon-btn icon-btn-sm" aria-label={t`Copy address`} onClick={() => copyText(event.location!.address!, t`Address copied.`)}>
-            <Icon name="copy" size={16} />
-          </button>
+          <LocationButton place={event.location} onOpen={onOpenPlace}>
+            {event.location.address}
+          </LocationButton>
         </p>
       ) : null}
       {helperPlan && !event.isPast ? (

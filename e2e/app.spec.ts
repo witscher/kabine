@@ -2571,6 +2571,53 @@ test("Startseite: nächster Termin heute mit ruhiger Animation, der gelbe Kopf �
   await expect(page).toHaveURL(/\/termine\/\d+/);
 });
 
+test("Startseite: die ganze Terminkarte öffnet den Termin, der Ort öffnet ein Blatt mit Karten und „Adresse kopieren“", async () => {
+  // Address without a house number: the copied text and Google Maps get the venue's name first
+  expect((await admin.page.request.patch("/api/locations/1", { data: { address: "Am Sportplatz, 12345 Musterdorf" } })).ok()).toBe(true);
+  const { page, context } = player;
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  // No zoom on double tap (iPhone), pinch zoom stays allowed
+  await expect(page.locator("html")).toHaveCSS("touch-action", "manipulation");
+  const card = page.locator("section[aria-label^='Nächster Termin']").first();
+  await expect(card).toHaveCSS("cursor", "pointer");
+  await card.locator(".meta-line").click();
+  await expect(page).toHaveURL(/\/termine\/\d+$/);
+
+  const place = page.locator(".hero").getByRole("button", { name: "Testhalle" });
+  await expect(place).toHaveAttribute("aria-haspopup", "dialog");
+  await place.click();
+  const sheet = page.getByRole("dialog", { name: "Testhalle" });
+  await expect(sheet).toContainText("Am Sportplatz, 12345 Musterdorf");
+  // The device's map first (Desktop Chrome on Windows: OpenStreetMap), then Google Maps; plain links, nothing loaded
+  const links = sheet.getByRole("link");
+  await expect(links).toHaveCount(2);
+  await expect(links.nth(0)).toHaveAccessibleName("In OpenStreetMap öffnen");
+  await expect(links.nth(0)).toHaveAttribute("href", "https://www.openstreetmap.org/search?query=Am%20Sportplatz%2C%2012345%20Musterdorf");
+  await expect(sheet.getByRole("link", { name: "In Google Maps öffnen" })).toHaveAttribute(
+    "href",
+    "https://www.google.com/maps/search/?api=1&query=Testhalle%2C%20Am%20Sportplatz%2C%2012345%20Musterdorf",
+  );
+  await expect(links.nth(1)).toHaveAttribute("rel", "noopener noreferrer");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/location-sheet.png` });
+  // Escape closes it, focus goes back to the venue
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(place).toBeFocused();
+  // "Copy address" copies name and address and closes the sheet
+  await place.click();
+  await sheet.getByRole("button", { name: "Adresse kopieren" }).click();
+  await expect(page.getByText("Adresse kopiert.")).toBeVisible();
+  await expect(sheet).toBeHidden();
+  expect(await page.evaluate("navigator.clipboard.readText()")).toBe("Testhalle, Am Sportplatz, 12345 Musterdorf");
+
+  // Without address or map link the venue is plain text
+  expect((await admin.page.request.patch("/api/locations/1", { data: { address: null } })).ok()).toBe(true);
+  await page.reload();
+  await expect(page.locator(".hero .meta-line")).toContainText("Testhalle");
+  await expect(page.locator(".hero").getByRole("button", { name: "Testhalle" })).toHaveCount(0);
+});
+
 test("Sondertermine: ohne Anwesenheit, freiwillige Teilnahme und Anmeldung je Familie schließen sich aus", async () => {
   const c = coach.page;
   await c.goto("/team/1/termin-neu");

@@ -7,6 +7,7 @@ import { clubShort } from "../../../src/club";
 import { fullDate, time } from "../../../src/format";
 import { Icon } from "../../../src/icons";
 import { LeagueTableCard } from "../../../src/league-table";
+import { LocationButton, LocationSheet } from "../../../src/location";
 import { GameLinks, isLiveWindow, isReportWindow } from "../../../src/live";
 import { ResultLine } from "../../../src/result";
 import { invalidate, useQuery } from "../../../src/store";
@@ -108,6 +109,7 @@ export function FanGamePage({ id }: { id: string }) {
   useDocumentTitle(g ? g.title : t`Game`);
   const team = g ? g.teams.map((tm) => tm.name).join(" + ") : "";
   const kickoff = g ? time(g.startsAt) : "";
+  const [placeOpen, setPlaceOpen] = useState(false);
   return (
     <main class="page">
       <TopBar title={t`Game`} kicker={g?.following ? t`${team} · Fan` : team} back="/" />
@@ -138,13 +140,9 @@ export function FanGamePage({ id }: { id: string }) {
                 {g.location ? (
                   <div class="row-gap">
                     <Icon name="pin" size={18} />
-                    {g.location.mapUrl ? (
-                      <a href={g.location.mapUrl} target="_blank" rel="noopener noreferrer">
-                        {g.location.name}
-                      </a>
-                    ) : (
-                      <span>{g.location.name}</span>
-                    )}
+                    <LocationButton place={g.location} onOpen={() => setPlaceOpen(true)}>
+                      {g.location.name}
+                    </LocationButton>
                   </div>
                 ) : null}
                 {g.result && !g.cancelled ? <ResultLine home={g.result.home} guest={g.result.guest} isHome={g.isHome} inTable={!!g.game?.inTable} size="page" /> : null}
@@ -162,6 +160,7 @@ export function FanGamePage({ id }: { id: string }) {
               <GameLinks event={g} phase="after" />
             ) : null}
             {g.standings ? <LeagueTableCard table={g.standings} /> : null}
+            {g.location ? <LocationSheet place={g.location} open={placeOpen} onClose={() => setPlaceOpen(false)} /> : null}
             <Notice>
               {g.following ? t`You follow ${team} as a fan.` : null}{" "}
               <Trans>Only the team's players, parents and coaches see the squad, responses and carpools.</Trans>

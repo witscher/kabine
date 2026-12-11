@@ -40,6 +40,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* No zoom on double tap: on iPhone it moved the installed app out of its frame. Pinch zoom stays possible. */
+  touch-action: manipulation;
 }
 
 body {
@@ -440,6 +442,20 @@ button.team-badge {
   height: 32px;
   margin: -6px 0;
   color: var(--text-2);
+}
+
+/* Venue name or address that opens the location sheet (src/location.tsx): looks like the link it was */
+.place-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* Link nach außen, z. B. Tabelle bei handball4all */
@@ -2784,6 +2800,63 @@ button.announcement-head {
   color: var(--yellow);
   opacity: 0.85;
   pointer-events: none;
+}
+
+/* Big card on the home page: the whole card opens the event (src/pages/home.tsx, useOpenOnClick) */
+.card-clickable {
+  cursor: pointer;
+}
+
+/* Big card of a game: black body like the game rows of the list, so a training and a game on the same day look
+   different at once; the yellow head stays (a black head means "running", src/live.tsx). Colours come as variables,
+   so stat boxes, pills and tiles adapt; buttons use --black directly and get their own rules. With the club's colours
+   --black is the club's dark colour, as on the game rows. */
+.game-card {
+  background: var(--black);
+}
+.game-card > .card-body {
+  --card: var(--black);
+  /* Lighter steps of the club's dark colour, so boxes and lines follow it */
+  --bg: color-mix(in srgb, var(--black), #fff 12%);
+  --muted: color-mix(in srgb, var(--black), #fff 8%);
+  --line: color-mix(in srgb, var(--black), #fff 18%);
+  --line-2: color-mix(in srgb, var(--black), #fff 28%);
+  --yellow-tint: color-mix(in srgb, var(--black), var(--yellow) 18%);
+  --text: #ffffff;
+  --text-2: #d6d2c6;
+  --text-3: #ebe8df;
+  --grey: #a29d8f;
+  --warn: #ef6a5f;
+  --warn-tint: #43201d;
+  --ok: #8cc97f;
+  --ok-tint: #1f3324;
+  background: var(--card);
+  color: var(--text);
+  color-scheme: dark;
+}
+.game-card > .card-body .btn {
+  border-color: var(--text);
+  color: var(--text);
+}
+.game-card > .card-body .btn-primary {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: var(--black);
+}
+.game-card > .card-body .btn-coach {
+  background: var(--bg);
+}
+.game-card > .card-body .btn-danger {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+/* The ball a bit softer, its lines a bit stronger: too fine on black otherwise */
+.game-card > .card-body .next-ball {
+  opacity: 0.7;
+  stroke-width: 6.5;
+}
+.game-card .stat-tile.dark {
+  border: 1.5px solid var(--line-2);
 }
 
 /* Laufendes Spiel mit Link zum Liveticker bei handball4all (src/live.tsx, modules/handball4all/app/live.tsx) */
