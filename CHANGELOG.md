@@ -6,6 +6,10 @@ Changes that are merged but not released yet go under *Unreleased*, one line eac
 
 ## Unreleased
 
+- Event page: tapping the venue (or the address of a game) opens a small sheet with the phone's map app (Apple Maps on iPhone, the choice of map apps on Android, OpenStreetMap on a computer), Google Maps, and *Copy address*, which now copies the hall's name before the address. The same on the fans module's game page. Plain links, the app loads nothing from map services.
+- Start page: a tap anywhere on the large card of the next event opens it, not only its head and date; the large card of a game has a dark body like the game rows, so a training and a game on the same day are easy to tell apart.
+- No zoom on double tap in the app (on iPhone it moved the app out of its frame); pinch zoom still works.
+
 ## v1.0.0
 
 The first stable release, shaped by a lot of feedback from coaches, players and parents who use Kabine every week.

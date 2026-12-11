@@ -108,6 +108,27 @@ function CardHead({ event, children }: { event: EventSummary; children: Componen
   );
 }
 
+/**
+ * The whole big card opens the event, not only its head and date. Clicks on buttons, links, fields and open sheets
+ * (dialogs inside the card) keep their own action, and selecting text opens nothing. Keyboard and screen readers use
+ * the date link as before.
+ */
+function useOpenOnClick(href: string) {
+  const { route } = useLocation();
+  return (e: MouseEvent) => {
+    if (e.defaultPrevented || e.button !== 0) return;
+    const target = e.target as Element | null;
+    if (target?.closest("a, button, input, select, textarea, label, summary, dialog, [role=button]")) return;
+    if (window.getSelection()?.toString()) return;
+    route(href);
+  };
+}
+
+/** Class of the big card: clickable as a whole, black body for a game (like game rows in the list). */
+function bigCardClass(event: EventSummary): string {
+  return `card card-clickable ${event.kind === "game" ? "game-card" : ""}`;
+}
+
 /** later: a further event on the same day as the next one, also as a big card ("Then: game"). */
 function NextCard({ event, onDecline, later = false }: { event: EventSummary; onDecline: (p: MyParticipation) => void; later?: boolean }) {
   const me = useMe();
@@ -117,8 +138,9 @@ function NextCard({ event, onDecline, later = false }: { event: EventSummary; on
   const teamLabel = useTeamLabel();
   const kind = kindLabel()[event.asTraining ? "training" : event.kind];
   const reason = single && mine[0]!.status === "no" ? mine[0]!.reason : null;
+  const open = useOpenOnClick(`/termine/${event.id}`);
   return (
-    <section class="card" aria-label={t`Next event: ${kind}`}>
+    <section class={bigCardClass(event)} aria-label={t`Next event: ${kind}`} onClick={open}>
       <CardHead event={event}>
         <span class="label">
           {nextHeading(event, later)}
@@ -226,8 +248,9 @@ function MeetingLine({ event }: { event: EventSummary }) {
 /** For coaches: next event of their teams with the state of responses. */
 function CoachNextCard({ event, later = false }: { event: EventSummary; later?: boolean }) {
   const c = event.counts!;
+  const open = useOpenOnClick(`/termine/${event.id}`);
   return (
-    <section class="card" aria-label={t`Your team's next event`}>
+    <section class={bigCardClass(event)} aria-label={t`Your team's next event`} onClick={open}>
       <CardHead event={event}>
         <span class="label">
           {nextHeading(event, later)} ·{" "}

@@ -2722,10 +2722,6 @@ msgstr "Please enter an https link."
 msgid "Delete plan"
 msgstr "Delete plan"
 
-#: src/pages/event.tsx
-msgid "{name}, open in the maps app"
-msgstr "{name}, open in the maps app"
-
 #: src/pages/join.tsx
 msgid "No access yet? Then set one up here"
 msgstr "No access yet? Then set one up here"
@@ -3878,6 +3874,10 @@ msgstr "State or region"
 #: src/pages/squad.tsx
 msgid "Squad published. The nominated players have been notified."
 msgstr "Squad published. The nominated players have been notified."
+
+#: src/location.tsx
+msgid "Open map"
+msgstr "Open map"
 
 #: modules/duties/app/helpers.tsx
 msgid "Who helps?"
@@ -5202,7 +5202,7 @@ msgstr "Messages can be at most {max} characters long."
 msgid "declined"
 msgstr "declined"
 
-#: src/pages/event.tsx
+#: src/location.tsx
 msgid "Copy address"
 msgstr "Copy address"
 
@@ -9438,7 +9438,7 @@ msgstr "season played"
 msgid "{rest} and {last}"
 msgstr "{rest} and {last}"
 
-#: src/pages/event.tsx
+#: src/location.tsx
 msgid "Address copied."
 msgstr "Address copied."
 
@@ -10090,6 +10090,10 @@ msgstr "Thumbs up"
 #: worker/routes/squad.ts
 msgid "Permanently absent on Fridays"
 msgstr "Permanently absent on Fridays"
+
+#: src/location.tsx
+msgid "Open in Apple Maps"
+msgstr "Open in Apple Maps"
 
 #: modules/carpools/app/card.tsx
 msgid "Withdraw offer?"
@@ -11196,6 +11200,10 @@ msgstr "This plan does not exist."
 msgid "{unexcused} unexcused"
 msgstr "{unexcused} unexcused"
 
+#: src/location.tsx
+msgid "Open in Google Maps"
+msgstr "Open in Google Maps"
+
 #: worker/routes/mail.ts
 msgid "Test mail from Kabine"
 msgstr "Test mail from Kabine"
@@ -11570,6 +11578,10 @@ msgstr "Coaches, leads, staff and organisers can say “I'm not there” without
 #: src/env-banner.tsx
 msgid "Staging · test system with copied data"
 msgstr "Staging · test system with copied data"
+
+#: src/location.tsx
+msgid "Open in OpenStreetMap"
+msgstr "Open in OpenStreetMap"
 
 #: modules/fans/app/pages.tsx
 #: src/live.tsx
@@ -15216,6 +15228,10 @@ msgstr "{firstName} has their own access. Here you decide what {firstName} may d
 msgctxt "league table"
 msgid "Team"
 msgstr "Team"
+
+#: src/location.tsx
+msgid "Open in a map app"
+msgstr "Open in a map app"
 
 #: src/duties.tsx
 msgid "{n, plural, one {Helpers needed · # spot free} other {Helpers needed · # spots free}}"
