@@ -1,0 +1,10 @@
+{
+  "Only special events can change their teams.": "Nur bei Sonderterminen lassen sich die Mannschaften ändern.",
+  "An event for the whole club already includes every team.": "Ein Termin für den ganzen Verein gilt schon für alle Mannschaften.",
+  "The event is cancelled.": "Der Termin ist abgesagt.",
+  "No longer invited: {label}": "Nicht mehr eingeladen: {label}",
+  "{label} on {date} no longer includes your team. A yes given for it no longer counts.": "{label} am {date} gilt nicht mehr für eure Mannschaft. Eine Zusage dafür ist damit hinfällig.",
+  "{who} changed the teams of {label}: {teams}": "{who} hat die Mannschaften von {label} geändert: {teams}",
+  "Newly selected teams see the event without a notification.": "Neu ausgewählte Mannschaften sehen den Termin ohne Benachrichtigung.",
+  "Whoever has said yes through a removed team is told.": "Wer über eine entfernte Mannschaft schon dabei ist, bekommt Bescheid."
+}

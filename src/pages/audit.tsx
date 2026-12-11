@@ -125,6 +125,11 @@ export function auditText(e: AuditEntry): string {
       const label = eventLabel(e);
       return e.team ? t`${who} deleted ${label} (${team})` : t`${who} deleted ${label}`;
     }
+    case "event_teams_changed": {
+      const label = eventLabel(e);
+      const teams = str(d.teams);
+      return t`${who} changed the teams of ${label}: ${teams}`;
+    }
     case "team_deleted":
       return d.group ? t`${who} deleted the group ${team}` : t`${who} deleted the team ${team}`;
     case "season_change": {
