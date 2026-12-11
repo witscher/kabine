@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../../../worker/app";
 import { defineWorkerModule } from "../../../worker/module-api";
 import manifest from "../module";
+import { dutyEventDetail } from "./event-page";
 import { sendDutyNotifications } from "./notify";
 import { qualificationRoutes } from "./qualifications";
 import { dutyRoutes } from "./routes";
@@ -20,6 +21,8 @@ export default defineWorkerModule({
   manifest,
   routes,
   cron: (env, now) => sendDutyNotifications(env, now),
+  // Info for helpers, and from the start on who had which duty
+  eventDetail: dutyEventDetail,
   exportTables: [
     "duty_types",
     "duty_templates",

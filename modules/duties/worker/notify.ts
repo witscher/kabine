@@ -47,6 +47,8 @@ interface GameRow {
   home_team: string | null;
   guest_team: string | null;
   title: string | null;
+  /** Info for helpers: the reminder says there is some */
+  helper_notes: string | null;
   /** null for club events (no team) */
   team_id: number | null;
   team_name: string | null;
@@ -153,7 +155,7 @@ function mailText(...paragraphs: string[]): string {
   return [t`Hello,`, ...paragraphs, t`You can choose which notifications you get by push or mail in the app under Profile → Notifications.`].join("\n\n");
 }
 
-const GAME_COLUMNS = `e.id, e.kind, e.starts_at, e.is_home, e.home_team, e.guest_team, e.title, t.id AS team_id, t.name AS team_name, t.parents_enabled`;
+const GAME_COLUMNS = `e.id, e.kind, e.starts_at, e.is_home, e.home_team, e.guest_team, e.title, e.helper_notes, t.id AS team_id, t.name AS team_name, t.parents_enabled`;
 const FIRST_TEAM = `JOIN teams t ON t.id = (SELECT et.team_id FROM event_teams et WHERE et.event_id = e.id ORDER BY et.team_id LIMIT 1)`;
 
 /** Events of teams with helper duties on a day: games with a helper plan (not hidden) and special events with blocks. */
@@ -317,14 +319,17 @@ async function remind(env: Env, today: string, days: 3 | 1): Promise<number> {
       sent += await deliver(env, [e.account_id], days === 3 ? "duty_remind_3d" : "duty_remind_1d", () => {
         const game = gameText(g);
         const what = child ? t`${label} (for ${child})` : label;
+        // Info for helpers: only the hint, the text itself is in the app
+        const info = g.helper_notes ? t`There is info for helpers, check the app.` : null;
         return {
           title: days === 1 ? t`Your helper duty tomorrow` : t`Your helper duty in ${days} days`,
-          body: `${what}: ${game}`,
+          body: info ? `${what}: ${game}. ${info}` : `${what}: ${game}`,
           url: "/helfer",
           tag: `duty-${e.id}`,
           mailSubject: days === 1 ? t`Reminder: ${label} tomorrow` : t`Reminder: ${label} in ${days} days`,
           mailText: mailText(
             days === 1 ? t`You are signed up tomorrow at ${game}: ${what}.` : t`You are signed up in ${days} days at ${game}: ${what}.`,
+            ...(info ? [info] : []),
             t`You can sign off or change your entry in the app: ${link}`,
           ),
         };

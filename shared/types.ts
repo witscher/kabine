@@ -98,8 +98,11 @@ export interface Me {
   parentsInCharge: boolean;
   permissions: ChildPermissions;
   vapidPublicKey: string | null;
-  /** Teams with a helper plan where this person can help or manage it ("Helfer" tab); own ones first. */
-  helperTeams: (TeamRef & { own: boolean })[];
+  /**
+   * Teams with a helper plan where this person can help or manage it ("Helfer" tab); own ones first. organizedOnly:
+   * only through a special event one created or organises; loaded, but without a filter chip of its own.
+   */
+  helperTeams: (TeamRef & { own: boolean; organizedOnly: boolean })[];
   /** Admins only: current view (player, parent, coach), otherwise null. */
   viewAs: { mode: "player" | "parent" | "trainer" | "referee"; readOnly: boolean } | null;
   /** Approved (personally or for a child) for a duty taken from all teams, e.g. youth referee. */

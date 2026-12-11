@@ -61,7 +61,7 @@ const SEKRETAER = 3;
 describe("Helferplan", () => {
   it("zeigt Eltern die Spiele mit den Diensten der Vorlage, mit Uhrzeit, und trägt atomar ein", async () => {
     const me = await api("/session", { cookie: monaCookie });
-    expect(me.body.me.helperTeams).toEqual([{ id: wd, name: "wD", own: true }]);
+    expect(me.body.me.helperTeams).toEqual([{ id: wd, name: "wD", own: true, organizedOnly: false }]);
 
     const list = await api(`/duties?teamId=${wd}`, { cookie: monaCookie });
     expect(list.body.games.map((g: any) => g.blocks.map((b: any) => `${b.label}:${b.total}`))).toEqual([
@@ -111,11 +111,11 @@ describe("Helferplan", () => {
     const me = await api("/session", { cookie: await loginAs(chef) });
     // wB (eigenes Kind) vor wD, obwohl alphabetisch später
     expect(me.body.me.helperTeams).toEqual([
-      { id: wb, name: "wB", own: true },
-      { id: wd, name: "wD", own: false },
+      { id: wb, name: "wB", own: true, organizedOnly: false },
+      { id: wd, name: "wD", own: false, organizedOnly: false },
     ]);
     const coachMe = await api("/session", { cookie: coachCookie });
-    expect(coachMe.body.me.helperTeams).toEqual([{ id: wd, name: "wD", own: true }]);
+    expect(coachMe.body.me.helperTeams).toEqual([{ id: wd, name: "wD", own: true, organizedOnly: false }]);
   });
 
   it("Terminübersicht zeigt eigene Dienste und die für das eigene Kind", async () => {
@@ -193,7 +193,7 @@ describe("Helferplan", () => {
 
     // wB ohne Eltern: Mia selbst, Lea (wD-Spielerin mit Eltern-Einbindung) sieht keinen Helferplan
     const miaCookie = await loginAs(mia);
-    expect((await api("/session", { cookie: miaCookie })).body.me.helperTeams).toEqual([{ id: wb, name: "wB", own: true }]);
+    expect((await api("/session", { cookie: miaCookie })).body.me.helperTeams).toEqual([{ id: wb, name: "wB", own: true, organizedOnly: false }]);
     const bGame = await game(wb, 4, 0);
     const miaList = await api(`/duties?teamId=${wb}`, { cookie: miaCookie });
     const bJerseys = miaList.body.games[0].blocks.find((b: any) => b.label === "Trikots waschen");
@@ -219,7 +219,7 @@ describe("Helferplan", () => {
     const fresh = await game(wd, 12, 1);
     // Lea (Spielerin in wD mit Eltern) sieht jetzt den Helferplan und kann nur „Wischen“
     const leaCookie = await loginAs(lea);
-    expect((await api("/session", { cookie: leaCookie })).body.me.helperTeams).toEqual([{ id: wd, name: "wD", own: true }]);
+    expect((await api("/session", { cookie: leaCookie })).body.me.helperTeams).toEqual([{ id: wd, name: "wD", own: true, organizedOnly: false }]);
     const list = await api(`/duties?teamId=${wd}`, { cookie: leaCookie });
     const blocks = list.body.games.find((g: any) => g.id === fresh).blocks;
     const wipe = blocks.find((b: any) => b.label === "Wischen");

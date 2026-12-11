@@ -1415,6 +1415,11 @@ msgstr "Umbenennen"
 msgid "Remove from {name}?"
 msgstr "Aus {name} entfernen?"
 
+# ai
+#: modules/duties/worker/notify.ts
+msgid "There is info for helpers, check the app."
+msgstr "Es gibt Infos für Helfer, schau in der App nach."
+
 #: src/pages/admin.tsx
 msgid "Holiday period created."
 msgstr "Ferienzeitraum angelegt."
@@ -1705,6 +1710,13 @@ msgstr "Freigegeben für {duty}"
 #: src/pages/setup-wizard.tsx
 msgid "From lists"
 msgstr "Aus Listen"
+
+# ai
+#: modules/duties/app/event-section.tsx
+#: modules/duties/app/helpers.tsx
+#: src/duty-manage.tsx
+msgid "Info for helpers"
+msgstr "Infos für Helfer"
 
 #: src/pages/plans.tsx
 msgid "Training time added."
@@ -2697,6 +2709,11 @@ msgstr "Nur dieser eine Termin ändert sich, der Trainingsplan bleibt gleich. Al
 msgid "Format e.g. 2027/28"
 msgstr "Format z. B. 2027/28"
 
+# ai
+#: modules/duties/app/event-section.tsx
+msgid "Did someone step in at short notice or not come after all? Add here who helped."
+msgstr "Ist jemand kurzfristig eingesprungen oder doch nicht gekommen? Hier trägst du nach, wer geholfen hat."
+
 #: src/pages/plans.tsx
 msgid "{list} there is no holiday plan yet."
 msgstr "{list} ist noch kein Ferienplan hinterlegt."
@@ -2882,6 +2899,11 @@ msgstr "Kalender-Link entfernen?"
 #: src/pages/admin.tsx
 msgid "Venue added."
 msgstr "Ort hinzugefügt."
+
+# ai
+#: modules/duties/app/helpers.tsx
+msgid "New info"
+msgstr "Neue Info"
 
 #: src/pages/season.tsx
 msgid "Carry out permanently"
@@ -3914,6 +3936,12 @@ msgstr "Nächstes Spiel"
 msgid "{actorName} declined {what} on {when} for {name}."
 msgstr "{actorName} hat für {name} {what} am {when} abgesagt."
 
+# ai
+#: modules/duties/app/event-section.tsx
+#: src/duty-manage.tsx
+msgid "Add helpers"
+msgstr "Helfer nachtragen"
+
 #: modules/duties/worker/routes.ts
 msgid "This child is not in the team."
 msgstr "Dieses Kind gehört nicht zur Mannschaft."
@@ -4749,6 +4777,11 @@ msgstr "Anderen Mannschaften des Vereins folgen"
 msgid "Families with duties"
 msgstr "Familien mit Diensten"
 
+# ai
+#: src/duty-manage.tsx
+msgid "Info for helpers saved."
+msgstr "Infos für Helfer gespeichert."
+
 #: modules/duties/worker/routes.ts
 msgid "More people are already signed up. Please remove someone first."
 msgstr "Es sind schon mehr Personen eingetragen. Bitte zuerst jemanden austragen."
@@ -4815,6 +4848,11 @@ msgstr "Bei „Unentschuldigt“ bekommen eingebundene Eltern sofort einen Hinwe
 #: worker/domain/email-login.ts
 msgid "The most secure way to sign in is with a passkey (Face ID, fingerprint or device lock). You can set one up in the app under Profile, Passkeys and devices."
 msgstr "Am sichersten meldest du dich mit einem Passkey an (Face ID, Fingerabdruck oder Gerätesperre). Einrichten kannst du ihn in der App unter Profil, Passkeys und Geräte."
+
+# ai
+#: modules/duties/app/helpers.tsx
+msgid "Info"
+msgstr "Info"
 
 # ai
 #. Sheet of the order export: one row per item of an order, for filtering
@@ -5457,6 +5495,7 @@ msgid "Paid"
 msgstr "Bezahlt"
 
 # ai
+#: modules/duties/app/event-section.tsx
 #: modules/duties/app/stats.tsx
 msgid "Duties"
 msgstr "Dienste"
@@ -5943,6 +5982,8 @@ msgstr "den Chat"
 msgid "Only a parent link can be made for one player."
 msgstr "Nur einen Elternlink gibt es für ein einzelnes Kind."
 
+#: modules/duties/app/event-section.tsx
+#: modules/duties/app/event-section.tsx
 #: modules/duties/app/helpers.tsx
 #: modules/duties/app/helpers.tsx
 #: modules/duties/app/helpers.tsx
@@ -7201,6 +7242,11 @@ msgstr "Noch keine Zeitblöcke."
 msgid "You subscribe to trainings and games. If a training is cancelled, it is struck through in your calendar shortly after."
 msgstr "Du abonnierst Training und Spiele. Wird ein Training abgesagt, ist es kurz darauf auch in deinem Kalender durchgestrichen."
 
+# ai
+#: modules/duties/module.ts
+msgid "Duties at the season change; future duties when someone leaves the club. Approvals when an admin takes them back or the person leaves the club. Info for helpers with its event, at the latest at the season change."
+msgstr "Dienste zum Saisonwechsel; künftige Dienste, wenn jemand den Verein verlässt. Freigaben, wenn ein Admin sie zurücknimmt oder die Person den Verein verlässt. Infos für Helfer mit ihrem Termin, spätestens zum Saisonwechsel."
+
 #: worker/routes/squad.ts
 msgid "Born {birthYear}: too old for {ageClass}"
 msgstr "Jahrgang {birthYear} ist zu alt für die {ageClass}"
@@ -7322,6 +7368,11 @@ msgstr "bisher {teams}"
 #: src/pages/admin.tsx
 msgid "{fullName} will then no longer be an admin."
 msgstr "{fullName} ist danach kein Admin mehr."
+
+# ai
+#: modules/duties/app/event-section.tsx
+msgid "no one signed up"
+msgstr "niemand eingetragen"
 
 # ai
 #: modules/gameday/worker/domain.ts
@@ -7451,6 +7502,11 @@ msgstr "Mannschaft für {name}"
 #: src/pages/stats.tsx
 msgid "Missed nothing in this time span."
 msgstr "Im Zeitraum nicht gefehlt."
+
+# ai
+#: modules/duties/module.ts
+msgid "Who takes on which duty at which game or event, optional notes (e.g. which cake), duty preferences, who is approved for a duty that needs prior knowledge (e.g. youth referee), and the info for helpers of an event (a free text by its coaches or organisers)."
+msgstr "Wer welchen Dienst bei welchem Spiel oder Termin übernimmt, optionale Notizen (z. B. welcher Kuchen), Einstellungen zu Diensten, wer für einen Dienst mit Vorkenntnissen freigegeben ist (z. B. Jugendschiedsrichter) und die Infos für Helfer eines Termins (ein freier Text der Trainer oder Organisatoren)."
 
 # ai
 #: modules/duties/app/approvals.tsx
@@ -8291,6 +8347,11 @@ msgid "Merge with another duty type"
 msgstr "Mit anderer Dienstart zusammenführen"
 
 # ai
+#: src/duty-manage.tsx
+msgid "Info for helpers (optional)"
+msgstr "Infos für Helfer (optional)"
+
+# ai
 #: src/howto.tsx
 msgid "Turn on"
 msgstr "Einschalten"
@@ -8696,11 +8757,6 @@ msgstr "Verband {orgId}, Liga {leagueId}, Team {teamId}"
 #: worker/routes/manual-games.ts
 msgid "Only coaches of this team can do this."
 msgstr "Das dürfen nur Trainer dieser Mannschaft."
-
-# ai
-#: modules/duties/module.ts
-msgid "Duties at the season change; future duties when someone leaves the club. Approvals when an admin takes them back or the person leaves the club."
-msgstr "Dienste zum Saisonwechsel; künftige Dienste, wenn jemand den Verein verlässt. Freigaben, wenn ein Admin sie zurücknimmt oder die Person den Verein verlässt."
 
 #: src/pages/group.tsx
 msgid "Group · {members} · {leads}"
@@ -10196,6 +10252,11 @@ msgstr "gegen {guestTeam}"
 msgctxt "view as"
 msgid "parent"
 msgstr "Elternteil"
+
+# ai
+#: modules/duties/worker/routes.ts
+msgid "At most 1000 characters."
+msgstr "Höchstens 1000 Zeichen."
 
 #: src/pages/join.tsx
 msgid "Your passkey is set up. From now on you sign in with it."
@@ -12710,6 +12771,11 @@ msgstr "Verschieben"
 msgid "Decline on their own"
 msgstr "Selbst absagen"
 
+# ai
+#: modules/duties/app/event-section.tsx
+msgid "INFO FOR HELPERS"
+msgstr "INFOS FÜR HELFER"
+
 #: src/pages/join.tsx
 msgid "Duplicate name, the coach will add the last name"
 msgstr "Name doppelt, der Trainer ergänzt noch den Nachnamen"
@@ -12727,6 +12793,11 @@ msgstr "nominiert"
 #: src/pages/home.tsx
 msgid "Your upcoming events"
 msgstr "Deine nächsten Termine"
+
+# ai
+#: modules/duties/app/event-section.tsx
+msgid "No helper duties were planned for this event."
+msgstr "Für diesen Termin waren keine Helferdienste geplant."
 
 #: modules/duties/app/admin.tsx
 #: modules/duties/app/admin.tsx
@@ -13724,6 +13795,11 @@ msgid "Remind these families"
 msgstr "Diese Familien erinnern"
 
 # ai
+#: modules/duties/module.ts
+msgid "The helpers of the team see who takes on which duty as “First name L.”; coaches and admins in full. The personal calendar link only contains your own duties and those of your children. Approvals: admins, the person and their parents; coaches when they enter someone. Info for helpers: whoever sees the event's helper plan."
+msgstr "Die Helfer der Mannschaft sehen als „Vorname N.“, wer welchen Dienst übernimmt; Trainer und Admins vollständig. Der persönliche Kalenderlink enthält nur die eigenen Dienste und die der Kinder. Freigaben: Admins, die Person und ihre Eltern; Trainer, wenn sie jemanden eintragen. Infos für Helfer: wer den Helferplan des Termins sieht."
+
+# ai
 #: src/pages/group.tsx
 msgid "Members are automatically everyone approved for {autoName}. If someone is approved or loses the approval, the group adjusts. You assign the leads in the group afterwards."
 msgstr "Mitglieder sind automatisch alle Freigegebenen für {autoName}. Kommt eine Freigabe dazu oder fällt weg, passt sich die Gruppe an. Verantwortliche ordnest du danach in der Gruppe zu."
@@ -14659,11 +14735,6 @@ msgstr "Dient nur als Kennung des Admins. Die Adresse für die Anmeldung legt je
 msgid "Nobody signs up themselves. Coaches, admins and the organisers of an event assign people, and only people who fit “Who helps” (or “Helpers from” of the time slot). The person assigned is notified at once and can withdraw if they can't make it. No “helpers wanted” goes out for this duty."
 msgstr "Niemand trägt sich selbst ein. Trainer, Admins und die Organisatoren eines Termins teilen Personen ein, und zwar nur solche, die zu „Wer hilft“ (oder „Helfer aus“ des Zeitblocks) passen. Die eingeteilte Person bekommt sofort Bescheid und kann sich wieder austragen, wenn sie nicht kann. „Helfer gesucht“ geht für diesen Dienst nicht raus."
 
-# ai
-#: modules/duties/module.ts
-msgid "Who takes on which duty at which game or event, optional notes (e.g. which cake), duty preferences, and who is approved for a duty that needs prior knowledge (e.g. youth referee)."
-msgstr "Wer welchen Dienst bei welchem Spiel oder Termin übernimmt, optionale Notizen (z. B. welcher Kuchen), Einstellungen zu Diensten und wer für einen Dienst mit Vorkenntnissen freigegeben ist (z. B. Jugendschiedsrichter)."
-
 #: src/duty-manage.tsx
 #: src/duty-manage.tsx
 #: worker/domain/events.ts
@@ -14975,6 +15046,11 @@ msgstr "Bestellung"
 #: src/pages/profile.tsx
 msgid "Mail"
 msgstr "Mail"
+
+# ai
+#: src/duty-manage.tsx
+msgid "Info for helpers removed."
+msgstr "Infos für Helfer entfernt."
 
 #: src/pages/squad.tsx
 msgid "The core squad is preselected. Players and parents only see the nomination after publishing."
@@ -16040,6 +16116,11 @@ msgid "{nextDate} · {nextTeams} teams · no message the day before"
 msgstr "{nextDate} · {nextTeams} Mannschaften · kein Hinweis am Vortag"
 
 # ai
+#: src/duty-manage.tsx
+msgid "For example the meeting point or what to bring. Whoever is signed up sees “New info”; the reminder before the event mentions it. No notification of its own."
+msgstr "Zum Beispiel Treffpunkt oder was mitzubringen ist. Wer eingetragen ist, sieht „Neue Info“; die Erinnerung vor dem Termin weist darauf hin. Keine eigene Benachrichtigung."
+
+# ai
 #: src/pages/fixture-sync.tsx
 msgid "{d, plural, one {# day} other {# days}}"
 msgstr "{d, plural, one {# Tag} other {# Tage}}"
@@ -16351,6 +16432,11 @@ msgstr "Ansprechpartner für die App (optional)"
 #: src/help-texts.ts
 msgid "Nominate the core squad automatically"
 msgstr "Stammkader automatisch nominieren"
+
+# ai
+#: src/duty-manage.tsx
+msgid "Save info"
+msgstr "Infos speichern"
 
 #: src/faq.tsx
 msgid "In the squad, tap <0>Add → From another team</0> and add the person. They then play in both teams and see joint training sessions only once."
@@ -17006,11 +17092,6 @@ msgstr "Merge ihn zu einer ruhigen Zeit. Mit Datenbankänderungen pausiert die A
 #: src/pages/plans.tsx
 msgid "Valid from"
 msgstr "Gültig ab"
-
-# ai
-#: modules/duties/module.ts
-msgid "The helpers of the team see who takes on which duty as “First name L.”; coaches and admins in full. The personal calendar link only contains your own duties and those of your children. Approvals: admins, the person and their parents; coaches when they enter someone."
-msgstr "Die Helfer der Mannschaft sehen als „Vorname N.“, wer welchen Dienst übernimmt; Trainer und Admins vollständig. Der persönliche Kalenderlink enthält nur die eigenen Dienste und die der Kinder. Freigaben: Admins, die Person und ihre Eltern; Trainer, wenn sie jemanden eintragen."
 
 # ai
 #: modules/fans/worker/index.ts

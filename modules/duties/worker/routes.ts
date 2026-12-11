@@ -103,6 +103,8 @@ export interface EventRow {
   cancelled_at: string | null;
   duty_hidden: number;
   external_ref: string | null;
+  /** Info for helpers by the event's managers */
+  helper_notes: string | null;
   location_name: string | null;
   team_id?: number;
   team_name?: string;
@@ -256,6 +258,7 @@ export function eventView(e: EventRow, now: string) {
     cancelled: e.cancelled_at != null,
     hidden: e.duty_hidden === 1,
     manual: e.kind === "game" && e.external_ref == null,
+    helperNotes: e.helper_notes,
   };
 }
 
@@ -313,14 +316,14 @@ async function teamDutyGames(
 }
 
 /** Approved by an admin: only visible to the approved people, managers and those with an entry (own or a child's). */
-function visibleBlock(type: DutyType, b: { id: number }, entries: EntryRow[], actor: Actor, skills: Skills, canManage: boolean): boolean {
+export function visibleBlock(type: DutyType, b: { id: number }, entries: EntryRow[], actor: Actor, skills: Skills, canManage: boolean): boolean {
   if (!type.needsSkill || type.skillGrant !== "admin" || type.whoQualified || canManage) return true;
   if (entries.some((x) => x.event_duty_id === b.id && (x.person_id === actor.personId || (x.child_id != null && actor.children.some((ch) => ch.id === x.child_id))))) return true;
   return mayTake(type, skills, actor.personId);
 }
 
 const EVENT_COLUMNS = `e.id, e.kind, e.starts_at, e.ends_at, e.is_home, e.home_team, e.guest_team, e.title, e.cancelled_at, e.duty_hidden, e.external_ref,
-            l.name AS location_name`;
+            e.helper_notes, l.name AS location_name`;
 
 /**
  * List "Whole club" in the Helpers tab: club events with time blocks. Everyone sees all duties; whoever fits "who helps"
@@ -534,20 +537,29 @@ dutyRoutes.post("/duties", async (c) => {
   const types = await loadDutyTypes(db, [block.event_id]);
   const type = types.get(block.duty_type_id);
   if (!type) throw notFound(t`This duty does not exist.`);
-  if (block.event_starts_at < nowLocal()) throw badRequest(t`The event is in the past.`, "game_in_past");
+  // After the start only adding afterwards: coaches, admins and organisers sign up others (or themselves through the
+  // choice), e.g. who stepped in at short notice. Self sign-up and lists of approved people stay closed.
+  const past = block.event_starts_at < nowLocal();
+  const onBehalf = input.onBehalfPersonId != null || input.manualName != null;
+  if (past && (!onBehalf || type.whoQualified)) throw badRequest(t`The event is in the past.`, "game_in_past");
   if (type.whoQualified) return qualifiedSignup(c, actor, block, type, input);
 
   const club = block.club_wide === 1;
+  // Signing up others: managers only, regardless of the helper plan (also once the event is no longer in the Helpers tab)
+  const manager = onBehalf && mayManageDuties(actor, block.teamIds, (await dutyManagers(db, [block.event_id])).get(block.event_id));
+  if (onBehalf && !manager) throw forbidden(t`Only coaches, admins and the organisers of the event can sign up others.`);
   // Club event: "who helps" across all teams; organisers manage it as for special events of teams
-  const teams = club
-    ? [{ ...(await clubHelperTeam(db, actor)), canManage: mayManageDuties(actor, [], (await dutyManagers(db, [block.event_id])).get(block.event_id)) }]
-    : (await helperTeams(db, actor, types)).filter((t) => block.teamIds.includes(t.teamId));
+  const teams = onBehalf
+    ? []
+    : club
+      ? [{ ...(await clubHelperTeam(db, actor)), canManage: mayManageDuties(actor, [], (await dutyManagers(db, [block.event_id])).get(block.event_id)) }]
+      : (await helperTeams(db, actor, types)).filter((t) => block.teamIds.includes(t.teamId));
   const team = teams.find((t) => t.canManage) ?? teams[0];
   // "Helpers from" on the block: the players of those teams do not belong to the event's team
   const source = helperSource(block);
   const sourceRoles = teamRolesFor(actor, type, helperTeamsOf(source));
-  if (!team && !sourceRoles.length) throw forbidden(t`You cannot sign up for this team.`);
-  if (block.cancelled_at || (block.duty_hidden && block.event_kind === "game" && !team?.canManage) || block.slots === 0) {
+  if (!manager && !team && !sourceRoles.length) throw forbidden(t`You cannot sign up for this team.`);
+  if (block.cancelled_at || (block.duty_hidden && block.event_kind === "game" && !manager && !team?.canManage) || block.slots === 0) {
     throw badRequest(t`This duty does not exist for this event.`, "game_unavailable");
   }
   const note = type.noteAllowed ? input.note || null : null;
@@ -555,10 +567,7 @@ dutyRoutes.post("/duties", async (c) => {
   let personId: number | null = null;
   let childId: number | null = null;
   let manualName: string | null = null;
-  if (input.onBehalfPersonId != null || input.manualName != null) {
-    if (!mayManageDuties(actor, block.teamIds, (await dutyManagers(db, [block.event_id])).get(block.event_id))) {
-      throw forbidden(t`Only coaches, admins and the organisers of the event can sign up others.`);
-    }
+  if (onBehalf) {
     if (input.manualName != null) {
       manualName = input.manualName;
     } else {
@@ -625,8 +634,8 @@ dutyRoutes.post("/duties", async (c) => {
   }
   await insertEntry(db, block, type, { personId, childId, manualName, note, createdBy: actor.personId });
   notifyDutyHubs(c.env, block.teamIds, (p) => c.executionCtx.waitUntil(p));
-  // Assigned: the person learns it at once (not only with the reminder three days before)
-  if (type.assignOnly && personId != null && personId !== actor.personId) {
+  // Assigned: the person learns it at once (not only with the reminder three days before); added afterwards: no message
+  if (!past && type.assignOnly && personId != null && personId !== actor.personId) {
     c.executionCtx.waitUntil(sendDutyAssigned(c.env, { blockId: block.id, personId, byName: actor.firstName }));
   }
   return c.json({ ok: true }, 201);
@@ -914,6 +923,23 @@ dutyRoutes.post("/duties/events/:id/apply-template", async (c) => {
   if (statements.length) await db.batch(statements);
   notifyDutyHubs(c.env, event.teamIds, (p) => c.executionCtx.waitUntil(p));
   return c.json({ ok: true, created: statements.length });
+});
+
+/**
+ * Info for helpers (meeting point, what to bring): managers of the event's helper duties, stored silently without a
+ * notification. The reminder to those signed up says that there is info, not the text.
+ */
+dutyRoutes.put("/duties/events/:id/helper-notes", async (c) => {
+  const actor = requireActor(c);
+  const db = c.env.DB;
+  const event = await managedEvent(db, actor, intParam(c, "id"));
+  const { helperNotes } = parse(
+    z.object({ helperNotes: z.string().trim().max(1000, { error: () => t`At most 1000 characters.` }).nullable() }),
+    await readJson(c.req.raw),
+  );
+  await run(db, "UPDATE events SET helper_notes = ? WHERE id = ?", helperNotes || null, event.id);
+  notifyDutyHubs(c.env, event.teamIds, (p) => c.executionCtx.waitUntil(p));
+  return c.json({ ok: true });
 });
 
 const ACCOUNT_ONLY_SQL =

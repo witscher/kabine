@@ -6,6 +6,10 @@ Changes that are merged but not released yet go under *Unreleased*, one line eac
 
 ## Unreleased
 
+- Info for helpers: whoever manages the helper duties of a game or special event can write a text for the helpers at the top of *Manage duties* (meeting point, what to bring), stored without a push. It shows on the event card of the helper plan and on the event page to whoever sees the helper plan; under *My duties* a small link "New info" leads to it, and the duty reminder says that there is info, without the text. New column `events.helper_notes` (migration) and a browser entry `kabine-helper-info-seen` (privacy texts updated).
+- Helpers after the start: from kick-off on the event page of a game or special event shows who had which duty, for good (the Helpers tab only lists upcoming events), and coaches, admins and organisers add there who really helped, until the season change, without a notification. Signing up oneself stays closed after the start.
+- Helpers tab: teams one only reaches as the creator or organiser of a special event no longer get a filter chip of their own under *Own teams*; their duties stay in the overall view.
+
 ## v1.0.0
 
 The first stable release, shaped by a lot of feedback from coaches, players and parents who use Kabine every week.

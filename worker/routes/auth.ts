@@ -64,7 +64,7 @@ export async function buildMe(env: Env, actor: Actor): Promise<Me> {
     parentsInCharge: actor.hasGuardians && parentsInCharge(actor, actor.personId),
     permissions: actor.permissions,
     vapidPublicKey: env.VAPID_PUBLIC_KEY || null,
-    helperTeams: (await helperTeams(env.DB, actor)).map((t) => ({ id: t.teamId, name: t.teamName, own: t.own })),
+    helperTeams: (await helperTeams(env.DB, actor)).map((t) => ({ id: t.teamId, name: t.teamName, own: t.own, organizedOnly: t.organizedOnly })),
     viewAs: actor.viewAs ? { mode: actor.viewAs, readOnly: !!actor.readOnly } : null,
     referee: lists.some((q) => q.mine),
     qualifiedLists: lists,
