@@ -8,6 +8,7 @@ Format per entry: date, title, what changed and why, where in the code (file and
 
 ## Open
 
+- **2026-12-12 Helpers on the event day: a started event stays in the Helpers tab until its last shift ends; shift times on the event page.** Feedback from a parent: on the day of a large special event with time-split shifts, the event left the Helpers tab at its start, so "My duties" said "You have no upcoming duty" although their shift began an hour later; and the "Helpers" section on the event page (shown after the start) listed duties without times. Now the helpers page keeps a started, not cancelled event in the list until the later of its end and the end of its last on-site block (`shownUntil`, compared with the local now), with a "Running" badge instead of free/full, no sign-up, no "remove myself" and no "assigned by the coach" hint (the server already rejects both after the start). "My duties" is built from all listed events, so it no longer depends on the "only with free slots" filter (that filter now also drops started events). The event page's helper section shows each block's time next to its label (`blockTime`, needs the event start), which also tells two blocks of the same duty apart. Club app: `src/pages/helpers.tsx`, `PastHelpers` in `src/pages/event.tsx`. Club changelog entry.
 Nothing open.
 
 ## Parked
