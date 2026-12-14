@@ -53,6 +53,11 @@ export interface Actor {
   adminSuspended?: boolean;
   /** Language chosen on the account (null: app or club default). */
   locale?: string | null;
+  /**
+   * The access came into being through a group link of a set-up team and waits for a coach (worker/domain/join-requests.ts):
+   * signed in, but only the waiting screen and the own profile (worker/app.ts, WAITING_ALLOWED).
+   */
+  waiting?: boolean;
 }
 
 export type ViewMode = "player" | "parent" | "trainer" | "referee";
@@ -89,13 +94,19 @@ export async function loadActor(db: D1Database, session: SessionRow): Promise<Ac
       `SELECT a.id AS account_id, p.id AS person_id, p.first_name, p.last_name, p.is_admin, a.locale,
               -- coach mode only while the person coaches somewhere or is a parent: otherwise the switch back is missing
               a.coach_mode AND (EXISTS (SELECT 1 FROM team_memberships tm WHERE tm.person_id = p.id AND tm.role = 'coach')
-                OR EXISTS (SELECT 1 FROM guardianships g WHERE g.guardian_id = p.id)) AS coach_mode
+                OR EXISTS (SELECT 1 FROM guardianships g WHERE g.guardian_id = p.id)) AS coach_mode,
+              p.is_admin = 0 AND EXISTS (SELECT 1 FROM join_requests jr WHERE jr.person_id = p.id AND jr.new_access = 1) AS waiting
          FROM accounts a JOIN persons p ON p.id = a.person_id
         WHERE a.id = ? AND a.disabled_at IS NULL AND p.is_former = 0`,
     )
     .bind(session.account_id)
-    .first<ActorRow & { coach_mode: number; locale: string | null }>();
+    .first<ActorRow & { coach_mode: number; locale: string | null; waiting: number }>();
   if (!row) return null;
+  // Waiting for a coach: nothing of any team, not even the roles the person already has in the roster
+  if (row.waiting === 1) {
+    const actor = await buildActor(db, session, row);
+    return { ...actor, children: [], memberships: [], childMemberships: new Map(), coachTeamIds: [], locale: row.locale, waiting: true };
+  }
   // Admin in coach mode: rights like a coach or parent, on the server too
   if (row.is_admin === 1 && row.coach_mode === 1) return { ...(await buildActor(db, session, { ...row, is_admin: 0 })), adminSuspended: true, locale: row.locale };
   return { ...(await buildActor(db, session, row)), locale: row.locale };

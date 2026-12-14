@@ -248,6 +248,18 @@ const coaches = (): Faq[] => [
     ),
   },
   {
+    q: t`Someone is waiting for my approval. What does that mean?`,
+    a: (
+      <p>
+        <Trans>
+          Once most of your team is in the app, whoever joins through the team link waits for a coach: anyone the link is forwarded to could use it. Under{" "}
+          <em>Team → Invitations</em> approve the people you know and decline the others; until then they see nothing of the team. For the few still missing,
+          a personal link or a parent link for one child is quicker: it needs no approval.
+        </Trans>
+      </p>
+    ),
+  },
+  {
     q: t`A player or parent can no longer get into the app.`,
     a: (
       <p>

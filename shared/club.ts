@@ -51,6 +51,11 @@ export interface ClubProfile {
    * Administration → game schedule (named after the source when only one is switched on).
    */
   scheduleReminderDays: ScheduleReminderDays;
+  /**
+   * Teams may use group links, their shared player and parent link (shared/invites.ts). Off: none can be created and
+   * existing ones stop working; personal links and parent links for one child stay. Administration → People.
+   */
+  groupLinks: boolean;
   /** The installation wizard has been completed. */
   setupDone: boolean;
   /**
@@ -97,6 +102,7 @@ export const DEFAULT_CLUB: ClubProfile = {
   defaultLocale: "en",
   modules: DEFAULT_MODULES,
   scheduleReminderDays: 15,
+  groupLinks: true,
   setupDone: false,
   startedOn: null,
 };

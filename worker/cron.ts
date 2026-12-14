@@ -13,6 +13,7 @@ import { recordServerError } from "./lib/server-errors";
 import { maintenanceState } from "./lib/maintenance";
 import { checkForUpdates } from "./domain/releases";
 import { activeWorkerModules } from "./modules";
+import { expireJoinRequests } from "./domain/join-requests";
 import { addDays, addMinutesLocal, localToInstant, nowLocal, todayLocal, toLocal, utcIso } from "./lib/time";
 
 /** Reasons for declines are deleted 60 days after the event. */
@@ -50,6 +51,8 @@ export async function handleScheduled(baseEnv: Env, scheduledTime: number): Prom
   for (const m of activeWorkerModules()) if (m.cron) tasks.push([m.manifest.id, () => m.cron!(env, scheduledTime)]);
   const hour = Number(toLocal(scheduledTime).slice(11, 13));
   if (hour === 3) tasks.push(["Cleanup", () => cleanup(env.DB, scheduledTime)]);
+  // Joins through a team link that no coach decided within 30 days are declined
+  if (hour === 3) tasks.push(["Join requests", () => expireJoinRequests(env.DB, scheduledTime)]);
   // Safety net: the youth referee group follows role and admins (otherwise synced on every change)
   if (hour === 3) tasks.push(["Groups", () => syncAutoGroups(env.DB)]);
   for (const [name, task] of tasks) {

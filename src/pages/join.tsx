@@ -23,6 +23,8 @@ type JoinInfo =
       persons: { id: number; name: string; taken: boolean; linkedToMe: boolean }[];
       /** Parent link for one child: persons holds only that child, preselected */
       forChild?: boolean;
+      /** The team is set up: a join through its team link waits for a coach's approval */
+      approval?: boolean;
     }
   | {
       kind: "personal";
@@ -295,14 +297,21 @@ export function JoinPage() {
   // Opened the link again although already set up: straight to the app instead
   const linkedChildren = isParent && me ? info.persons.filter((p) => p.linkedToMe) : [];
   const alreadyIn = linkedChildren.length > 0;
+  // A team link of a set-up team: what is set up here waits for a coach
+  const waits = !!info.approval;
 
   const submit = async () => {
     setFormError(null);
     if (isParent && me) {
-      await api.post("/join/link-children", { token, childIds: selected });
+      const res = await api.post<{ ok: true; waiting?: boolean }>("/join/link-children", { token, childIds: selected });
       const names = joinNames(chosen.map((c) => c.name));
       const count = chosen.length;
-      await finish(plural(count, { one: `${names} is now linked to your access.`, other: `${names} are now linked to your access.` }), onceText());
+      await finish(
+        res.waiting
+          ? t`Your coach confirms the link to ${names}; that is usually quick.`
+          : plural(count, { one: `${names} is now linked to your access.`, other: `${names} are now linked to your access.` }),
+        onceText(),
+      );
       return;
     }
     if (isParent && (!firstName.trim() || !lastName.trim())) {
@@ -335,6 +344,14 @@ export function JoinPage() {
 
   const finishTeamJoin = () => {
     const names = joinNames(chosen.map((c) => c.name.split(" ")[0]!));
+    if (waits) {
+      return finish(
+        isParent
+          ? t`Your access is set up. Your coach confirms the link to ${names}; that is usually quick. Then you see all events of the ${teamName}.`
+          : t`Hello ${playerName}! Your access is set up. Your coach confirms it; that is usually quick. Then you see your events.`,
+        onceText(),
+      );
+    }
     return finish(
       isParent
         ? t`You are now linked to ${names} and see all events of the ${teamName}.`
@@ -460,11 +477,20 @@ export function JoinPage() {
           </ul>
           {!isParent ? (
             <p class="small muted">
-              <Trans>Your name is missing or already taken? Let your coach know.</Trans>
+              <Trans>Your name is missing or already taken? Let your coach know. Coaches and admins set up their access with a personal link.</Trans>
             </p>
           ) : null}
         </div>
         {needsEmail ? <EmailField value={email} onInput={setEmail} /> : null}
+        {waits ? (
+          <Notice>
+            {isParent ? (
+              <Trans>Most of the {teamName} is already in the app, so a coach confirms new parents. That is usually quick.</Trans>
+            ) : (
+              <Trans>Most of the {teamName} is already in the app, so a coach confirms new accesses. That is usually quick.</Trans>
+            )}
+          </Notice>
+        ) : null}
         {formError ? (
           <div class="notice warn" role="alert">
             <Icon name="alert" />

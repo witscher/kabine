@@ -6,7 +6,8 @@ import type { ChildLimits, LocationRef, PersonRef } from "../../shared/types";
 import { ChildLimitControls, FULL_LIMITS } from "../child-limits";
 import { api } from "../api";
 import { legalLinksMissing, moduleOn } from "../../shared/club";
-import { clubName, useClub, useModule, useVenue } from "../club";
+import { clubName, setClub, useClub, useModule, useVenue } from "../club";
+import type { ClubProfile } from "../../shared/club";
 import { useActiveModules } from "../modules";
 import { daysBetween, fullDate, isoToLocalDate, personName, todayLocal } from "../format";
 import { downloadExport } from "../export";
@@ -694,6 +695,42 @@ function CoachesSheet({ team, onClose }: { team: { id: number; name: string }; o
 
 // People ------------------------------------------------------------------------------
 
+/**
+ * Group invitation links (a team's shared player and parent link) for the whole club: practical while teams start,
+ * switched off once most people are in the app (shared/invites.ts, docs/operation.md).
+ */
+function GroupLinksSwitch() {
+  const club = useClub();
+  const change = async (on: boolean) => {
+    if (
+      !on &&
+      !(await confirmDialog({
+        title: t`Switch off group invitation links?`,
+        message: t`The open player and parent links of all teams stop working right away. Personal links and parent links for one child keep working.`,
+        confirmLabel: t`Switch off`,
+      }))
+    ) {
+      return;
+    }
+    setClub(await api.put<ClubProfile>("/admin/club", { groupLinks: on }));
+    invalidate("/teams");
+  };
+  return (
+    <section class="card card-body stack-sm" aria-label={t`Group invitation links`}>
+      <SwitchRow
+        label={t`Group invitation links`}
+        sub={club.groupLinks ? t`Coaches can share a player link and a parent link for their team.` : t`Off: only personal links and parent links for one child.`}
+        checked={club.groupLinks}
+        onChange={change}
+        info={{
+          title: t`Group invitation links`,
+          text: t`Group links are practical while a team starts with the app: one link for all players, one for all parents. Once most people are in the app, no more group links should be created: use personal links instead, which work only for one person. The parent link for one child stays available.`,
+        }}
+      />
+    </section>
+  );
+}
+
 export function AdminPersonsPage() {
   useDocumentTitle(t`People`);
   const me = useMe();
@@ -740,6 +777,7 @@ export function AdminPersonsPage() {
       <main class="page">
         <TopBar title={t`People`} kicker={t`Administration`} back="/verwaltung" />
         <div class="content">
+          <GroupLinksSwitch />
           <div class="row-gap">
             <div style={{ flex: 1 }}>
               <TextField label={t`Search`} value={filter} onInput={setFilter} placeholder={t`Name`} />

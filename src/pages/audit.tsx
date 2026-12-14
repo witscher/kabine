@@ -143,6 +143,15 @@ export function auditText(e: AuditEntry): string {
       if (d.mode === "smtp") return t`${who} changed the e-mail settings: own server ${server}`;
       return d.mode === "off" ? t`${who} switched off sending e-mails` : t`${who} changed the e-mail settings: Cloudflare`;
     }
+    case "group_links_on":
+      return t`${who} switched group invitation links on`;
+    case "group_links_off":
+      return t`${who} switched group invitation links off; the open team links stopped working`;
+    case "join_approved":
+      return d.parent ? t`${who} approved ${person} as parent via the parent link of ${team}` : t`${who} approved the access of ${person} via the player link of ${team}`;
+    case "join_declined":
+      if (d.expired) return t`The request of ${person} via the team link of ${team} was not decided within 30 days and was declined`;
+      return d.parent ? t`${who} declined ${person} as parent via the parent link of ${team}` : t`${who} declined the access of ${person} via the player link of ${team}`;
   }
   for (const m of APP_MODULES) {
     const text = m.auditTexts?.()[e.action];

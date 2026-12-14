@@ -17,6 +17,7 @@ Changes that are merged but not released yet go under *Unreleased*, one line eac
 - Profile pictures waiting for the parents' approval are no longer shown to admins (they can still remove them).
 - Push: notifications are only sent to the browsers' push services, at most 5 devices per access (a new one replaces the oldest), and test notifications are limited to 5 in 10 minutes.
 - Names and titles are always one line: control characters and line breaks are removed when they are saved; the calendar escapes every kind of line break.
+- **Team links (player and parent link) once a team is set up:** while a team starts, a team link still works at once, and its coaches now get a push for every join. Once 80 % of the team's players have an access (player link) or 50 % have a parent in the app (parent link), whoever joins through the team link waits until a coach approves them under *Team → Invitations* (*Waiting for approval*, with a push); until then they see only a waiting screen and their profile. Admins, coaches and team staff never appear on a team link any more: they get a personal link. The invitations tab shows how far the team is ("18 of 20 players have an access") and *End link*. Admins can switch team links off for the whole club under *Administration → People → Group invitation links*; open ones then stop working, while personal links and parent links for one child keep working. New table `join_requests` (migration; privacy texts updated).
 
 ## v1.0.1
 

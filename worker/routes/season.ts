@@ -468,6 +468,8 @@ export const EXPORT_EXCLUDED = [
   // Used passkey challenges, a few minutes long (worker/auth/webauthn.ts)
   "webauthn_used_challenges",
   "invites",
+  // Joins through a team link waiting for a coach: access data, decided within days (worker/domain/join-requests.ts)
+  "join_requests",
   "push_subscriptions",
   "calendar_tokens",
   "referee_links",

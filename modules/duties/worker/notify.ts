@@ -104,7 +104,9 @@ async function deliver(env: Env, accountIds: number[], topic: DutyTopic, msg: ()
     `SELECT a.id, a.email, a.email_verified_at IS NOT NULL AS verified, a.phone, a.phone_verified_at IS NOT NULL AS phone_verified,
             nc.push, nc.mail, nc.sms, a.locale
        FROM accounts a LEFT JOIN notification_channels nc ON nc.account_id = a.id AND nc.topic = ?
-      WHERE a.id IN (SELECT value FROM json_each(?)) AND a.disabled_at IS NULL`,
+      WHERE a.id IN (SELECT value FROM json_each(?)) AND a.disabled_at IS NULL
+        -- An access waiting for a coach's approval gets nothing of the team (worker/domain/join-requests.ts)
+        AND NOT EXISTS (SELECT 1 FROM join_requests jr WHERE jr.person_id = a.person_id AND jr.new_access = 1)`,
     topic,
     list([...new Set(accountIds)]),
   );

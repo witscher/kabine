@@ -415,7 +415,9 @@ describe("Höchstens zwei Elternteile pro Kind", () => {
     const token = String(link.body.url).split("#")[1];
     const second = await person("Max", { lastName: "Kaiser" });
     const third = await person("Ute", { lastName: "Kaiser" });
-    expect((await api("/join/link-children", { cookie: await loginAs(second), body: { token, childIds: [kim] } })).status).toBe(200);
+    // Most children have a parent in the app: the team's parent link waits for the coach (docs/dev/security.md, rule 30)
+    expect((await api("/join/link-children", { cookie: await loginAs(second), body: { token, childIds: [kim] } })).body).toEqual({ ok: true, waiting: true });
+    expect((await api(`/teams/${wd}/join-requests/${second}/approve`, { cookie: coachCookie, body: {} })).status).toBe(200);
     const res = await api("/join/link-children", { cookie: await loginAs(third), body: { token, childIds: [kim] } });
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe("child_full");

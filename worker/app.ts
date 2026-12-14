@@ -18,6 +18,18 @@ export type AppEnv = {
 };
 export type Ctx = Context<AppEnv>;
 
+/**
+ * What an access waiting for a coach may use (worker/domain/join-requests.ts): the session with the waiting screen,
+ * signing in and out, the club profile and its own profile (language, devices, passkeys, e-mail). No team data, no
+ * chat, no push subscription, no calendar feed.
+ */
+const WAITING_ALLOWED: RegExp[] = [
+  /^\/api\/session$/,
+  /^\/api\/auth\//,
+  /^\/api\/club(\/logo)?$/,
+  /^\/api\/me\/(locale|security|sessions|passkeys|email)(\/|$)/,
+];
+
 export function requireActor(c: Ctx): Actor {
   const actor = c.get("actor");
   if (!actor) throw unauthorized();
@@ -114,6 +126,10 @@ export function createBaseApp(): Hono<AppEnv> {
           if (actor.readOnly && UNSAFE.has(c.req.method) && !c.req.path.startsWith("/api/auth/logout")) {
             throw forbidden(t`Nothing can be changed in this view.`, "view_read_only");
           }
+        }
+        // An access waiting for a coach's approval (group link of a set-up team): only the waiting screen and the profile
+        if (actor?.waiting && !WAITING_ALLOWED.some((re) => re.test(c.req.path))) {
+          throw forbidden(t`Your coach still has to confirm your access.`, "waiting_approval");
         }
         c.set("actor", actor);
         c.set("sessionToken", actorToken);

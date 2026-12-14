@@ -17,6 +17,7 @@ import { JoinPage, BootstrapPage } from "./pages/join";
 import { EmailLinkPage } from "./email";
 import { PrivacyPage } from "./pages/privacy";
 import { SessionProvider, useSession } from "./session";
+import { WaitingPage } from "./waiting";
 import { Splash } from "./splash";
 import { invalidate, useQuery } from "./store";
 import { clubIsFresh, LegalLinks, useClub } from "./club";
@@ -186,6 +187,15 @@ function Shell({ children }: { children: ComponentChildren }) {
     );
   }
   if (!me && !isPublic) return <LoginPage />;
+  // Joined through a team link of a set-up team: only the waiting screen until a coach approves
+  if (me?.waiting && !isPublic) {
+    return (
+      <div class="app">
+        <WaitingPage />
+        <LegalLinks class="footer-links app-legal no-tabs" />
+      </div>
+    );
+  }
   const chatRoom = /^\/chat\/\d+/.test(path);
   const hideTabs = isPublic || chatRoom;
   return (

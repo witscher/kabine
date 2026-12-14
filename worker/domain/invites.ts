@@ -3,6 +3,7 @@ import { hmacB64url, randomToken, sha256Hex } from "../lib/crypto";
 import { all, first, list, run } from "../lib/db";
 import { badRequest, conflict } from "../lib/http";
 import { utcIso } from "../lib/time";
+import { GROUP_LINKS_OFF, groupLinksOn } from "./join-requests";
 
 export const TEAM_INVITE_DAYS = 14;
 export const PERSONAL_INVITE_DAYS = 7;
@@ -103,10 +104,21 @@ export async function findValidInvite(env: Env, token: string, now = Date.now())
       throw badRequest(t`Parents are not involved in this team. The parent link is therefore not valid.`, "parents_disabled");
     }
   }
+  await assertGroupLinkAllowed(env.DB, row);
   if (row.revoked_at) throw badRequest(t`This invitation link has been withdrawn. Please ask for a new link.`, "invite_revoked");
   if (row.used_at) throw badRequest(t`This link has already been used. Please ask for a new link.`, "invite_used");
   if (Date.parse(row.expires_at) <= now) throw badRequest(t`This invitation link has expired. Please ask for a new link.`, "invite_expired");
   return row;
+}
+
+/** A team's shared player or parent link; not the parent link for one child, not a personal link (shared/invites.ts). */
+export function isGroupLink(invite: Pick<InviteRow, "kind" | "person_id">): boolean {
+  return (invite.kind === "player" || invite.kind === "parent") && invite.person_id == null;
+}
+
+/** Group links switched off by an admin stop working, with a hint to the personal link. */
+export async function assertGroupLinkAllowed(db: D1Database, invite: Pick<InviteRow, "kind" | "person_id">): Promise<void> {
+  if (isGroupLink(invite) && !(await groupLinksOn(db))) throw badRequest(GROUP_LINKS_OFF(), "group_links_off");
 }
 
 /** At most two parents per child via parent links (admins can link more). */
