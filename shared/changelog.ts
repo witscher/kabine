@@ -35,6 +35,21 @@ export interface CoachNote {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: "1.0.2",
+    date: "2026-12-14",
+    items: () => [
+      t`Security update: invitation links, personal links and the e-mail settings are better protected. Please install it soon.`,
+      t`Team links: while a team starts they work at once and coaches get a message for every join; once most of the team is in the app, a coach confirms new joins. Admins can switch team links off under Administration.`,
+      t`Only the owner of the installation changes the e-mail and SMS settings.`,
+      everyone(t`Many small fixes: notifications open the right page, forms keep what you entered, the calendar shows correct times and titles.`),
+    ],
+    coaches: () => [
+      {
+        text: t`New joins through the team link: you get a message for each. Once most of your team is in the app, you confirm new joins under Team → Invitations. For someone who is also in another coach's team, an admin creates a new access.`,
+      },
+    ],
+  },
+  {
     version: "1.0.1",
     date: "2026-12-11",
     items: () => [

@@ -6,7 +6,9 @@ Changes that are merged but not released yet go under *Unreleased*, one line eac
 
 ## Unreleased
 
-**Security release:** fixes problems with personal links, the e-mail and SMS settings and rights that outlived a role. Install it soon.
+## v1.0.2
+
+**Security release:** fixes problems with personal and team invitation links, the e-mail and SMS settings and rights that outlived a role. Install it soon.
 - Personal links: a coach creates a new access for an existing account only for people the coach alone is responsible for. For someone who is also in another team or group (for parents: whose children are), an admin creates it; the team page says so where the button was. People without an access are not affected.
 - E-mail and SMS settings are changed by the owner of the installation only; other admins see them read-only. Every change goes into the protocol, and the owner gets an e-mail about it.
 - A personal link used on an existing access also ends the calendar subscription (the confirmation says to subscribe again); an admin's link that removes the e-mail address also removes the mobile number and the SMS notifications.

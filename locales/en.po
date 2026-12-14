@@ -1476,6 +1476,10 @@ msgstr "There are still free places at {game}: {open}."
 msgid "You can vote again afterwards while the poll runs."
 msgstr "You can vote again afterwards while the poll runs."
 
+#: shared/changelog.ts
+msgid "Only the owner of the installation changes the e-mail and SMS settings."
+msgstr "Only the owner of the installation changes the e-mail and SMS settings."
+
 #: worker/routes/events.ts
 msgid "Response: accepted"
 msgstr "Response: accepted"
@@ -2381,6 +2385,10 @@ msgstr "Under people: create them, assign teams, hand out personal links. A seco
 #: src/pages/join.tsx
 msgid "Your e-mail address"
 msgstr "Your e-mail address"
+
+#: shared/changelog.ts
+msgid "New joins through the team link: you get a message for each. Once most of your team is in the app, you confirm new joins under Team → Invitations. For someone who is also in another coach's team, an admin creates a new access."
+msgstr "New joins through the team link: you get a message for each. Once most of your team is in the app, you confirm new joins under Team → Invitations. For someone who is also in another coach's team, an admin creates a new access."
 
 #: modules/duties/app/helpers.tsx
 msgid "e.g. marble cake"
@@ -10872,6 +10880,10 @@ msgstr "Person"
 msgid "What does “absent without excuse” mean?"
 msgstr "What does “absent without excuse” mean?"
 
+#: shared/changelog.ts
+msgid "Security update: invitation links, personal links and the e-mail settings are better protected. Please install it soon."
+msgstr "Security update: invitation links, personal links and the e-mail settings are better protected. Please install it soon."
+
 #: src/pages/stats.tsx
 #: src/pages/stats.tsx
 msgid "Team {name}"
@@ -14335,6 +14347,10 @@ msgstr "The passkey is the safest way to sign in: Face ID, fingerprint or screen
 msgid "No picture is waiting for approval."
 msgstr "No picture is waiting for approval."
 
+#: shared/changelog.ts
+msgid "Team links: while a team starts they work at once and coaches get a message for every join; once most of the team is in the app, a coach confirms new joins. Admins can switch team links off under Administration."
+msgstr "Team links: while a team starts they work at once and coaches get a message for every join; once most of the team is in the app, a coach confirms new joins. Admins can switch team links off under Administration."
+
 #: modules/duties/app/admin.tsx
 msgid "Whom the coach can assign to this duty. Parents are assigned for their child, in teams without parents the players themselves."
 msgstr "Whom the coach can assign to this duty. Parents are assigned for their child, in teams without parents the players themselves."
@@ -16483,6 +16499,10 @@ msgstr "Request withdrawn"
 #: src/pages/mail-settings.tsx
 msgid "User name"
 msgstr "User name"
+
+#: shared/changelog.ts
+msgid "Many small fixes: notifications open the right page, forms keep what you entered, the calendar shows correct times and titles."
+msgstr "Many small fixes: notifications open the right page, forms keep what you entered, the calendar shows correct times and titles."
 
 #: src/pages/home.tsx
 msgid "Training · {at}"

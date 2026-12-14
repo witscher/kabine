@@ -1624,6 +1624,11 @@ msgstr "bei {game} sind noch Plätze frei: {open}."
 msgid "You can vote again afterwards while the poll runs."
 msgstr "Du kannst danach neu abstimmen, solange die Umfrage läuft."
 
+# ai
+#: shared/changelog.ts
+msgid "Only the owner of the installation changes the e-mail and SMS settings."
+msgstr "Die E-Mail- und SMS-Einstellungen ändert nur noch der Eigentümer der Installation."
+
 #: worker/routes/events.ts
 msgid "Response: accepted"
 msgstr "Rückmeldung: zugesagt"
@@ -2616,6 +2621,11 @@ msgstr "Unter Personen: anlegen, Mannschaften zuordnen, persönliche Links versc
 #: src/pages/join.tsx
 msgid "Your e-mail address"
 msgstr "Deine E-Mail-Adresse"
+
+# ai
+#: shared/changelog.ts
+msgid "New joins through the team link: you get a message for each. Once most of your team is in the app, you confirm new joins under Team → Invitations. For someone who is also in another coach's team, an admin creates a new access."
+msgstr "Neue Beitritte über den Team-Link: Du bekommst zu jedem eine Nachricht. Sobald der Großteil deines Teams in der App ist, bestätigst du neue Beitritte unter Team → Einladungen. Für jemanden, der auch im Team eines anderen Trainers ist, erstellt ein Admin einen neuen Zugang."
 
 #: modules/duties/app/helpers.tsx
 msgid "e.g. marble cake"
@@ -12058,6 +12068,11 @@ msgid "What does “absent without excuse” mean?"
 msgstr "Was heißt „unentschuldigt gefehlt“?"
 
 # ai
+#: shared/changelog.ts
+msgid "Security update: invitation links, personal links and the e-mail settings are better protected. Please install it soon."
+msgstr "Sicherheitsupdate: Einladungslinks, persönliche Links und die E-Mail-Einstellungen sind besser geschützt. Bitte bald installieren."
+
+# ai
 #: src/pages/stats.tsx
 #: src/pages/stats.tsx
 msgid "Team {name}"
@@ -15889,6 +15904,11 @@ msgid "No picture is waiting for approval."
 msgstr "Es wartet kein Bild auf Freigabe."
 
 # ai
+#: shared/changelog.ts
+msgid "Team links: while a team starts they work at once and coaches get a message for every join; once most of the team is in the app, a coach confirms new joins. Admins can switch team links off under Administration."
+msgstr "Team-Links: Solange ein Team startet, wirken sie sofort und die Trainer bekommen zu jedem Beitritt eine Nachricht; sobald der Großteil des Teams in der App ist, bestätigt ein Trainer neue Beitritte. Admins können Team-Links unter Verwaltung abschalten."
+
+# ai
 #: modules/duties/app/admin.tsx
 msgid "Whom the coach can assign to this duty. Parents are assigned for their child, in teams without parents the players themselves."
 msgstr "Wen der Trainer für diesen Dienst einteilen kann. Eltern werden für ihr Kind eingeteilt, in Mannschaften ohne Eltern die Spieler selbst."
@@ -18255,6 +18275,11 @@ msgstr "Anfrage zurückgezogen"
 #: src/pages/mail-settings.tsx
 msgid "User name"
 msgstr "Benutzername"
+
+# ai
+#: shared/changelog.ts
+msgid "Many small fixes: notifications open the right page, forms keep what you entered, the calendar shows correct times and titles."
+msgstr "Viele kleine Korrekturen: Benachrichtigungen öffnen die richtige Seite, Formulare behalten deine Eingaben, der Kalender zeigt richtige Zeiten und Titel."
 
 #: src/pages/home.tsx
 msgid "Training · {at}"
