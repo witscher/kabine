@@ -902,6 +902,11 @@ msgstr "{venue, select, hall {Die Vereinshallen können nicht gelöscht werden.}
 msgid "Add pasted table"
 msgstr "Eingefügte Tabelle hinzufügen"
 
+# ai
+#: src/pages/team.tsx
+msgid "{name} approved."
+msgstr "{name} freigegeben."
+
 #: src/pages/chat.tsx
 msgid "React to announcement from {author}"
 msgstr "Auf Ankündigung von {author} reagieren"
@@ -1587,6 +1592,11 @@ msgstr "Noch keine Antworten eingetragen."
 msgid "Remove link?"
 msgstr "Verknüpfung lösen?"
 
+# ai
+#: src/pages/audit.tsx
+msgid "{who} approved {person} as parent via the parent link of {team}"
+msgstr "{who} hat {person} als Elternteil über den Elternlink der {team} freigegeben"
+
 #: src/pages/chat.tsx
 msgid "Offline – reconnecting …"
 msgstr "Offline – verbinde neu …"
@@ -1774,6 +1784,11 @@ msgstr "Training, Spiele und Helferdienste eurer Familie"
 #: src/league-table.tsx
 msgid "Table"
 msgstr "Tabelle"
+
+# ai
+#: src/faq.tsx
+msgid "Someone is waiting for my approval. What does that mean?"
+msgstr "Jemand wartet auf meine Freigabe. Was heißt das?"
 
 #: src/pages/admin.tsx
 msgid "The association sets the birth years per season. Please check them against the competition rules. “Rank” orders the classes from young to old and determines which is the next higher youth class."
@@ -2038,6 +2053,11 @@ msgstr "Anmelden"
 #: src/pages/event.tsx
 msgid "For example for an injury, illness or a school exchange. The app does not store a reason. All events then count as “absent (inactive)” and reminders stop."
 msgstr "Zum Beispiel bei Verletzung, Krankheit oder Schüleraustausch. Einen Grund speichert die App nicht. Für alle Termine gilt dann „abwesend (inaktiv)“, Erinnerungen entfallen."
+
+# ai
+#: src/pages/team.tsx
+msgid "Player, via the player link, {since}"
+msgstr "Spieler, über den Spielerlink, {since}"
 
 #: worker/routes/events.ts
 msgid "Invalid period."
@@ -2464,11 +2484,6 @@ msgstr "Versionshinweise (kabine.dev)"
 msgid "New event: {title}"
 msgstr "Neuer Termin: {title}"
 
-# ai
-#: src/pages/team.tsx
-msgid "{count, plural, one {# parent in {teamName} already has an access.} other {# parents in {teamName} already have an access.}}"
-msgstr "{count, plural, one {# Elternteil in der {teamName} hat schon einen Zugang.} other {# Eltern in der {teamName} haben schon einen Zugang.}}"
-
 #: modules/duties/app/admin.tsx
 #: modules/duties/app/admin.tsx
 #: modules/polls/shared/order-export.ts
@@ -2528,6 +2543,11 @@ msgstr "Bild wählen"
 #: src/list-import.tsx
 msgid "Not in this team"
 msgstr "Nicht in dieser Mannschaft"
+
+# ai
+#: worker/routes/join.ts
+msgid "Every child in this team already has two parents in the app. Please contact the coaches."
+msgstr "Für jedes Kind dieser Mannschaft sind schon zwei Elternteile in der App. Bitte wende dich an die Trainer."
 
 # ai
 #: modules/polls/app/pages.tsx
@@ -2883,6 +2903,11 @@ msgid "Choose the teams in the order in which they take their turns."
 msgstr "Wähle die Mannschaften in der Reihenfolge, in der sie dran sind."
 
 # ai
+#: src/pages/team.tsx
+msgid "The team is set up: whoever joins through the team link waits for your approval."
+msgstr "Die Mannschaft ist eingerichtet: Wer über den Mannschaftslink dazukommt, wartet auf deine Freigabe."
+
+# ai
 #: src/pages/audit.tsx
 msgid "{who} cancelled {label} ({team})"
 msgstr "{who} hat {label} abgesagt ({team})"
@@ -3038,6 +3063,11 @@ msgstr "Diese Dienstart gibt es nicht."
 #: modules/duties/app/admin.tsx
 msgid "Duty types"
 msgstr "Dienstarten"
+
+# ai
+#: src/pages/team.tsx
+msgid "Decline {name}?"
+msgstr "{name} ablehnen?"
 
 #: src/pages/team.tsx
 msgid "Remove {firstName} as a stand-in"
@@ -3338,6 +3368,11 @@ msgstr "{unexcused} unentsch."
 #: modules/polls/worker/routes.ts
 msgid "This item does not exist."
 msgstr "Diesen Artikel gibt es nicht."
+
+# ai
+#: src/pages/audit.tsx
+msgid "{who} declined the access of {person} via the player link of {team}"
+msgstr "{who} hat den Zugang von {person} über den Spielerlink der {team} abgelehnt"
 
 # ai
 #: src/league-table.tsx
@@ -3667,6 +3702,11 @@ msgid "another game"
 msgstr "ein anderes Spiel"
 
 # ai
+#: src/pages/team.tsx
+msgid "For the few still missing, a personal link is quicker: open the player in the squad and send it to them directly. It works once and only for that person, without approval."
+msgstr "Für die wenigen, die noch fehlen, geht ein persönlicher Link schneller: Öffne die Person im Kader und schick ihn ihr direkt. Er funktioniert einmal und nur für diese Person, ohne Freigabe."
+
+# ai
 #: modules/gameday/app/list.tsx
 #: modules/gameday/app/pages.tsx
 msgid "your team"
@@ -3888,10 +3928,6 @@ msgstr "{reassigned} Spieler werden neu zugeordnet, {deleted} Personen gelöscht
 #: worker/domain/notify.ts
 msgid "you"
 msgstr "du"
-
-#: src/pages/team.tsx
-msgid "Withdraw link?"
-msgstr "Link zurückziehen?"
 
 # ai
 #: src/league-table.tsx
@@ -4324,6 +4360,11 @@ msgid "Squad published. The nominated players have been notified."
 msgstr "Kader veröffentlicht. Die Nominierten wurden benachrichtigt."
 
 # ai
+#: src/waiting.tsx
+msgid "Check again"
+msgstr "Erneut prüfen"
+
+# ai
 #: src/location.tsx
 msgid "Open map"
 msgstr "Karte öffnen"
@@ -4442,6 +4483,11 @@ msgid "This person does not belong to this team."
 msgstr "Diese Person gehört nicht zu dieser Mannschaft."
 
 # ai
+#: src/waiting.tsx
+msgid "Almost there"
+msgstr "Fast geschafft"
+
+# ai
 #: src/special-attendance.tsx
 msgid "no answer"
 msgstr "ohne Angabe"
@@ -4477,10 +4523,6 @@ msgstr "Gründe von Absagen stehen beim jeweiligen Termin."
 #: worker/chat/room.ts
 msgid "You can only read in this chat."
 msgstr "Du kannst in diesem Chat nur lesen."
-
-#: src/pages/team.tsx
-msgid "valid until {expires}"
-msgstr "gültig bis {expires}"
 
 # ai
 #: src/help-texts.ts
@@ -4746,6 +4788,11 @@ msgstr "Der Platz ist leider schon vergeben."
 #: src/pages/audit.tsx
 msgid "{who} added {person} to {team} as {role}"
 msgstr "{who} hat {person} als {role} zu {team} hinzugefügt"
+
+# ai
+#: src/pages/team.tsx
+msgid "Team link active until {expires}"
+msgstr "Mannschaftslink aktiv bis {expires}"
 
 # ai
 #: src/restore.tsx
@@ -5716,6 +5763,11 @@ msgstr "Bitte nicht so schnell hintereinander."
 msgid "As soon as games need this duty, they appear here."
 msgstr "Sobald Spiele diesen Dienst brauchen, stehen sie hier."
 
+# ai
+#: src/pages/admin.tsx
+msgid "Off: only personal links and parent links for one child."
+msgstr "Aus: nur persönliche Links und Elternlinks für ein Kind."
+
 #: src/faq.tsx
 msgid "First name, last name and year of birth, plus optionally an e-mail address and a profile picture. Also your responses, helper duties and chat messages. More on this in the <0>privacy notice</0>."
 msgstr "Vorname, Nachname und Jahrgang, dazu freiwillig eine E-Mail-Adresse und ein Profilbild. Außerdem deine Zu- und Absagen, Helferdienste und Chatnachrichten. Mehr dazu steht im <0>Datenschutzhinweis</0>."
@@ -6118,10 +6170,21 @@ msgid "Without notifications people only see changes when they open the app. The
 msgstr "Ohne Benachrichtigungen sieht man Änderungen erst, wenn man die App öffnet. Die Anleitung unter Hilfe zeigt, wie man sie einschaltet. Eltern zählen für ihr Kind."
 
 # ai
+#: worker/domain/join-requests.ts
+#: worker/routes/teams.ts
+msgid "This request has already been decided."
+msgstr "Über diese Anfrage wurde schon entschieden."
+
+# ai
 #: src/help-texts.ts
 #: src/special-attendance.tsx
 msgid "Without attendance"
 msgstr "Ohne Anwesenheit"
+
+# ai
+#: src/pages/audit.tsx
+msgid "The request of {person} via the team link of {team} was not decided within 30 days and was declined"
+msgstr "Die Anfrage von {person} über den Mannschaftslink der {team} wurde nicht innerhalb von 30 Tagen entschieden und abgelehnt"
 
 # ai
 #: src/pages/audit.tsx
@@ -6251,6 +6314,11 @@ msgstr "Bearbeiten"
 #: worker/routes/events.ts
 msgid "Organisers are changed by coaches, admins and whoever created the event."
 msgstr "Organisatoren ändern Trainer, Admins und wer den Termin angelegt hat."
+
+# ai
+#: worker/routes/join.ts
+msgid "This person sets up their access with a personal link. Please ask your coach."
+msgstr "Diese Person richtet ihren Zugang mit einem persönlichen Link ein. Bitte frag deinen Trainer."
 
 # ai
 #: src/list-import.tsx
@@ -6563,6 +6631,11 @@ msgstr "Helfer sehen in ihrem Dienst eine Info des Trainers (Treffpunkt, was mit
 msgid "{count, plural, one {{names} is now linked to your access.} other {{names} are now linked to your access.}}"
 msgstr "{count, plural, one {{names} ist jetzt mit deinem Zugang verknüpft.} other {{names} sind jetzt mit deinem Zugang verknüpft.}}"
 
+# ai
+#: worker/domain/join-requests.ts
+msgid "{name} linked as parent of {kids}"
+msgstr "{name} als Elternteil von {kids} verknüpft"
+
 #: src/pages/chat.tsx
 msgid "Heart"
 msgstr "Herz"
@@ -6570,6 +6643,7 @@ msgstr "Herz"
 #: src/pages/profile.tsx
 #: src/pages/profile.tsx
 #: src/pages/profile.tsx
+#: src/waiting.tsx
 msgid "Sign out"
 msgstr "Abmelden"
 
@@ -6823,6 +6897,11 @@ msgstr "Listen hinzufügen"
 #: src/pages/event.tsx
 msgid "to follow"
 msgstr "folgt"
+
+# ai
+#: worker/routes/join.ts
+msgid "Everyone in this team already has an access. Ask your coach for a personal link."
+msgstr "In dieser Mannschaft haben schon alle einen Zugang. Frag deinen Trainer nach einem persönlichen Link."
 
 # ai
 #: src/list-import.tsx
@@ -7135,6 +7214,11 @@ msgstr "Z. B. Treffen oder Fortbildung. Alle Mitglieder der Gruppe sind eingelad
 #: src/pages/plans.tsx
 msgid "Plan saved."
 msgstr "Plan gespeichert."
+
+# ai
+#: src/pages/admin.tsx
+msgid "Coaches can share a player link and a parent link for their team."
+msgstr "Trainer können für ihre Mannschaft einen Spielerlink und einen Elternlink teilen."
 
 # ai
 #: src/pages/event.tsx
@@ -7466,6 +7550,11 @@ msgstr "Kabine {version} ist da"
 msgid "The link is valid until {expires}:"
 msgstr "Der Link gilt bis {expires}:"
 
+# ai
+#: src/pages/join.tsx
+msgid "Most of the {teamName} is already in the app, so a coach confirms new parents. That is usually quick."
+msgstr "Die meisten der {teamName} sind schon in der App, deshalb bestätigt ein Trainer neue Eltern. Das geht meist schnell."
+
 #: modules/duties/app/admin.tsx
 #: modules/duties/app/approvals.tsx
 #: src/pages/admin.tsx
@@ -7488,6 +7577,11 @@ msgstr "hat Zugang"
 #: src/pages/season.tsx
 msgid "<0>Next steps:</0> Under teams, assign the coaches again; then the coaches create their training plans and link their team's new handball4all link."
 msgstr "<0>Nächste Schritte:</0> Unter Mannschaften die Trainer neu zuordnen, danach legen die Trainer ihre Trainingspläne an und verknüpfen den neuen handball4all-Link ihrer Mannschaft."
+
+# ai
+#: src/pages/admin.tsx
+msgid "Switch off group invitation links?"
+msgstr "Gruppen-Einladungslinks ausschalten?"
 
 # ai
 #: modules/duties/worker/routes.ts
@@ -7799,6 +7893,11 @@ msgid "Applies to every order in the club, including the coaches' ones. Whoever 
 msgstr "Gilt für alle Bestellungen im Verein, auch die der Trainer. Wer bestellt hat, sieht den Betrag, einen PayPal-Knopf mit Betrag und für die Überweisung IBAN und Verwendungszweck mit GiroCode (nur in Euro). Der Verwendungszweck ist der Titel mit der Bestellnummer, z. B. „Vereinsausrüstung Nr. 17“, ohne Namen. Für PayPal kopiert die App eine Mitteilung mit Bestellnummer und den Namen der Spieler."
 
 # ai
+#: src/pages/team.tsx
+msgid "Parents enter their name, select their child (or several) and set up a passkey."
+msgstr "Eltern geben ihren Namen ein, wählen ihr Kind (oder mehrere) und richten einen Passkey ein."
+
+# ai
 #: modules/duties/app/admin.tsx
 msgid "People of the team"
 msgstr "Leute der Mannschaft"
@@ -7831,6 +7930,11 @@ msgstr "Training {day} kurzfristig abgesagt"
 #: src/pages/home.tsx
 msgid "Meet at {meetingTime}"
 msgstr "Treffen {meetingTime} Uhr"
+
+# ai
+#: src/pages/team.tsx
+msgid "Parent of {children}, via the parent link, {since}"
+msgstr "Elternteil von {children}, über den Elternlink, {since}"
 
 #: src/app.tsx
 msgid "Main navigation"
@@ -8514,9 +8618,9 @@ msgid "What did you notice?"
 msgstr "Was ist dir aufgefallen?"
 
 # ai
-#: src/pages/team.tsx
-msgid "For the few still missing, a personal link is safer: open the player in the squad and send it to them directly. It works once and only for that person, while anyone holding the team link can pick a free name."
-msgstr "Für die wenigen, die noch fehlen, ist ein persönlicher Link sicherer: Öffne die Person im Kader und schick ihn ihr direkt. Er funktioniert einmal und nur für diese Person, während mit dem Mannschaftslink jeder einen freien Namen wählen kann."
+#: src/waiting.tsx
+msgid "Your coach confirms your access"
+msgstr "Dein Trainer bestätigt deinen Zugang"
 
 #: src/pages/season.tsx
 msgid "3 · Check assignment"
@@ -8747,6 +8851,11 @@ msgid "Team {id}"
 msgstr "Mannschaft {id}"
 
 # ai
+#: src/pages/team.tsx
+msgid "{total, plural, one {{count} of # player has a parent in the app} other {{count} of # players have a parent in the app}}"
+msgstr "{total, plural, one {{count} von # Spieler hat ein Elternteil in der App} other {{count} von # Spielern haben ein Elternteil in der App}}"
+
+# ai
 #: src/list-import.tsx
 msgid "Columns"
 msgstr "Spalten"
@@ -8785,6 +8894,11 @@ msgstr "Verband {orgId}, Liga {leagueId}, Team {teamId}"
 #: worker/routes/manual-games.ts
 msgid "Only coaches of this team can do this."
 msgstr "Das dürfen nur Trainer dieser Mannschaft."
+
+# ai
+#: src/pages/team.tsx
+msgid "Group invitation links are switched off for this club. Send personal links instead: open the player in the squad and create a personal link, or a parent link for one child."
+msgstr "Gruppen-Einladungslinks sind in diesem Verein ausgeschaltet. Schick stattdessen persönliche Links: Öffne die Person im Kader und erstelle einen persönlichen Link oder einen Elternlink für ein Kind."
 
 #: src/pages/group.tsx
 msgid "Group · {members} · {leads}"
@@ -9077,6 +9191,11 @@ msgstr "Bitte gib eine gültige E-Mail-Adresse an."
 msgid "Please attach a picture (JPEG, PNG or WebP)."
 msgstr "Bitte ein Bild (JPEG, PNG oder WebP) anhängen."
 
+# ai
+#: src/pages/team.tsx
+msgid "Whoever joins through the team link now waits until a coach approves them in the invitations tab."
+msgstr "Wer jetzt über den Mannschaftslink dazukommt, wartet, bis ein Trainer ihn im Reiter Einladungen freigibt."
+
 #: src/faq.tsx
 msgid "How do I sign up in the helper plan?"
 msgstr "Wie trage ich mich im Helferplan ein?"
@@ -9118,11 +9237,6 @@ msgstr "{firstName} möchte dieses Bild verwenden. Erst nach deiner Freigabe seh
 #: src/faq.tsx
 msgid "Decline for a player or record who was there."
 msgstr "Für einen Spieler absagen oder eintragen, wer da war."
-
-# ai
-#: src/pages/team.tsx
-msgid "For the few still missing, a parent link for one child is safer: open the child in the squad and send it to the parent directly. It works once and links only that child, while anyone holding the team link can pick any child of the team."
-msgstr "Für die wenigen, die noch fehlen, ist ein Elternlink für ein Kind sicherer: Öffne das Kind im Kader und schick ihn dem Elternteil direkt. Er funktioniert einmal und verknüpft nur dieses Kind, während mit dem Mannschaftslink jeder ein beliebiges Kind der Mannschaft wählen kann."
 
 #: src/pages/group.tsx
 msgid "New group"
@@ -9178,6 +9292,11 @@ msgstr "<0>Treffpunkt:</0> {point}, {meetTime} Uhr"
 msgid "{who} linked the game schedule of {team} ({source})"
 msgstr "{who} hat den Spielplan von {team} verknüpft ({source})"
 
+# ai
+#: src/pages/join.tsx
+msgid "Your coach confirms the link to {names}; that is usually quick."
+msgstr "Dein Trainer bestätigt die Verknüpfung mit {names}; das geht meist schnell."
+
 #: src/respond.tsx
 #: src/respond.tsx
 msgid "Accepted."
@@ -9192,6 +9311,11 @@ msgstr "Später weitermachen"
 #: modules/duties/worker/routes.ts
 msgid "An on-site duty and a task cannot be merged."
 msgstr "„Vor Ort“ und „Aufgabe“ lassen sich nicht zusammenführen."
+
+# ai
+#: worker/routes/teams.ts
+msgid "Group invitation links are switched off for this club. Please use personal links or the parent link for one child."
+msgstr "Gruppen-Einladungslinks sind in diesem Verein ausgeschaltet. Bitte nutze persönliche Links oder den Elternlink für ein Kind."
 
 #: modules/carpools/app/card.tsx
 msgid "Assign"
@@ -9352,10 +9476,6 @@ msgstr "Freigabe geändert"
 msgid "Preview only, nothing saved."
 msgstr "Nur Vorschau, nichts gespeichert."
 
-#: src/pages/join.tsx
-msgid "Your name is missing or already taken? Let your coach know."
-msgstr "Dein Name fehlt oder ist schon vergeben? Sag deinem Trainer Bescheid."
-
 #: src/pages/team.tsx
 #: src/pages/team.tsx
 msgid "Remove access"
@@ -9436,6 +9556,11 @@ msgstr "Die folgenden Hinweise beschreiben, was speziell in dieser App gespeiche
 msgid "{venue, select, hall {Please choose a club hall or a saved training location.} pitch {Please choose a club pitch or a saved training location.} other {Please choose a club venue or a saved training location.}}"
 msgstr "{venue, select, hall {Bitte wähle eine Vereinshalle oder einen angelegten Trainingsort.} pitch {Bitte wähle einen Vereinsplatz oder einen angelegten Trainingsort.} other {Bitte wähle eine eigene Spielstätte oder einen angelegten Trainingsort.}}"
 
+# ai
+#: worker/domain/join-requests.ts
+msgid "The children asked for no longer belong to this team. Please decline the request."
+msgstr "Die angefragten Kinder gehören nicht mehr zu dieser Mannschaft. Bitte lehne die Anfrage ab."
+
 #: src/duty-manage.tsx
 msgid "at {home}"
 msgstr "bei {home}"
@@ -9460,6 +9585,11 @@ msgstr "Lege eine Gruppe an, etwa für das Trainerteam."
 #: modules/handball4all/app/live.tsx
 msgid "There is no live ticker for this game (yet). You will be taken to the team's page on handball4all."
 msgstr "Den Liveticker zu diesem Spiel gibt es (noch) nicht. Du kommst zur Seite der Mannschaft bei handball4all."
+
+# ai
+#: src/pages/join.tsx
+msgid "Most of the {teamName} is already in the app, so a coach confirms new accesses. That is usually quick."
+msgstr "Die meisten der {teamName} sind schon in der App, deshalb bestätigt ein Trainer neue Zugänge. Das geht meist schnell."
 
 #: src/pages/admin.tsx
 msgid "{fullName} will then no longer be {memberRole} in {name}. The person is kept."
@@ -9791,10 +9921,6 @@ msgstr "Vorlage hinzufügen"
 msgid "There are votes already: “One vote per family” stays as it is."
 msgstr "Es gibt schon Stimmen: „Eine Stimme je Familie“ bleibt, wie es ist."
 
-#: src/pages/team.tsx
-msgid "Parents enter their name, select their child (or several) and set up a passkey. The link takes effect immediately."
-msgstr "Eltern geben ihren Namen ein, wählen ihr Kind (oder mehrere) und richten einen Passkey ein. Die Verknüpfung gilt sofort."
-
 #: modules/duties/worker/notify.ts
 msgid "You can sign off or change your entry in the app: {link}"
 msgstr "Austragen oder ändern kannst du dich in der App: {link}"
@@ -9832,7 +9958,9 @@ msgstr "Trainingspause"
 msgid "– Choose duty type –"
 msgstr "– Dienstart wählen –"
 
+#: worker/domain/join-requests.ts
 #: worker/routes/email.ts
+#: worker/routes/join.ts
 #: worker/routes/join.ts
 #: worker/routes/join.ts
 #: worker/routes/join.ts
@@ -10186,6 +10314,11 @@ msgstr "Ich bin doch da"
 msgid "{shown} of {total} people"
 msgstr "{shown} von {total} Personen"
 
+# ai
+#: src/pages/audit.tsx
+msgid "{who} approved the access of {person} via the player link of {team}"
+msgstr "{who} hat den Zugang von {person} über den Spielerlink der {team} freigegeben"
+
 #: modules/carpools/worker/routes.ts
 msgid "Lift changed"
 msgstr "Mitfahrt geändert"
@@ -10210,6 +10343,11 @@ msgstr "Trainingspläne"
 #: worker/routes/manual-games.ts
 msgid "Game"
 msgstr "Spiel"
+
+# ai
+#: src/pages/team.tsx
+msgid "No team link"
+msgstr "Kein Mannschaftslink"
 
 #: src/pages/admin.tsx
 msgid "{firstName} is now a coach of {teamName}."
@@ -10361,6 +10499,13 @@ msgstr "Warten, bis jemand Plätze anbietet"
 #: modules/carpools/worker/routes.ts
 msgid "{driver} can no longer take {rider}: {game}. The search continues."
 msgstr "{driver} kann {rider} nicht mehr mitnehmen: {game}. Die Suche läuft weiter."
+
+# ai
+#: src/pages/admin.tsx
+#: src/pages/admin.tsx
+#: src/pages/admin.tsx
+msgid "Group invitation links"
+msgstr "Gruppen-Einladungslinks"
 
 # ai
 #: src/pages/team.tsx
@@ -10981,6 +11126,11 @@ msgid "Nobody under 18 by birth year takes this duty: they cannot sign up, are n
 msgstr "Den Dienst übernimmt niemand, der laut Geburtsjahr unter 18 ist: Er kann sich nicht eintragen, wird nicht eingeteilt und bekommt kein „Helfer gesucht“. Wer kein Geburtsjahr hat, zählt als erwachsen, das sind meist Eltern und Trainer. Trägt sich ein Elternteil über die Mannschaft seines Kindes ein, macht es den Dienst selbst und darf das."
 
 # ai
+#: worker/domain/join-requests.ts
+msgid "Waiting for your approval: {name} as parent of {kids}"
+msgstr "Wartet auf deine Freigabe: {name} als Elternteil von {kids}"
+
+# ai
 #: modules/gameday/app/pages.tsx
 msgid "Games of the day"
 msgstr "Spiele des Tages"
@@ -11147,6 +11297,11 @@ msgstr "{venue, select, hall {Lege zuerst die Hallen des Vereins an, mit Adresse
 #: modules/carpools/worker/domain.ts
 msgid "{rider} is not riding with you: {game}."
 msgstr "{rider} fährt nicht mit dir mit: {game}."
+
+# ai
+#: src/pages/team.tsx
+msgid "{total, plural, one {{count} of # player has an access} other {{count} of # players have an access}}"
+msgstr "{total, plural, one {{count} von # Spieler hat einen Zugang} other {{count} von # Spielern haben einen Zugang}}"
 
 # ai
 #: modules/polls/app/pages.tsx
@@ -11338,6 +11493,11 @@ msgid "In charge this time"
 msgstr "Diesmal zuständig"
 
 # ai
+#: src/waiting.tsx
+msgid "That is usually quick. As soon as a coach of {teams} has confirmed it, you see your events here."
+msgstr "Das geht meist schnell. Sobald ein Trainer der {teams} ihn bestätigt hat, siehst du hier deine Termine."
+
+# ai
 #: src/duty-manage.tsx
 msgid "Only people approved for this duty."
 msgstr "Nur Personen, die für diesen Dienst freigegeben sind."
@@ -11403,6 +11563,11 @@ msgstr "Derzeit inaktiv gemeldet. Bitte sprich mit deinem Trainer."
 #: src/pages/chat.tsx
 msgid "Write the first message to {teamName}."
 msgstr "Schreib die erste Nachricht an die {teamName}."
+
+# ai
+#: src/pages/join.tsx
+msgid "Your access is set up. Your coach confirms the link to {names}; that is usually quick. Then you see all events of the {teamName}."
+msgstr "Dein Zugang ist eingerichtet. Dein Trainer bestätigt die Verknüpfung mit {names}; das geht meist schnell. Dann siehst du alle Termine der {teamName}."
 
 # ai
 #: src/pages/setup-wizard.tsx
@@ -11480,6 +11645,11 @@ msgstr "Heimspieltag (Hinweis am Vortag)"
 msgctxt "feedback"
 msgid "Coach"
 msgstr "Trainer/in"
+
+# ai
+#: worker/domain/join-requests.ts
+msgid "This link is no longer valid. Please ask your coach for a personal link."
+msgstr "Dieser Link gilt nicht mehr. Bitte frag deinen Trainer nach einem persönlichen Link."
 
 #: src/pages/event.tsx
 #: src/pages/event.tsx
@@ -11658,6 +11828,13 @@ msgstr "Befehl kopieren"
 msgid "Signed up: {label}."
 msgstr "Eingetragen: {label}."
 
+# ai
+#: src/pages/team.tsx
+#: src/pages/team.tsx
+msgctxt "join request"
+msgid "Decline"
+msgstr "Ablehnen"
+
 #: src/pages/admin.tsx
 msgid "No access"
 msgstr "Kein Zugang"
@@ -11709,8 +11886,6 @@ msgstr "Terminübersicht"
 #: modules/carpools/app/card.tsx
 #: modules/polls/app/pages.tsx
 #: modules/polls/app/pages.tsx
-#: src/pages/team.tsx
-#: src/pages/team.tsx
 #: src/respond.tsx
 msgid "Withdraw"
 msgstr "Zurückziehen"
@@ -11750,6 +11925,11 @@ msgstr "Mitglied"
 #: worker/routes/join.ts
 msgid "Please enter your e-mail address. It is required for admins."
 msgstr "Bitte gib deine E-Mail-Adresse an. Für Admins ist sie Pflicht."
+
+# ai
+#: src/pages/audit.tsx
+msgid "{who} switched group invitation links off; the open team links stopped working"
+msgstr "{who} hat die Gruppen-Einladungslinks ausgeschaltet; die offenen Mannschaftslinks funktionieren nicht mehr"
 
 # ai
 #: modules/polls/worker/routes.ts
@@ -12238,6 +12418,11 @@ msgstr "Jahrgang"
 #: modules/duties/app/approvals.tsx
 msgid "{name} is now approved for {duty}. The Helpers tab lists where help is needed."
 msgstr "{name} ist jetzt für {duty} freigegeben. Der Reiter Helfer zeigt, wo jemand gebraucht wird."
+
+# ai
+#: src/pages/team.tsx
+msgid "Invitations ({waitingCount})"
+msgstr "Einladungen ({waitingCount})"
 
 #: worker/routes/squad.ts
 msgid "{actorName} ({teamName}) asks {playerName} to help out in the game on {when}."
@@ -12920,6 +13105,14 @@ msgstr "Sichtbar für alle, die in der App angemeldet sind."
 msgid "There is no longer any access for this address."
 msgstr "Zu dieser Adresse gibt es keinen Zugang mehr."
 
+# ai
+#: src/pages/team.tsx
+#: src/pages/team.tsx
+#: src/waiting.tsx
+#: src/waiting.tsx
+msgid "Waiting for approval"
+msgstr "Wartet auf Freigabe"
+
 #: src/pages/profile.tsx
 msgid "not in a team"
 msgstr "keine Mannschaft"
@@ -13461,6 +13654,11 @@ msgstr "Bitte bald installieren. Wie, steht unter Verwaltung → Updates und War
 msgid "Created on {created}."
 msgstr "Erstellt am {created}."
 
+# ai
+#: src/pages/team.tsx
+msgid "They joined through the team link after the team was set up. Approve only people you know; until then they see nothing of the team."
+msgstr "Sie sind über den Mannschaftslink dazugekommen, nachdem die Mannschaft eingerichtet war. Gib nur Personen frei, die du kennst; bis dahin sehen sie nichts von der Mannschaft."
+
 #: src/game-ball.tsx
 #: src/ui.tsx
 msgctxt "participation"
@@ -13724,6 +13922,7 @@ msgid "Passkeys and devices"
 msgstr "Passkeys und Geräte"
 
 # ai
+#: src/pages/admin.tsx
 #: src/pages/club-settings.tsx
 msgid "Switch off"
 msgstr "Ausschalten"
@@ -13745,6 +13944,11 @@ msgstr "Fehler"
 #: modules/mascot/app/admin.tsx
 msgid "Home game day tile"
 msgstr "Kachel Heimspieltag"
+
+# ai
+#: src/pages/join.tsx
+msgid "Your name is missing or already taken? Let your coach know. Coaches and admins set up their access with a personal link."
+msgstr "Dein Name fehlt oder ist schon vergeben? Sag deinem Trainer Bescheid. Trainer und Admins richten ihren Zugang mit einem persönlichen Link ein."
 
 #: src/pages/team.tsx
 msgid "Coaches · {coachCount}"
@@ -14033,6 +14237,12 @@ msgstr "Neues Modul (Beta): Vereinsmaskottchen, Bilder für Ergebnisse und Heims
 msgid "Absent"
 msgstr "Abwesend"
 
+# ai
+#: src/pages/team.tsx
+#: src/pages/team.tsx
+msgid "End link"
+msgstr "Link beenden"
+
 #: src/pages/chat.tsx
 msgid "Messages"
 msgstr "Nachrichten"
@@ -14098,6 +14308,11 @@ msgstr "Bitte sage rechtzeitig bis {deadline} ({hours} Std. vorher) ab, damit de
 #: worker/routes/squad.ts
 msgid "Permanently absent from training {day}"
 msgstr "Training {day} dauerhaft abwesend"
+
+# ai
+#: worker/app.ts
+msgid "Your coach still has to confirm your access."
+msgstr "Dein Trainer muss deinen Zugang noch bestätigen."
 
 # ai
 #: modules/polls/app/pages.tsx
@@ -15157,6 +15372,11 @@ msgid "{name} did not say yes."
 msgstr "{name} hat nicht zugesagt."
 
 # ai
+#: src/pages/admin.tsx
+msgid "The open player and parent links of all teams stop working right away. Personal links and parent links for one child keep working."
+msgstr "Die offenen Spieler- und Elternlinks aller Mannschaften funktionieren dann sofort nicht mehr. Persönliche Links und Elternlinks für ein Kind funktionieren weiter."
+
+# ai
 #: modules/gameday/worker/domain.ts
 msgid "{name} ({team}) at {time}"
 msgstr "{name} ({team}) um {time}"
@@ -15343,6 +15563,7 @@ msgstr "Gewonnen"
 #: src/pages/profile.tsx
 #: src/pages/profile.tsx
 #: src/pages/stats.tsx
+#: src/waiting.tsx
 msgid "Profile"
 msgstr "Profil"
 
@@ -15400,6 +15621,11 @@ msgstr "Auswärts"
 #: modules/fans/app/pages.tsx
 msgid "Your team"
 msgstr "Deine Mannschaft"
+
+# ai
+#: src/pages/team.tsx
+msgid "{name} is not linked to the child. An access set up only for this through the team link is removed."
+msgstr "{name} wird nicht mit dem Kind verknüpft. Ein Zugang, der nur dafür über den Mannschaftslink eingerichtet wurde, wird entfernt."
 
 # ai
 #: modules/polls/app/pages.tsx
@@ -15538,10 +15764,20 @@ msgid "{name} has turned off “{label}” for {childName}."
 msgstr "{name} hat für {childName} „{label}“ ausgeschaltet."
 
 # ai
+#: src/pages/team.tsx
+msgid "For the few still missing, a parent link for one child is quicker: open the child in the squad and send it to the parent directly. It links only that child, without approval."
+msgstr "Für die wenigen, die noch fehlen, geht ein Elternlink für ein Kind schneller: Öffne das Kind im Kader und schick ihn dem Elternteil direkt. Er verknüpft nur dieses Kind, ohne Freigabe."
+
+# ai
 #: worker/routes/feedback.ts
 msgctxt "feedback"
 msgid "Staff"
 msgstr "Betreuer"
+
+# ai
+#: src/pages/team.tsx
+msgid "While the team starts, the link works at once; you get a push for every join."
+msgstr "Solange die Mannschaft startet, wirkt der Link sofort; du bekommst bei jeder Anmeldung eine Push-Nachricht."
 
 #: src/pages/privacy.tsx
 msgid "The app is an internal service of {clubName}."
@@ -15752,6 +15988,11 @@ msgid "{who} deleted the team {team}"
 msgstr "{who} hat die Mannschaft {team} gelöscht"
 
 # ai
+#: src/pages/team.tsx
+msgid "The access {name} set up through the team link is removed. {name} stays in the squad; if it was them after all, send a personal link."
+msgstr "Der Zugang, den {name} über den Mannschaftslink eingerichtet hat, wird entfernt. {name} bleibt im Kader; war es doch die richtige Person, schick einen persönlichen Link."
+
+# ai
 #: modules/polls/app/settings.tsx
 msgid "Polls of the whole club"
 msgstr "Umfragen für den ganzen Verein"
@@ -15873,6 +16114,11 @@ msgstr "Für ein Profilbild brauchst du die Zustimmung deiner Eltern, und mit de
 #: modules/duties/app/admin.tsx
 msgid "From now on it is a duty of the team: put it into the templates of the teams that need it. Age groups no longer get it automatically; time blocks already created and the approvals stay."
 msgstr "Ab jetzt ist es ein Dienst der Mannschaft: Nimm ihn in die Vorlagen der Mannschaften auf, die ihn brauchen. Altersklassen bekommen ihn nicht mehr automatisch; schon angelegte Zeitblöcke und die Freigaben bleiben."
+
+# ai
+#: src/pages/team.tsx
+msgid "{name} declined."
+msgstr "{name} abgelehnt."
 
 #: src/pages/chat.tsx
 msgid "Leave the chat"
@@ -16100,6 +16346,11 @@ msgstr "{label} am {when} findet nicht statt."
 #: modules/sms/app/index.tsx
 msgid "Provider for codes and reminders by SMS"
 msgstr "Anbieter für Codes und Erinnerungen per SMS"
+
+# ai
+#: src/waiting.tsx
+msgid "Signed in as {name}"
+msgstr "Angemeldet als {name}"
 
 # ai
 #: src/pages/home.tsx
@@ -16361,6 +16612,11 @@ msgid "I'll join"
 msgstr "Ich mache mit"
 
 # ai
+#: src/pages/audit.tsx
+msgid "{who} declined {person} as parent via the parent link of {team}"
+msgstr "{who} hat {person} als Elternteil über den Elternlink der {team} abgelehnt"
+
+# ai
 #: src/pages/admin.tsx
 msgid "Switch modules on and off"
 msgstr "Module ein- und ausschalten"
@@ -16390,6 +16646,11 @@ msgstr "<0>Inaktiv</0> gilt für alle Termine, etwa bei Verletzung oder Auslands
 #: src/respond.tsx
 msgid "Accept again"
 msgstr "Wieder zusagen"
+
+# ai
+#: src/pages/audit.tsx
+msgid "{who} switched group invitation links on"
+msgstr "{who} hat die Gruppen-Einladungslinks eingeschaltet"
 
 # ai
 #: modules/polls/app/pages.tsx
@@ -16829,6 +17090,11 @@ msgstr "Aus Vorlage übernehmen"
 msgid "Parents are switched off in the team of {firstName}. Switch them on under Administration → Teams for a parent link."
 msgstr "In der Mannschaft von {firstName} sind Eltern ausgeschaltet. Für einen Elternlink unter Verwaltung → Mannschaften einschalten."
 
+# ai
+#: src/pages/admin.tsx
+msgid "Group links are practical while a team starts with the app: one link for all players, one for all parents. Once most people are in the app, no more group links should be created: use personal links instead, which work only for one person. The parent link for one child stays available."
+msgstr "Gruppenlinks sind praktisch, solange eine Mannschaft mit der App startet: ein Link für alle Spieler, einer für alle Eltern. Sobald die meisten in der App sind, sollten keine Gruppenlinks mehr erstellt werden: Nutze dann persönliche Links, die nur für eine Person gelten. Der Elternlink für ein Kind bleibt möglich."
+
 #: modules/duties/app/admin.tsx
 msgid "On site"
 msgstr "Vor Ort"
@@ -17009,6 +17275,11 @@ msgstr "Deine Rechte in diesem Chat haben sich geändert."
 msgid "The event must be in the future."
 msgstr "Der Termin muss in der Zukunft liegen."
 
+# ai
+#: src/pages/join.tsx
+msgid "Hello {playerName}! Your access is set up. Your coach confirms it; that is usually quick. Then you see your events."
+msgstr "Hallo {playerName}! Dein Zugang ist eingerichtet. Dein Trainer bestätigt ihn; das geht meist schnell. Dann siehst du deine Termine."
+
 #: src/pages/admin.tsx
 #: src/pages/setup-wizard.tsx
 msgid "Create team"
@@ -17055,11 +17326,6 @@ msgstr "Meine Termine"
 msgid "Too few acceptances"
 msgstr "Zu wenige Zusagen"
 
-# ai
-#: src/pages/team.tsx
-msgid "{count, plural, one {# player of {teamName} already has an access.} other {# players of {teamName} already have an access.}}"
-msgstr "{count, plural, one {# Spielerin oder Spieler der {teamName} hat schon einen Zugang.} other {# Spielerinnen und Spieler der {teamName} haben schon einen Zugang.}}"
-
 #: src/ui.tsx
 msgid "Copying not possible. Please select the text."
 msgstr "Kopieren nicht möglich. Bitte den Text markieren."
@@ -17083,6 +17349,11 @@ msgstr "Vereinsaustritt eintragen?"
 #: src/pages/team.tsx
 msgid "How it works: open the link, enter your own name, select your child (siblings in the same team right away too) and set up a passkey."
 msgstr "So geht's: Link öffnen, euren eigenen Namen eingeben, euer Kind auswählen (Geschwister in derselben Mannschaft gleich mit) und einen Passkey einrichten."
+
+# ai
+#: worker/domain/join-requests.ts
+msgid "Waiting for your approval: {name} (player) via the team link"
+msgstr "Wartet auf deine Freigabe: {name} (Spieler) über den Mannschaftslink"
 
 # ai
 #: src/list-import.tsx
@@ -17427,6 +17698,7 @@ msgstr "Nimmt normal an Terminen teil."
 
 #: modules/duties/app/approvals.tsx
 #: src/avatar.tsx
+#: src/pages/team.tsx
 msgid "Approve"
 msgstr "Freigeben"
 
@@ -17622,6 +17894,11 @@ msgstr "{name} ist jetzt inaktiv."
 msgid "{name} is active again."
 msgstr "{name} ist wieder aktiv."
 
+# ai
+#: src/pages/team.tsx
+msgid "End link?"
+msgstr "Link beenden?"
+
 #: worker/routes/parents.ts
 msgid "{name} has allowed “{label}” for {childName}."
 msgstr "{name} hat für {childName} „{label}“ erlaubt."
@@ -17652,6 +17929,11 @@ msgstr "Bitte gib Bescheid"
 #: modules/duties/app/admin.tsx
 msgid "Template saved."
 msgstr "Vorlage gespeichert."
+
+# ai
+#: worker/domain/join-requests.ts
+msgid "New via the team link: {name} (player)"
+msgstr "Neu über den Mannschaftslink: {name} (Spieler)"
 
 # ai
 #: modules/polls/app/pages.tsx
@@ -17930,6 +18212,11 @@ msgstr "Weniger"
 #: src/pages/special.tsx
 msgid "Several possible"
 msgstr "Mehrere möglich"
+
+# ai
+#: src/faq.tsx
+msgid "Once most of your team is in the app, whoever joins through the team link waits for a coach: anyone the link is forwarded to could use it. Under <0>Team → Invitations</0> approve the people you know and decline the others; until then they see nothing of the team. For the few still missing, a personal link or a parent link for one child is quicker: it needs no approval."
+msgstr "Sobald die meisten deiner Mannschaft in der App sind, wartet, wer über den Mannschaftslink dazukommt, auf einen Trainer: Jeder, an den der Link weitergeleitet wird, könnte ihn nutzen. Unter <0>Mannschaft → Einladungen</0> gibst du die Personen frei, die du kennst, und lehnst die anderen ab; bis dahin sehen sie nichts von der Mannschaft. Für die wenigen, die noch fehlen, geht ein persönlicher Link oder ein Elternlink für ein Kind schneller: Er braucht keine Freigabe."
 
 #: worker/routes/events.ts
 msgid "The event is not cancelled."

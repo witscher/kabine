@@ -5,7 +5,7 @@ import { useLocation } from "preact-iso";
 import { useEffect, useState } from "preact/hooks";
 import { renderSVG } from "uqr";
 import type { ChildLimits, ElsewhereEntry, PersonRef } from "../../shared/types";
-import { teamSetUp } from "../../shared/invites";
+import type { GroupLinkCounts } from "../../shared/invites";
 import { ChildLimitControls } from "../child-limits";
 import { api, errorMessage } from "../api";
 import type { DutyTypeInfo, TemplateInfo } from "../duty-blocks";
@@ -82,8 +82,10 @@ export interface TeamDetail {
   }[];
   helpers: { person: PersonRef; homeTeam: string | null; trainings: boolean; isActive: boolean; isCore: boolean; unexcused: number }[];
   invites: { player: InviteView | null; parent: InviteView | null };
-  /** People of each link's kind who already have an access (players; parents of the team's players) */
-  withAccess: { player: number; parent: number };
+  /** Group links (shared/invites.ts): switched on for the club, players with an access or a parent with one, set up per kind */
+  groupLinks: GroupLinkCounts & { on: boolean; setUp: { player: boolean; parent: boolean } };
+  /** Joins through a group link of the set-up team that wait for a coach's approval */
+  joinRequests: JoinRequest[];
   /** Children in the app: what players of this team may do themselves (age class and team together). */
   childLimits: ChildLimits;
   /** The age class's limit; null for adult classes and groups, which are never limited. */
@@ -93,6 +95,13 @@ export interface TeamDetail {
   duplicateNames: string[];
   missingLastNames: number;
   missingBirthYears: number;
+}
+
+interface JoinRequest {
+  person: PersonRef;
+  kind: "player" | "parent";
+  children: PersonRef[];
+  createdAt: string;
 }
 
 interface InviteView {
@@ -145,7 +154,9 @@ type Tab = "kader" | "einladungen" | "einstellungen";
 export function TeamPage({ id }: { id: string }) {
   const me = useMe();
   const { data: team, error, loading, reload } = useQuery<TeamDetail>(`/teams/${id}`);
-  const [tab, setTab] = useState<Tab>(() => (sessionStorage.getItem(`team-tab-${id}`) as Tab) || "kader");
+  const { query } = useLocation();
+  // A push about a join opens the invitations
+  const [tab, setTab] = useState<Tab>(() => (query.tab === "einladungen" ? "einladungen" : (sessionStorage.getItem(`team-tab-${id}`) as Tab) || "kader"));
   const teamName = team?.name ?? "";
   useDocumentTitle(team ? t`Team ${teamName}` : t`Team`);
   useEffect(() => sessionStorage.setItem(`team-tab-${id}`, tab), [tab]);
@@ -166,6 +177,7 @@ export function TeamPage({ id }: { id: string }) {
   const level = team.level;
   const playerCount = team.players.length;
   const reachable = team.players.filter((p) => p.hasAccount || p.guardians.some((g) => g.hasAccount)).length;
+  const waitingCount = team.joinRequests.length;
   return (
     <main class="page">
       <header class="hero">
@@ -234,7 +246,7 @@ export function TeamPage({ id }: { id: string }) {
           onChange={setTab}
           options={[
             { value: "kader", label: t`Squad` },
-            { value: "einladungen", label: t`Invitations` },
+            { value: "einladungen", label: waitingCount ? t`Invitations (${waitingCount})` : t`Invitations` },
             { value: "einstellungen", label: t`Settings` },
           ]}
         />
@@ -852,27 +864,24 @@ export function childParentMessage(childName: string, teamName: string, url: str
   ].join("\n\n");
 }
 
-/** Shown before a team link is created in a team that is mostly set up. */
+/** Shown before a team link is created in a team that is set up for its kind (shared/invites.ts). */
 function SetUpHint({ team, kind, replaces }: { team: TeamDetail; kind: "player" | "parent"; replaces: boolean }) {
-  const teamName = team.name;
-  const count = team.withAccess[kind];
   return (
     <div class="stack-sm">
+      <p>{linkCount(team, kind)}</p>
       <p>
-        {kind === "player"
-          ? plural(count, { one: `# player of ${teamName} already has an access.`, other: `# players of ${teamName} already have an access.` })
-          : plural(count, { one: `# parent in ${teamName} already has an access.`, other: `# parents in ${teamName} already have an access.` })}
+        <Trans>Whoever joins through the team link now waits until a coach approves them in the invitations tab.</Trans>
       </p>
       <p>
         {kind === "player" ? (
           <Trans>
-            For the few still missing, a personal link is safer: open the player in the squad and send it to them directly. It works once and only for
-            that person, while anyone holding the team link can pick a free name.
+            For the few still missing, a personal link is quicker: open the player in the squad and send it to them directly. It works once and only for
+            that person, without approval.
           </Trans>
         ) : (
           <Trans>
-            For the few still missing, a parent link for one child is safer: open the child in the squad and send it to the parent directly. It works
-            once and links only that child, while anyone holding the team link can pick any child of the team.
+            For the few still missing, a parent link for one child is quicker: open the child in the squad and send it to the parent directly. It links only
+            that child, without approval.
           </Trans>
         )}
       </p>
@@ -885,18 +894,28 @@ function SetUpHint({ team, kind, replaces }: { team: TeamDetail; kind: "player" 
   );
 }
 
+/** "18 of 20 players have an access", "9 of 20 players have a parent in the app" */
+function linkCount(team: TeamDetail, kind: "player" | "parent"): string {
+  const count = team.groupLinks[kind];
+  const total = team.groupLinks.players;
+  return kind === "player"
+    ? plural(total, { one: `${count} of # player has an access`, other: `${count} of # players have an access` })
+    : plural(total, { one: `${count} of # player has a parent in the app`, other: `${count} of # players have a parent in the app` });
+}
+
 function InviteCard(props: { team: TeamDetail; kind: "player" | "parent"; invite: InviteView | null; onChanged: () => void }) {
   const { team, kind, invite } = props;
   const title = kind === "player" ? t`Player link` : t`Parent link`;
   const text =
     kind === "player"
       ? t`Players with their own smartphone select their name and set up a passkey.`
-      : t`Parents enter their name, select their child (or several) and set up a passkey. The link takes effect immediately.`;
+      : t`Parents enter their name, select their child (or several) and set up a passkey.`;
+  const setUp = team.groupLinks.setUp[kind];
   const expires = invite ? fullDate(isoToLocalDate(invite.expiresAt)) : "";
   const message = invite ? inviteMessage(kind, team.name, invite.url, expires) : "";
   const create = async () => {
     // Most of the team is set up: the few still missing are better off with a link of their own
-    if (teamSetUp(team.withAccess[kind])) {
+    if (setUp) {
       if (!(await confirmDialog({ title: t`Team already set up`, message: <SetUpHint team={team} kind={kind} replaces={!!invite} />, confirmLabel: t`Create team link anyway` }))) return;
     } else if (invite && !(await confirmDialog({ title: t`Create a new link?`, message: t`The previous link will then stop working.`, confirmLabel: t`New link` }))) return;
     await api.post(`/teams/${team.id}/invites`, { kind });
@@ -909,13 +928,20 @@ function InviteCard(props: { team: TeamDetail; kind: "player" | "parent"; invite
         <h2 class="section-title" style={{ margin: 0 }}>
           {title}
         </h2>
-        {invite ? (
-          <span class="small muted">
-            <Trans>valid until {expires}</Trans>
-          </span>
-        ) : null}
       </div>
       <p class="muted">{text}</p>
+      <p class="small">
+        <strong>{invite ? t`Team link active until ${expires}` : t`No team link`}</strong> · {linkCount(team, kind)}
+      </p>
+      {setUp ? (
+        <p class="small muted">
+          <Trans>The team is set up: whoever joins through the team link waits for your approval.</Trans>
+        </p>
+      ) : (
+        <p class="small muted">
+          <Trans>While the team starts, the link works at once; you get a push for every join.</Trans>
+        </p>
+      )}
       {invite ? (
         <>
           <QrLink url={invite.url} />
@@ -951,12 +977,12 @@ function InviteCard(props: { team: TeamDetail; kind: "player" | "parent"; invite
               variant="ghost"
               icon="x"
               onClick={async () => {
-                if (!(await confirmDialog({ title: t`Withdraw link?`, message: t`The link will stop working afterwards. Existing access remains.`, confirmLabel: t`Withdraw`, danger: true }))) return;
+                if (!(await confirmDialog({ title: t`End link?`, message: t`The link will stop working afterwards. Existing access remains.`, confirmLabel: t`End link`, danger: true }))) return;
                 await api.del(`/invites/${invite.id}`);
                 props.onChanged();
               }}
             >
-              <Trans>Withdraw</Trans>
+              <Trans>End link</Trans>
             </Button>
           </div>
         </>
@@ -972,28 +998,39 @@ function InviteCard(props: { team: TeamDetail; kind: "player" | "parent"; invite
 function InvitesTab({ team, onChanged }: { team: TeamDetail; onChanged: () => void }) {
   const names = team.duplicateNames.join(", ");
   const teamName = team.name;
+  const on = team.groupLinks.on;
   return (
     <>
-      <Notice>
-        <Trans>
-          Only share the links in the team's private WhatsApp group or show the QR code directly. Links expire after 14 days. In the squad overview you can see
-          who is linked and remove wrong links.
-        </Trans>
-      </Notice>
-      {team.duplicateNames.length ? (
+      {on ? (
+        <Notice>
+          <Trans>
+            Only share the links in the team's private WhatsApp group or show the QR code directly. Links expire after 14 days. In the squad overview you can
+            see who is linked and remove wrong links.
+          </Trans>
+        </Notice>
+      ) : (
+        <Notice>
+          <Trans>
+            Group invitation links are switched off for this club. Send personal links instead: open the player in the squad and create a personal link, or a
+            parent link for one child.
+          </Trans>
+        </Notice>
+      )}
+      {on && team.duplicateNames.length ? (
         <Notice kind="warn">
           <Trans>Before sharing, please add the last names where first names are the same ({names}).</Trans>
         </Notice>
       ) : null}
+      {team.joinRequests.length ? <JoinRequests team={team} onChanged={onChanged} /> : null}
       <ReachOverview team={team} />
-      {team.childLimits.account ? (
+      {!on ? null : team.childLimits.account ? (
         <InviteCard team={team} kind="player" invite={team.invites.player} onChanged={onChanged} />
       ) : (
         <Notice>
           <Trans>Children in {teamName} have no own access, so there is no player link. The parents use the parent link, respond for their child and are in the chat.</Trans>
         </Notice>
       )}
-      {team.parentsEnabled ? (
+      {!on ? null : team.parentsEnabled ? (
         <InviteCard team={team} kind="parent" invite={team.invites.parent} onChanged={onChanged} />
       ) : (
         <Notice>
@@ -1007,6 +1044,59 @@ function InvitesTab({ team, onChanged }: { team: TeamDetail; onChanged: () => vo
         <Trans>Lost device or new passkey: open the person in the squad overview and create a personal one-time link.</Trans>
       </p>
     </>
+  );
+}
+
+/** Joins through a group link of the set-up team that wait for a coach: approve or decline. */
+function JoinRequests({ team, onChanged }: { team: TeamDetail; onChanged: () => void }) {
+  const decide = async (r: JoinRequest, approve: boolean) => {
+    const name = personName(r.person);
+    if (!approve) {
+      const message =
+        r.kind === "player"
+          ? t`The access ${name} set up through the team link is removed. ${name} stays in the squad; if it was them after all, send a personal link.`
+          : t`${name} is not linked to the child. An access set up only for this through the team link is removed.`;
+      if (!(await confirmDialog({ title: t`Decline ${name}?`, message, confirmLabel: t({ message: "Decline", context: "join request" }), danger: true }))) return;
+    }
+    try {
+      await api.post(`/teams/${team.id}/join-requests/${r.person.id}/${approve ? "approve" : "decline"}`, {});
+      toast(approve ? t`${name} approved.` : t`${name} declined.`);
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    }
+    onChanged();
+  };
+  return (
+    <section class="card card-pad stack-sm" aria-label={t`Waiting for approval`}>
+      <h2 class="section-title" style={{ margin: 0 }}>
+        <Trans>Waiting for approval</Trans>
+      </h2>
+      <p class="small muted">
+        <Trans>They joined through the team link after the team was set up. Approve only people you know; until then they see nothing of the team.</Trans>
+      </p>
+      <ul class="list">
+        {team.joinRequests.map((r) => {
+          const children = joinNames(r.children.map((c) => personName(c)));
+          const since = fullDate(isoToLocalDate(r.createdAt));
+          return (
+            <li class="list-row" style={{ flexWrap: "wrap" }}>
+              <span class="main">
+                <span class="title">{personName(r.person)}</span>
+                <span class="sub">{r.kind === "player" ? t`Player, via the player link, ${since}` : t`Parent of ${children}, via the parent link, ${since}`}</span>
+              </span>
+              <span class="btn-row">
+                <Button size="sm" variant="primary" icon="check" onClick={() => decide(r, true)}>
+                  <Trans>Approve</Trans>
+                </Button>
+                <Button size="sm" variant="ghost" icon="x" onClick={() => decide(r, false)}>
+                  <Trans context="join request">Decline</Trans>
+                </Button>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

@@ -9,7 +9,8 @@ import { createSession, sessionCookie } from "../auth/session";
 import { finishRegistration, newWebauthnUserId, relyingParty, startRegistration } from "../auth/webauthn";
 import { loadClub, rememberOrigin, saveClub } from "../domain/club";
 import { emailSchema, issueEmailCode, mailer } from "../domain/email-login";
-import { assertGuardianCapacity, findValidInvite, type InviteRow } from "../domain/invites";
+import { assertGroupLinkAllowed, assertGuardianCapacity, MAX_GUARDIANS, findValidInvite, type InviteRow, isGroupLink } from "../domain/invites";
+import { needsApproval, notifyGroupJoin, parentRequestStmts, personalLinkApproves, playerRequestStmt, privilegedSql } from "../domain/join-requests";
 import { NO_CHILD_ACCOUNT, teamLimits } from "../domain/child-limits";
 import { safeEqual } from "../lib/crypto";
 import { all, first, list, run, stmt } from "../lib/db";
@@ -45,16 +46,23 @@ async function teamName(db: D1Database, teamId: number): Promise<string> {
   return (await first<{ name: string }>(db, "SELECT name FROM teams WHERE id = ?", teamId))?.name ?? "";
 }
 
-async function teamPlayers(db: D1Database, teamId: number) {
-  return all<{ id: number; first_name: string; last_name: string | null; birth_year: number | null; has_account: number }>(
+/**
+ * The team's players a link may offer. A group link (the team's player or parent link) never offers admins and people
+ * with a coach or staff role: they need a personal link (docs/dev/security.md, rule 21).
+ */
+async function teamPlayers(db: D1Database, invite: Pick<InviteRow, "kind" | "person_id" | "team_id">) {
+  return all<{ id: number; first_name: string; last_name: string | null; birth_year: number | null; has_account: number; guardians: number }>(
     db,
-    `SELECT p.id, p.first_name, p.last_name, p.birth_year, EXISTS (SELECT 1 FROM accounts a WHERE a.person_id = p.id) AS has_account
+    `SELECT p.id, p.first_name, p.last_name, p.birth_year, EXISTS (SELECT 1 FROM accounts a WHERE a.person_id = p.id) AS has_account,
+            (SELECT count(*) FROM guardianships g WHERE g.child_id = p.id) AS guardians
        FROM team_memberships tm JOIN persons p ON p.id = tm.person_id
-      WHERE tm.team_id = ? AND tm.role = 'player' AND p.is_former = 0
+      WHERE tm.team_id = ? AND tm.role = 'player' AND p.is_former = 0${isGroupLink(invite) ? ` AND NOT ${privilegedSql("p.id")}` : ""}
       ORDER BY p.first_name, p.last_name, p.id`,
-    teamId,
+    invite.team_id,
   );
 }
+
+const PERSONAL_LINK_NEEDED = () => t`This person sets up their access with a personal link. Please ask your coach.`;
 
 const nameSchema = z.string().trim().min(1, { error: () => t`Please enter a name.` }).max(50, { error: () => t`The name is too long.` });
 const tokenSchema = z.object({ token: z.string().min(1) });
@@ -71,7 +79,7 @@ joinRoutes.post("/join/info", async (c) => {
   if (invite.kind === "player" || invite.kind === "parent") {
     // Older player links of a team without children's own access no longer work
     if (invite.kind === "player" && !(await teamLimits(c.env.DB, invite.team_id!)).account) throw conflict(NO_CHILD_ACCOUNT(), "no_child_account");
-    const players = await teamPlayers(c.env.DB, invite.team_id!);
+    const players = await teamPlayers(c.env.DB, invite);
     const linked = actor
       ? new Set(
           (
@@ -93,12 +101,26 @@ joinRoutes.post("/join/info", async (c) => {
       if (!persons.some((p) => p.id === child)) throw gone(CHILD_GONE(), "child_gone");
       await assertGuardianCapacity(c.env.DB, [child], actor?.personId ?? null);
     }
+    // A group link with nobody left to pick says so, instead of an empty choice
+    if (child == null) {
+      const open = players.filter((p) => (invite.kind === "player" ? p.has_account !== 1 : p.guardians < MAX_GUARDIANS || linked.has(p.id)));
+      if (!open.length) {
+        throw conflict(
+          invite.kind === "player"
+            ? t`Everyone in this team already has an access. Ask your coach for a personal link.`
+            : t`Every child in this team already has two parents in the app. Please contact the coaches.`,
+          "nobody_left",
+        );
+      }
+    }
     return c.json({
       kind: invite.kind,
       team: { id: invite.team_id, name: await teamName(c.env.DB, invite.team_id!) },
       expiresAt: invite.expires_at,
       loggedInAs,
       forChild: child != null,
+      // Once the team is set up, a join through its group link waits for a coach
+      approval: child == null && (await needsApproval(c.env.DB, invite.team_id!, invite.kind)),
       persons: child != null ? persons.filter((p) => p.id === child) : persons,
     });
   }
@@ -162,9 +184,14 @@ async function buildJoinContext(
     if (signedIn) throw conflict(PLAYER_JOIN_SIGNED_IN(), "signed_in");
     if (!(await teamLimits(env.DB, invite.team_id!)).account) throw conflict(NO_CHILD_ACCOUNT(), "no_child_account");
     if (!input.personId) throw badRequest(t`Please select who you are.`);
-    const players = await teamPlayers(env.DB, invite.team_id!);
+    const players = await teamPlayers(env.DB, invite);
     const person = players.find((p) => p.id === input.personId);
-    if (!person) throw badRequest(t`This person does not belong to this team.`);
+    if (!person) {
+      // Only for a player of this team: the answer must not tell link holders who in the club has which role
+      const ownPlayer = await first(env.DB, "SELECT 1 AS yes FROM team_memberships WHERE team_id = ? AND person_id = ? AND role = 'player'", invite.team_id, input.personId);
+      if (ownPlayer && (await isPrivileged(env.DB, input.personId))) throw badRequest(PERSONAL_LINK_NEEDED(), "personal_link_needed");
+      throw badRequest(t`This person does not belong to this team.`);
+    }
     if (person.has_account) throw conflict(t`There is already an access for this person. Contact your coach.`, "person_taken");
     const context: JoinContext = { kind: "player", inviteId: invite.id, personId: person.id, userId: newWebauthnUserId(), email };
     return { context, name: fullName(person.first_name, person.last_name), exclude: [] };
@@ -175,7 +202,7 @@ async function buildJoinContext(
     // A parent link for one child links that child and no other (rule 20)
     const childIds = oneChildSelection(invite, input.childIds) ?? [...new Set(input.childIds ?? [])];
     if (!childIds.length) throw badRequest(t`Please select at least one child.`);
-    const players = await teamPlayers(env.DB, invite.team_id!);
+    const players = await teamPlayers(env.DB, invite);
     if (!childIds.every((id) => players.some((p) => p.id === id))) throw badRequest(t`Invalid selection.`);
     await assertGuardianCapacity(env.DB, childIds, null);
     const context: JoinContext = {
@@ -273,14 +300,24 @@ function oneChildSelection(invite: InviteRow, childIds: number[] | undefined): n
   return [child];
 }
 
+async function anyPrivileged(db: D1Database, personIds: number[]): Promise<boolean> {
+  return !!(await first(db, `SELECT 1 AS yes FROM json_each(?) WHERE ${privilegedSql("value")}`, list(personIds)));
+}
+
 const CHILD_GONE = () => t`This child no longer belongs to the team. Please ask the coach for a new link.`;
 
 async function stillValid(env: Env, inviteId: number): Promise<InviteRow> {
   const invite = await first<InviteRow>(env.DB, "SELECT * FROM invites WHERE id = ?", inviteId);
+  if (invite) await assertGroupLinkAllowed(env.DB, invite);
   if (!invite || invite.revoked_at || invite.used_at || Date.parse(invite.expires_at) <= Date.now()) {
     throw gone(t`This invitation link is no longer valid. Please ask for a new link.`, "invite_expired");
   }
   return invite;
+}
+
+/** Admin, or coach or staff in any team: never picked through a group link. */
+async function isPrivileged(db: D1Database, personId: number): Promise<boolean> {
+  return !!(await first(db, `SELECT 1 AS yes WHERE ${privilegedSql("?1")}`, personId));
 }
 
 function isUniqueViolation(err: unknown): boolean {
@@ -304,6 +341,8 @@ export async function finishJoin(
   const replaced = context.kind === "personal" && context.accountId != null ? context : null;
   const before = replaced ? await first<{ email: string | null }>(env.DB, "SELECT email FROM accounts WHERE id = ?", replaced.accountId) : null;
   const accountId = await createJoinAccount(env, request, context, credential);
+  // A personal link from the coach stands for approving one's own access through a group link
+  if (context.kind === "personal") await env.DB.batch(personalLinkApproves(env.DB, context.personId));
   if (context.email) {
     await run(
       env.DB,
@@ -393,6 +432,9 @@ async function createJoinAccount(env: Env, request: Request, context: JoinContex
       invite.team_id,
     );
     if (!isPlayer) throw badRequest(t`This person does not (or no longer) belong to this team.`);
+    if (await isPrivileged(db, context.personId)) throw badRequest(PERSONAL_LINK_NEEDED(), "personal_link_needed");
+    // Decided now: once the team is set up, the new access waits for a coach
+    const waiting = await needsApproval(db, invite.team_id!, "player");
     let accountId: number;
     try {
       accountId = (await first<{ id: number }>(
@@ -405,7 +447,9 @@ async function createJoinAccount(env: Env, request: Request, context: JoinContex
       if (isUniqueViolation(err)) throw conflict(t`An access has just been created for this person.`, "person_taken");
       throw err;
     }
+    if (waiting) await playerRequestStmt(db, invite.team_id!, context.personId).run();
     await addPasskey(accountId);
+    await notifyGroupJoin(env, { teamId: invite.team_id!, personId: context.personId, childIds: [], waiting });
     return accountId;
   }
 
@@ -421,6 +465,10 @@ async function createJoinAccount(env: Env, request: Request, context: JoinContex
     if (valid.length !== context.childIds.length) throw badRequest(t`The selection of children is no longer valid.`);
     if (forOneChild(invite) != null && !context.childIds.every((id) => id === invite.person_id)) throw badRequest(t`Invalid selection.`);
     await assertGuardianCapacity(db, context.childIds, null);
+    const group = forOneChild(invite) == null;
+    if (group && (await anyPrivileged(db, context.childIds))) throw badRequest(t`Invalid selection.`);
+    // Through the team's parent link of a set-up team, the new access and its children wait for a coach
+    const waiting = group && (await needsApproval(db, invite.team_id!, "parent"));
     const person = await first<{ id: number }>(
       db,
       "INSERT INTO persons (first_name, last_name) VALUES (?, ?) RETURNING id",
@@ -435,11 +483,14 @@ async function createJoinAccount(env: Env, request: Request, context: JoinContex
         context.userId,
       );
       await db.batch(
-        context.childIds.map((childId) =>
-          stmt(db, "INSERT OR IGNORE INTO guardianships (guardian_id, child_id) VALUES (?, ?)", person!.id, childId),
-        ),
+        waiting
+          ? parentRequestStmts(db, invite.team_id!, person!.id, context.childIds, true)
+          : context.childIds.map((childId) =>
+              stmt(db, "INSERT OR IGNORE INTO guardianships (guardian_id, child_id) VALUES (?, ?)", person!.id, childId),
+            ),
       );
       await addPasskey(account!.id);
+      if (group) await notifyGroupJoin(env, { teamId: invite.team_id!, personId: person!.id, childIds: context.childIds, waiting });
       return account!.id;
     } catch (err) {
       await run(db, "DELETE FROM persons WHERE id = ?", person!.id);
@@ -540,15 +591,23 @@ joinRoutes.post("/join/link-children", async (c) => {
   if (childIds.includes(actor.personId)) throw badRequest(t`You cannot link yourself as a child.`);
   // A parent link for one child links that child and no other (rule 20)
   oneChildSelection(invite, childIds);
-  const players = await teamPlayers(c.env.DB, invite.team_id!);
+  const players = await teamPlayers(c.env.DB, invite);
   if (!childIds.every((id) => players.some((p) => p.id === id))) throw badRequest(t`Invalid selection.`);
   await assertGuardianCapacity(c.env.DB, childIds, actor.personId);
+  const group = isGroupLink(invite);
+  // Through the team's parent link of a set-up team, the link to the children waits for a coach; the access stays as it is
+  const known = new Set(actor.children.map((ch) => ch.id));
+  const fresh = childIds.filter((id) => !known.has(id));
+  const waiting = group && fresh.length > 0 && (await needsApproval(c.env.DB, invite.team_id!, "parent"));
   await c.env.DB.batch(
-    childIds.map((childId) =>
-      stmt(c.env.DB, "INSERT OR IGNORE INTO guardianships (guardian_id, child_id) VALUES (?, ?)", actor.personId, childId),
-    ),
+    waiting
+      ? parentRequestStmts(c.env.DB, invite.team_id!, actor.personId, fresh, false)
+      : childIds.map((childId) =>
+          stmt(c.env.DB, "INSERT OR IGNORE INTO guardianships (guardian_id, child_id) VALUES (?, ?)", actor.personId, childId),
+        ),
   );
-  return c.json({ ok: true });
+  if (group && fresh.length) c.executionCtx.waitUntil(notifyGroupJoin(c.env, { teamId: invite.team_id!, personId: actor.personId, childIds: fresh, waiting }));
+  return c.json({ ok: true, waiting });
 });
 
 // Admin bootstrap -----------------------------------------------------------

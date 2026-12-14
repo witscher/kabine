@@ -23,6 +23,7 @@ import { isLocale, LOCALES } from "../../shared/i18n";
 import { revalidateChatAccess } from "../domain/chat";
 
 export async function buildMe(env: Env, actor: Actor): Promise<Me> {
+  if (actor.waiting) return waitingMe(env, actor);
   const childIds = actor.children.map((c) => c.id);
   const [memberships, childTeams, manageable, groups, lists, helpOut, clubDuties] = await Promise.all([
     all<{ id: number; name: string; role: Role; parents_enabled: number }>(
@@ -84,6 +85,41 @@ export async function buildMe(env: Env, actor: Actor): Promise<Me> {
     news: (actor.isAdmin || actor.coachTeamIds.length > 0) && !actor.viewAs ? await loadNews(env.DB, actor.accountId, ownClubSport(), actor.isAdmin) : null,
     // A newer Kabine release, for the hint at the top of the administration
     update: actor.isAdmin && !actor.viewAs ? (await loadUpdateNotice(env.DB, currentLocale())).update : null,
+    waiting: null,
+  };
+}
+
+/** An access waiting for a coach (worker/domain/join-requests.ts): who it is, and which teams decide; nothing else. */
+async function waitingMe(env: Env, actor: Actor): Promise<Me> {
+  const teams = await all<{ name: string }>(
+    env.DB,
+    "SELECT DISTINCT t.name FROM join_requests jr JOIN teams t ON t.id = jr.team_id WHERE jr.person_id = ? ORDER BY t.name",
+    actor.personId,
+  );
+  return {
+    accountId: actor.accountId,
+    person: { id: actor.personId, firstName: actor.firstName, lastName: actor.lastName, isAdmin: false },
+    isAdmin: false,
+    children: [],
+    memberships: [],
+    manageableTeams: [],
+    hasGuardians: false,
+    parentsInCharge: false,
+    permissions: actor.permissions,
+    vapidPublicKey: null,
+    helperTeams: [],
+    viewAs: null,
+    referee: false,
+    qualifiedLists: [],
+    helpOut: false,
+    clubDuties: false,
+    groupIds: [],
+    adminSwitch: null,
+    locale: isLocale(actor.locale) ? actor.locale : null,
+    young: false,
+    news: null,
+    update: null,
+    waiting: { teams: teams.map((t) => t.name) },
   };
 }
 

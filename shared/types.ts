@@ -131,6 +131,11 @@ export interface Me {
   news: AdminNews | null;
   /** Admins in their own view: a newer Kabine release (worker/domain/releases.ts), else null. */
   update: import("./releases").AvailableUpdate | null;
+  /**
+   * The access came through a team link and waits for a coach: the app shows only a waiting screen and the profile.
+   * teams: the teams whose coaches decide. Null otherwise.
+   */
+  waiting: { teams: string[] } | null;
 }
 
 /** What is new for an admin or coach since they last marked it as read (worker/domain/news.ts). */

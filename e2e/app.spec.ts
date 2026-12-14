@@ -3074,3 +3074,75 @@ test("Heimspieltag: Karte auf der Startseite, Seite des Tages, Einstellungen", a
   await mascotSwitch.click();
   await expect(mascotSwitch).toHaveAttribute("aria-checked", "false");
 });
+
+// Group links of a set-up team: an own team, so the tests above keep their squad. Names are invented.
+let groupLink = "";
+
+test("Mannschaftslink einer eingerichteten Mannschaft: die Spielerin wartet, der Trainer gibt sie frei", async ({ browser }) => {
+  e2eSql(
+    "INSERT INTO teams (id, name, age_class_code, gender) VALUES (50, 'wG', 'wD', 'f');" +
+      "INSERT INTO persons (id, first_name, last_name, birth_year) VALUES (501, 'Lea', 'Weide', 2014), (502, 'Lou', 'Weide', 2014), (503, 'Liv', 'Weide', 2014), (504, 'Lis', 'Weide', 2014), (505, 'Mona', 'Weide', 2014);" +
+      "INSERT INTO team_memberships (person_id, team_id, role) VALUES (2, 50, 'coach'), (501, 50, 'player'), (502, 50, 'player'), (503, 50, 'player'), (504, 50, 'player'), (505, 50, 'player');" +
+      "INSERT INTO accounts (person_id, webauthn_user_id) VALUES (501, 'e2e-501'), (502, 'e2e-502'), (503, 'e2e-503'), (504, 'e2e-504');",
+  );
+  const { page } = coach;
+  await page.goto("/team/50");
+  await page.getByRole("button", { name: "Einladungen" }).click();
+  const card = page.getByRole("region", { name: "Spielerlink" });
+  await expect(card.getByText("4 von 5 Spielern haben einen Zugang")).toBeVisible();
+  await expect(card.getByText("Die Mannschaft ist eingerichtet: Wer über den Mannschaftslink dazukommt, wartet auf deine Freigabe.")).toBeVisible();
+  await card.getByRole("button", { name: "Link erzeugen" }).click();
+  await page.getByRole("button", { name: "Trotzdem Mannschaftslink erstellen" }).click();
+  groupLink = await card.locator(".url-box").innerText();
+  await expect(card.getByText(/Mannschaftslink aktiv bis/)).toBeVisible();
+
+  const mona = await newUser(browser);
+  await mona.page.goto(groupLink);
+  await expect(mona.page.getByText("Die meisten der wG sind schon in der App, deshalb bestätigt ein Trainer neue Zugänge. Das geht meist schnell.")).toBeVisible();
+  await mona.page.getByRole("radio", { name: /Mona W\./ }).click();
+  await mona.page.getByRole("button", { name: /Ich bin Mona/ }).click();
+  await expect(mona.page.getByText(/Dein Trainer bestätigt ihn; das geht meist schnell/)).toBeVisible();
+  await mona.page.getByRole("button", { name: "Zur App" }).click();
+  // Signed in, but only the waiting screen and the profile; the server refuses the events too
+  await expect(mona.page.getByRole("heading", { name: "Dein Trainer bestätigt deinen Zugang" })).toBeVisible();
+  await expect(mona.page.getByText("Angemeldet als Mona Weide")).toBeVisible();
+  await expect(mona.page.getByRole("link", { name: "Termine" })).toHaveCount(0);
+  expect((await mona.page.request.get("/api/events")).status()).toBe(403);
+
+  await page.reload();
+  const waiting = page.getByRole("region", { name: "Wartet auf Freigabe" });
+  await expect(waiting.getByText("Mona Weide")).toBeVisible();
+  await waiting.getByRole("button", { name: "Freigeben" }).click();
+  await expect(page.getByText("Mona Weide freigegeben.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Wartet auf Freigabe" })).toHaveCount(0);
+  await expect(card.getByText("5 von 5 Spielern haben einen Zugang")).toBeVisible();
+
+  await mona.page.getByRole("button", { name: "Erneut prüfen" }).click();
+  await expect(mona.page.getByRole("heading", { name: "Hallo Mona" })).toBeVisible();
+  await mona.context.close();
+});
+
+test("Admin schaltet Gruppen-Einladungslinks aus: keine Mannschaftslinks mehr, alte gelten nicht mehr", async ({ browser }) => {
+  await admin.page.goto("/verwaltung/personen");
+  const groupSwitch = admin.page.getByRole("switch", { name: /^Gruppen-Einladungslinks/ });
+  await expect(groupSwitch).toHaveAttribute("aria-checked", "true");
+  await groupSwitch.click();
+  await admin.page.getByRole("button", { name: "Ausschalten" }).click();
+  await expect(groupSwitch).toHaveAttribute("aria-checked", "false");
+
+  const { page } = coach;
+  await page.goto("/team/50");
+  await page.getByRole("button", { name: /^Einladungen/ }).click();
+  await expect(page.getByText(/Gruppen-Einladungslinks sind in diesem Verein ausgeschaltet/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Link erzeugen" })).toHaveCount(0);
+
+  const other = await newUser(browser);
+  await other.page.goto(groupLink);
+  await expect(other.page.getByText("Dieser Link gilt nicht mehr. Bitte frag deinen Trainer nach einem persönlichen Link.")).toBeVisible();
+  await other.context.close();
+
+  // On again for everything after this; the old link stays withdrawn
+  await groupSwitch.click();
+  await expect(groupSwitch).toHaveAttribute("aria-checked", "true");
+  e2eSql("DELETE FROM team_memberships WHERE team_id = 50; DELETE FROM teams WHERE id = 50;");
+});

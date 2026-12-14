@@ -203,7 +203,9 @@ async function enqueueEach(
   const withDevices = await all<{ account_id: number; locale: string | null }>(
     env.DB,
     `SELECT a.id AS account_id, a.locale FROM accounts a
-      WHERE a.id IN (SELECT value FROM json_each(?)) AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.account_id = a.id)`,
+      WHERE a.id IN (SELECT value FROM json_each(?)) AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.account_id = a.id)
+        -- An access waiting for a coach's approval gets no pushes (worker/domain/join-requests.ts)
+        AND NOT EXISTS (SELECT 1 FROM join_requests jr WHERE jr.person_id = a.person_id AND jr.new_access = 1)`,
     list(unique),
   );
   if (!withDevices.length) return 0;

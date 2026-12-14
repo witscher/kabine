@@ -14,6 +14,9 @@ import { markModulesSeen } from "../domain/news";
 import { holidaySource } from "../domain/holidays";
 import { currentLocale } from "../i18n";
 import { badRequest, forbidden, parse, readJson } from "../lib/http";
+import { run } from "../lib/db";
+import { utcIso } from "../lib/time";
+import { audit } from "../domain/audit";
 
 export const clubRoutes = new Hono<AppEnv>();
 
@@ -52,6 +55,7 @@ const clubSchema = z.object({
   timeZone: z.string().max(64).refine(isTimeZone, { error: () => t`Unknown time zone.` }).optional(),
   modules: z.object(Object.fromEntries(MODULES.map((m) => [m.id, z.boolean()])) as Record<ModuleId, z.ZodBoolean>).partial().optional(),
   scheduleReminderDays: z.number().refine(isScheduleReminderDays, { error: () => t`Please choose 15, 30 or 60 days, or off.` }).optional(),
+  groupLinks: z.boolean().optional(),
   setupDone: z.boolean().optional(),
 });
 
@@ -65,6 +69,13 @@ clubRoutes.put("/admin/club", async (c) => {
   const modules: ClubModules = { ...current.modules };
   for (const [k, v] of Object.entries(changed ?? {})) if (typeof v === "boolean") modules[k as ModuleId] = v;
   const club = await publicClub(c.env.DB, await saveClub(c.env.DB, { ...rest, modules }));
+  if (input.groupLinks !== undefined && input.groupLinks !== current.groupLinks) {
+    // Switched off, the open group links are withdrawn: switching on again does not bring back a forwarded old link
+    if (!input.groupLinks) {
+      await run(c.env.DB, "UPDATE invites SET revoked_at = ? WHERE kind IN ('player', 'parent') AND person_id IS NULL AND revoked_at IS NULL", utcIso());
+    }
+    await audit(c.env.DB, actor, input.groupLinks ? "group_links_on" : "group_links_off");
+  }
   // Whoever saves the module switches has seen the new ones
   if (changed) await markModulesSeen(c.env.DB, actor.accountId);
   return c.json(club);

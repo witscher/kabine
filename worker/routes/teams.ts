@@ -16,10 +16,12 @@ import { helpCandidates, teamCandidates } from "./squad";
 import { notifyCoaches } from "../domain/notify";
 import { ageWarning } from "./squad";
 import { all, first, list, run, stmt } from "../lib/db";
-import { badRequest, conflict, notFound, parse, readJson } from "../lib/http";
+import { ApiError, badRequest, conflict, notFound, parse, readJson } from "../lib/http";
 import { addDays, nowLocal, todayLocal, utcIso } from "../lib/time";
 import { relyingParty } from "../auth/webauthn";
 import { audit, auditStmt } from "../domain/audit";
+import { approveJoin, declineJoin, groupLinkCounts, groupLinksOn, teamJoinRequests, waitingSql } from "../domain/join-requests";
+import { teamSetUp } from "../../shared/invites";
 
 export const teamRoutes = new Hono<AppEnv>();
 
@@ -209,7 +211,7 @@ teamRoutes.get("/teams/:id", async (c) => {
     }>(
       db,
       `SELECT tm.person_id, tm.role, tm.helper_trainings, p.first_name, p.last_name, p.birth_year, p.is_active,
-              EXISTS (SELECT 1 FROM accounts a WHERE a.person_id = p.id AND a.disabled_at IS NULL) AS has_account,
+              EXISTS (SELECT 1 FROM accounts a WHERE a.person_id = p.id AND a.disabled_at IS NULL) AND NOT ${waitingSql("p.id")} AS has_account,
               EXISTS (SELECT 1 FROM accounts a JOIN push_subscriptions ps ON ps.account_id = a.id WHERE a.person_id = p.id AND a.disabled_at IS NULL) AS has_push,
               (SELECT group_concat(name, ' · ') FROM (SELECT t2.name FROM team_memberships m2 JOIN teams t2 ON t2.id = m2.team_id
                 WHERE m2.person_id = p.id AND m2.role = 'player' AND m2.team_id <> tm.team_id AND t2.kind = 'team' ORDER BY t2.name)) AS home_team
@@ -256,7 +258,13 @@ teamRoutes.get("/teams/:id", async (c) => {
   ]);
 
   const origin = relyingParty(c.env, c.req.raw).origin;
-  const [limits, classLimits] = await Promise.all([teamLimits(db, teamId), ageClassChildLimits(db, team)]);
+  const [limits, classLimits, counts, joinRequests, linksOn] = await Promise.all([
+    teamLimits(db, teamId),
+    ageClassChildLimits(db, team),
+    groupLinkCounts(db, teamId),
+    teamJoinRequests(db, teamId),
+    groupLinksOn(db),
+  ]);
   const inviteView = async (kind: "player" | "parent") => {
     if (kind === "parent" && team.parents_enabled !== 1) return null;
     if (kind === "player" && !limits.account) return null;
@@ -326,12 +334,13 @@ teamRoutes.get("/teams/:id", async (c) => {
         unexcused: unexcused.get(m.person_id) ?? 0,
       })),
     invites: { player: await inviteView("player"), parent: await inviteView("parent") },
-    // People of each link's kind who already have an access, from the rows above: a set-up team gets a hint to use
-    // personal links (shared/invites.ts)
-    withAccess: {
-      player: players.filter((p) => p.has_account === 1).length,
-      parent: new Set(guardians.filter((g) => g.has_account === 1 && playerIds.has(g.child_id)).map((g) => g.guardian_id)).size,
+    // Group links (shared/invites.ts): switched on for the club, how far the team is, and who waits for approval
+    groupLinks: {
+      on: linksOn,
+      ...counts,
+      setUp: { player: teamSetUp("player", counts.player, counts.players), parent: teamSetUp("parent", counts.parent, counts.players) },
     },
+    joinRequests,
     // Children in the app: effective limits, the age class's and the team's own restriction (null: never limited)
     childLimits: limits,
     ageClassChildLimits: classLimits,
@@ -843,11 +852,52 @@ teamRoutes.post("/teams/:id/invites", async (c) => {
     await assertGuardianCapacity(c.env.DB, [personId], null);
   }
   if (kind === "player" && !(await teamLimits(c.env.DB, teamId)).account) throw conflict(NO_CHILD_ACCOUNT(), "no_child_account");
+  // Group links switched off by an admin: personal links and the parent link for one child stay
+  if (personId == null && !(await groupLinksOn(c.env.DB))) {
+    throw conflict(t`Group invitation links are switched off for this club. Please use personal links or the parent link for one child.`, "group_links_off");
+  }
   const invite = await createInvite(c.env, { kind, teamId, personId, createdBy: actor.personId });
   return c.json(
     { id: invite.id, url: inviteUrl(relyingParty(c.env, c.req.raw).origin, invite.token), expiresAt: invite.expiresAt },
     201,
   );
+});
+
+/** Is the waiting join a parent's (true) or a player's (false)? 404 when it has been decided already. */
+async function requestKind(db: D1Database, teamId: number, personId: number): Promise<boolean> {
+  const row = await first<{ n: number; parent: number | null }>(
+    db,
+    "SELECT count(*) AS n, max(child_id IS NOT NULL) AS parent FROM join_requests WHERE team_id = ? AND person_id = ?",
+    teamId,
+    personId,
+  );
+  if (!row?.n) throw new ApiError(404, "request_gone", t`This request has already been decided.`);
+  return row.parent === 1;
+}
+
+/** A coach of the team (or an admin) approves a join through the team's group link that waits (worker/domain/join-requests.ts). */
+teamRoutes.post("/teams/:id/join-requests/:personId/approve", async (c) => {
+  const actor = requireActor(c);
+  const teamId = intParam(c, "id");
+  requireCoach(actor, teamId);
+  const personId = intParam(c, "personId");
+  const parent = await requestKind(c.env.DB, teamId, personId);
+  await approveJoin(c.env, teamId, personId);
+  await audit(c.env.DB, actor, "join_approved", { personId, teamId, detail: parent ? { parent: true } : {} });
+  return c.json({ ok: true });
+});
+
+/** Declines it: the parent is not linked, an access that came with the join is removed. */
+teamRoutes.post("/teams/:id/join-requests/:personId/decline", async (c) => {
+  const actor = requireActor(c);
+  const teamId = intParam(c, "id");
+  requireCoach(actor, teamId);
+  const personId = intParam(c, "personId");
+  const parent = await requestKind(c.env.DB, teamId, personId);
+  // Written first: a new parent's person is gone after declining
+  await audit(c.env.DB, actor, "join_declined", { personId, teamId, detail: parent ? { parent: true } : {} });
+  await declineJoin(c.env.DB, teamId, personId);
+  return c.json({ ok: true });
 });
 
 teamRoutes.delete("/invites/:id", async (c) => {

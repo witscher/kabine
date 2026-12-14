@@ -29,7 +29,11 @@ export type AuditAction =
   | "event_teams_changed"
   | "team_deleted"
   | "season_change"
-  | "export";
+  | "export"
+  | "group_links_on"
+  | "group_links_off"
+  | "join_approved"
+  | "join_declined";
 
 export interface AuditTarget {
   personId?: number | null;
