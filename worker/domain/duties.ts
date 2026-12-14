@@ -632,15 +632,29 @@ export async function ensureEventDuties(db: D1Database, eventIds: number[] | nul
     if (!itemsCache.has(templateId)) itemsCache.set(templateId, await templateItems(db, templateId));
     return itemsCache.get(templateId)!;
   };
-  const statements: D1PreparedStatement[] = [];
+  // One group of statements per game, never split across batches: the guards below read the game's row, and a
+  // request running at the same time must see either none or all of a game's changes
+  const groups: D1PreparedStatement[][] = [];
   const rotation = new Map<string, number | null>();
   for (const g of games) {
-    // Moved game: move the blocks along
+    const statements: D1PreparedStatement[] = [];
+    groups.push(statements);
+    // Moved game: move the blocks along, only if no other request moved them since the game was read
     if (g.duties_anchor && g.duties_anchor !== g.starts_at) {
       const delta = minutesBetween(g.duties_anchor, g.starts_at);
       const blocks = await all<{ id: number; starts_at: string; ends_at: string }>(db, "SELECT id, starts_at, ends_at FROM event_duties WHERE event_id = ?", g.id);
       for (const b of blocks) {
-        statements.push(stmt(db, "UPDATE event_duties SET starts_at = ?, ends_at = ? WHERE id = ?", addMinutesLocal(b.starts_at, delta), addMinutesLocal(b.ends_at, delta), b.id));
+        statements.push(
+          stmt(
+            db,
+            "UPDATE event_duties SET starts_at = ?, ends_at = ? WHERE id = ? AND (SELECT duties_anchor FROM events WHERE id = ?) = ?",
+            addMinutesLocal(b.starts_at, delta),
+            addMinutesLocal(b.ends_at, delta),
+            b.id,
+            g.id,
+            g.duties_anchor,
+          ),
+        );
       }
     }
     let generated = g.duties_generated;
@@ -656,7 +670,8 @@ export async function ensureEventDuties(db: D1Database, eventIds: number[] | nul
         statements.push(
           stmt(
             db,
-            "INSERT INTO event_duties (event_id, duty_type_id, starts_at, ends_at, slots, sort, helper_mode, helper_teams, rotate_team_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            `INSERT INTO event_duties (event_id, duty_type_id, starts_at, ends_at, slots, sort, helper_mode, helper_teams, rotate_team_id)
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT duties_generated & 1 FROM events WHERE id = ?) = 0`,
             g.id,
             type.id,
             b.startsAt,
@@ -666,6 +681,7 @@ export async function ensureEventDuties(db: D1Database, eventIds: number[] | nul
             src.mode,
             src.teams,
             src.rotateTeamId,
+            g.id,
           ),
         );
       }
@@ -677,21 +693,40 @@ export async function ensureEventDuties(db: D1Database, eventIds: number[] | nul
         statements.push(
           stmt(
             db,
-            "INSERT INTO event_duties (event_id, duty_type_id, starts_at, ends_at, slots, sort) VALUES (?, ?, ?, ?, 1, ?)",
+            `INSERT INTO event_duties (event_id, duty_type_id, starts_at, ends_at, slots, sort)
+             SELECT ?, ?, ?, ?, 1, ? WHERE (SELECT duties_generated & 2 FROM events WHERE id = ?) = 0`,
             g.id,
             type!.id,
             addMinutesLocal(g.starts_at, -REQUIRED_BEFORE_MIN),
             end,
             99 + i,
+            g.id,
           ),
         );
       }
       generated |= 2;
     }
-    statements.push(stmt(db, "UPDATE events SET duties_anchor = starts_at, duties_generated = ? WHERE id = ?", generated, g.id));
+    // Last in the group, after the guarded statements above have read the old values
+    statements.push(
+      stmt(
+        db,
+        "UPDATE events SET duties_anchor = starts_at, duties_generated = duties_generated | ? WHERE id = ? AND duties_anchor IS ?",
+        generated,
+        g.id,
+        g.duties_anchor,
+      ),
+    );
   }
-  // In chunks, D1 limits the size of a batch
-  for (let i = 0; i < statements.length; i += 50) await db.batch(statements.slice(i, i + 50));
+  // In chunks of about 50 statements, D1 limits the size of a batch; a game's group stays whole
+  let batch: D1PreparedStatement[] = [];
+  for (const group of groups) {
+    if (batch.length && batch.length + group.length > 50) {
+      await db.batch(batch);
+      batch = [];
+    }
+    batch.push(...group);
+  }
+  if (batch.length) await db.batch(batch);
 }
 
 /**
