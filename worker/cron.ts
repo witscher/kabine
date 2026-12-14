@@ -3,11 +3,12 @@ import { appOrigin, enterClubContext, updateInProgress } from "./domain/club";
 import { gameOpponent, MEETING_REMINDER_DAYS } from "./domain/coach-hints";
 import { ensureInstanceSecrets } from "./lib/instance-secrets";
 import { recordAttendance } from "./domain/attendance";
+import { GAME_REMINDER_DAYS, REMIND_BEFORE_DEADLINE_MS } from "./domain/reminders";
 import { syncAutoSquads } from "./domain/auto-squad";
 import { deadlineInstant, type EventRow, EVENT_SELECT, eventTeams, eventTitle, loadEventContext } from "./domain/events";
 import { ensureGenerated } from "./domain/generate";
 import { syncAutoGroups } from "./domain/groups";
-import { areYouComing, ifYouCannot, notifyCoaches, notifyPersons, pushForm, shortDate, shortTime, whoNames } from "./domain/notify";
+import { areYouComing, claimOnce, ifYouCannot, notifyCoaches, notifyPersons, pushForm, shortDate, shortTime, whoNames } from "./domain/notify";
 import { all, run } from "./lib/db";
 import { recordServerError } from "./lib/server-errors";
 import { maintenanceState } from "./lib/maintenance";
@@ -18,9 +19,7 @@ import { addDays, addMinutesLocal, localToInstant, nowLocal, todayLocal, toLocal
 
 /** Reasons for declines are deleted 60 days after the event. */
 export const REASON_RETENTION_DAYS = 60;
-const REMIND_BEFORE_DEADLINE_MS = 24 * 3_600_000;
-/** This many days before a game the nominees are reminded. */
-export const GAME_REMINDER_DAYS = 3;
+export { GAME_REMINDER_DAYS } from "./domain/reminders";
 
 /** Hourly run. What is due depends on the Berlin time. */
 export async function handleScheduled(baseEnv: Env, scheduledTime: number): Promise<void> {
@@ -174,6 +173,8 @@ export async function sendGameReminders(env: Env, now = Date.now()): Promise<num
   return sent;
 }
 
+const NOTIFICATION_MARK_DAYS = 90;
+
 export async function cleanup(db: D1Database, now = Date.now()): Promise<void> {
   const cutoff = `${addDays(todayLocal(now), -REASON_RETENTION_DAYS)}T00:00`;
   await db.batch([
@@ -187,6 +188,10 @@ export async function cleanup(db: D1Database, now = Date.now()): Promise<void> {
     // The note of an "I'm not there" goes like a decline reason
     db.prepare("UPDATE leader_absences SET note = NULL WHERE note IS NOT NULL AND event_id IN (SELECT id FROM events WHERE starts_at < ?)").bind(cutoff),
     db.prepare("DELETE FROM standing_absences WHERE valid_to IS NOT NULL AND valid_to < ?").bind(addDays(todayLocal(now), -1)),
+    // Marks of one-time notifications: none looks further ahead than a few days
+    db.prepare("DELETE FROM duty_notifications WHERE sent_at < ?").bind(utcIso(now - NOTIFICATION_MARK_DAYS * 86_400_000)),
+    // Qualification links a month after they expired or were withdrawn (until then they still say so when opened)
+    db.prepare("DELETE FROM skill_grant_links WHERE expires_at < ?1 OR revoked_at < ?1").bind(utcIso(now - 30 * 86_400_000)),
   ]);
 }
 
@@ -210,8 +215,7 @@ export async function sendMeetingReminders(env: Env, now = Date.now()): Promise<
   );
   let sent = 0;
   for (const g of games) {
-    const claimed = await run(env.DB, "INSERT OR IGNORE INTO duty_notifications (kind, ref) VALUES ('meeting', ?)", `${g.id}:${g.team_id}`);
-    if (!claimed.meta.changes) continue;
+    if (!(await claimOnce(env.DB, "meeting", `${g.id}:${g.team_id}`, { table: "events", id: g.id }))) continue;
     const opponent = gameOpponent(g);
     const teamName = g.team_name;
     sent += await notifyCoaches(env, [g.team_id], () => {

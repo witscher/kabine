@@ -4,7 +4,7 @@ import { parentsInChargeSql } from "../auth/actor";
 import { isLocale } from "../../shared/i18n";
 import { shortDateIn } from "../../shared/dates";
 import { currentLocale, withLocale } from "../i18n";
-import { all, list } from "../lib/db";
+import { all, list, run } from "../lib/db";
 
 export interface PushPayload {
   title: string;
@@ -22,9 +22,31 @@ export interface PushPayload {
  */
 export type PushContent = PushPayload | (() => PushPayload);
 
+/**
+ * Claims a notification that goes out once (table duty_notifications): true if it had not been sent yet. `about` is
+ * the event or duty it is about. Their ids can come back after a deletion (the season change deletes all events), so
+ * a claim made before that event or duty was created belongs to an earlier one with the same id and does not count.
+ */
+export async function claimOnce(db: D1Database, kind: string, ref: string, about: { table: "events" | "duties"; id: number }): Promise<boolean> {
+  const res = await run(
+    db,
+    `INSERT INTO duty_notifications (kind, ref) VALUES (?1, ?2)
+     ON CONFLICT (kind, ref) DO UPDATE SET sent_at = excluded.sent_at
+       WHERE duty_notifications.sent_at < (SELECT created_at FROM ${about.table} WHERE id = ?3)`,
+    kind,
+    ref,
+    about.id,
+  );
+  return (res.meta.changes ?? 0) > 0;
+}
+
 export interface PushJob {
   accountIds: number[];
   payload: PushPayload;
+  /** A retry: only these devices of the accounts, whose push service asked to try again */
+  subscriptionIds?: number[];
+  /** Attempt of a retry (the first send is attempt 1) */
+  attempt?: number;
 }
 
 /**

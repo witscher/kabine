@@ -23,6 +23,7 @@ import {
   toDetail,
   toSummary,
 } from "../domain/events";
+import { afterMoveStatements } from "../domain/reminders";
 import { ATTENDANCE_MARKS, type AttendanceMark, defaultMark, unexcusedAllowed } from "../../shared/attendance";
 import { attendanceSync } from "../domain/attendance";
 import { CREATOR_IN_CHARGE_SQL, dutyManagers, loadDutyTypes, loadHelpersNeeded, loadMyDuties, mayManageDuties, SHORT_NAME_SQL } from "../domain/duties";
@@ -32,8 +33,8 @@ import { loadEventPage } from "../domain/event-page";
 import { elsewhereFor } from "../domain/elsewhere";
 import { loadLeagueTable } from "../domain/league-table";
 import { absenceChangeable, leaderAccounts, leaderEntries, loadLeaders } from "../domain/leaders";
-import { ensureGenerated } from "../domain/generate";
-import { areYouComing, eventLabel, guardianAccounts, notifyCoaches, notifyPersons, pushForm, recipientsForPersons, enqueuePush, shortDate, shortTime, staffOf, whoNames } from "../domain/notify";
+import { ensureGenerated, plannedOccurrence } from "../domain/generate";
+import { areYouComing, claimOnce, eventLabel, guardianAccounts, notifyCoaches, notifyPersons, pushForm, recipientsForPersons, enqueuePush, shortDate, shortTime, staffOf, whoNames } from "../domain/notify";
 import { all, first, list, run, stmt } from "../lib/db";
 import { moduleEventChanged, moduleEventDetail, moduleEventSummaries, moduleParticipantsLeft } from "../modules";
 import type { EventChange } from "../module-api";
@@ -403,7 +404,8 @@ export async function respond(
   const teamIds = ctx.eventTeams.get(event.id) ?? [];
   // Coaches of the teams involved and admins may respond for participants,
   // e.g. for families without the app. Parental permissions do not apply then.
-  const asCoach = personId !== actor.personId && !actor.children.some((ch) => ch.id === personId) && (event.club_wide === 1 ? actor.isAdmin : isCoachOfAny(actor, teamIds));
+  // Also for their own children, when parents are not involved in the team.
+  const asCoach = personId !== actor.personId && (event.club_wide === 1 ? actor.isAdmin : isCoachOfAny(actor, teamIds));
   if (!asCoach) requireActFor(actor, personId, status === "yes" ? "may_accept" : "may_decline", teamIds);
   if (event.cancelled_at) throw conflict(t`The event is not taking place.`);
   if (localToInstant(event.starts_at) <= now) throw conflict(t`The event has already started.`);
@@ -423,14 +425,17 @@ export async function respond(
   if (status === "no" && !reason && !participant.optional) throw badRequest(t`Please give a short reason for declining.`, "reason_required");
 
   const teams = eventTeams(event, ctx);
-  const isLate = status === "no" && !participant.optional && now > deadlineInstant(event, teams);
+  // A decline saved again (e.g. a new reason) keeps when it was given: on time stays on time
+  const declinedBefore = status === "no" && participant.response?.status === "no";
+  const isLate = status === "no" && !participant.optional && !declinedBefore && now > deadlineInstant(event, teams);
   await run(
     env.DB,
     `INSERT INTO responses (event_id, person_id, status, reason, is_late, by_account, by_person, responded_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(event_id, person_id) DO UPDATE SET status = excluded.status, reason = excluded.reason,
-       is_late = excluded.is_late, by_account = excluded.by_account, by_person = excluded.by_person,
-       responded_at = excluded.responded_at`,
+       is_late = CASE WHEN responses.status = 'no' AND excluded.status = 'no' THEN responses.is_late ELSE excluded.is_late END,
+       by_account = excluded.by_account, by_person = excluded.by_person,
+       responded_at = CASE WHEN responses.status = 'no' AND excluded.status = 'no' THEN responses.responded_at ELSE excluded.responded_at END`,
     event.id,
     personId,
     status,
@@ -600,8 +605,7 @@ async function setAttendance(env: Env, actor: Actor, eventId: number, personId: 
 async function notifyParentsUnexcused(env: Env, actor: Actor, event: EventRow, teams: TeamRef[], part: Participant): Promise<void> {
   const accounts = await guardianAccounts(env.DB, part.person.id, teams.map((tm) => tm.id));
   if (!accounts.length) return;
-  const claimed = await run(env.DB, "INSERT OR IGNORE INTO duty_notifications (kind, ref) VALUES ('unexcused_parents', ?)", `${event.id}:${part.person.id}`);
-  if (!(claimed.meta.changes ?? 0)) return;
+  if (!(await claimOnce(env.DB, "unexcused_parents", `${event.id}:${part.person.id}`, { table: "events", id: event.id }))) return;
   const name = part.person.firstName;
   const coach = actor.firstName;
   const team = teams.find((tm) => tm.id === part.teamId) ?? teams[0];
@@ -688,10 +692,19 @@ eventRoutes.post("/events/:id/uncancel", async (c) => {
   const { event, ctx, teams } = await managedEvent(c.env.DB, actor, intParam(c, "id"));
   if (!event.cancelled_at) throw conflict(t`The event is not cancelled.`);
   if (localToInstant(event.starts_at) <= Date.now()) throw conflict(t`The event is in the past.`);
+  // Cancelling detached a training from its plan; it follows the plan again if it is still what the plan wants
+  const occ = event.rule_id != null && event.rule_date && event.is_detached === 1 ? await plannedOccurrence(c.env.DB, event.rule_id, event.rule_date) : null;
+  const reattach =
+    occ != null &&
+    occ.startsAt === event.starts_at &&
+    occ.endsAt === event.ends_at &&
+    occ.locationId === event.location_id &&
+    [...(ctx.eventTeams.get(event.id) ?? [])].sort((a, b) => a - b).join(",") === occ.teamIds.join(",");
   await run(
     c.env.DB,
-    `UPDATE events SET cancelled_at = NULL, cancelled_by = NULL, cancel_reason = NULL,
+    `UPDATE events SET cancelled_at = NULL, cancelled_by = NULL, cancel_reason = NULL, is_detached = CASE WHEN ? = 1 THEN 0 ELSE is_detached END,
        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`,
+    reattach ? 1 : 0,
     event.id,
   );
   await audit(c.env.DB, actor, "event_uncancelled", { teamId: teams[0]?.id, eventId: event.id, detail: auditEvent(event) });
@@ -843,6 +856,11 @@ eventRoutes.patch("/events/:id", async (c) => {
     modes.familyAttendance ? 1 : 0,
     event.id,
   );
+  if (startsAt !== event.starts_at) {
+    // The reminders before the new date come again (not after a small move)
+    const after = afterMoveStatements(c.env.DB, (await loadEvent(c.env.DB, event.id))!, eventTeams(event, ctx));
+    if (after.length) await c.env.DB.batch(after);
+  }
 
   if (moved || input.meetingPoint !== undefined || input.meetingTime !== undefined) {
     const fresh = (await loadEvent(c.env.DB, event.id))!;
@@ -981,28 +999,35 @@ eventRoutes.post("/events", async (c) => {
   if (input.startsAt <= nowLocal()) throw badRequest(t`The event must be in the future.`);
   if (input.endsAt && input.endsAt <= input.startsAt) throw badRequest(t`The end must be after the start.`);
   const modes = attendanceModes(input, { no_attendance: 0, optional_attendance: 0, family_attendance: 0 });
-
-  const row = await first<{ id: number }>(
-    c.env.DB,
-    `INSERT INTO events (kind, title, starts_at, ends_at, location_id, notes, club_wide, decline_hours, created_by,
-                         no_attendance, optional_attendance, family_attendance)
-     VALUES ('special', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-    input.title,
-    input.startsAt,
-    input.endsAt ?? null,
-    input.locationId ?? null,
-    input.notes ?? null,
-    input.clubWide ? 1 : 0,
-    input.declineHours ?? null,
-    actor.personId,
-    modes.noAttendance ? 1 : 0,
-    modes.optionalAttendance ? 1 : 0,
-    modes.familyAttendance ? 1 : 0,
-  );
-  if (teamIds.length) {
-    await c.env.DB.batch(teamIds.map((t) => stmt(c.env.DB, "INSERT INTO event_teams (event_id, team_id) VALUES (?, ?)", row!.id, t)));
+  const db = c.env.DB;
+  if (teamIds.length && (await all<{ id: number }>(db, "SELECT id FROM teams WHERE id IN (SELECT value FROM json_each(?))", JSON.stringify(teamIds))).length !== teamIds.length) {
+    throw badRequest(t`Unknown team.`, "unknown_team");
   }
-  if (input.duties.length && (teamIds.length || input.clubWide)) await createDutyBlocks(c.env.DB, row!.id, input.duties);
+  // Everything is checked before anything is written, and written in one batch: a rejected time block leaves no
+  // event behind. Inside the batch the new event is the one with the highest id.
+  const dutyStatements = input.duties.length && (teamIds.length || input.clubWide) ? await dutyBlockStatements(db, input.duties) : [];
+  const [inserted] = await db.batch<{ id: number }>([
+    stmt(
+      db,
+      `INSERT INTO events (kind, title, starts_at, ends_at, location_id, notes, club_wide, decline_hours, created_by,
+                           no_attendance, optional_attendance, family_attendance)
+       VALUES ('special', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+      input.title,
+      input.startsAt,
+      input.endsAt ?? null,
+      input.locationId ?? null,
+      input.notes ?? null,
+      input.clubWide ? 1 : 0,
+      input.declineHours ?? null,
+      actor.personId,
+      modes.noAttendance ? 1 : 0,
+      modes.optionalAttendance ? 1 : 0,
+      modes.familyAttendance ? 1 : 0,
+    ),
+    ...teamIds.map((t) => stmt(db, "INSERT INTO event_teams (event_id, team_id) VALUES ((SELECT max(id) FROM events), ?)", t)),
+    ...dutyStatements,
+  ]);
+  const row = inserted!.results[0];
   const event = (await loadEvent(c.env.DB, row!.id))!;
   const ctx = await loadEventContext(c.env.DB, [event]);
   const title = input.title;
@@ -1058,35 +1083,35 @@ eventRoutes.post("/events", async (c) => {
   return c.json(toDetail(event, ctx, actor, Date.now()), 201);
 });
 
-/** Time blocks of a new special event; special duties with the same name are created once. */
-async function createDutyBlocks(
+/**
+ * Time blocks of a new special event, checked before anything is written; special duties with the same name are
+ * created once. The statements run in the batch that creates the event, as the newest event.
+ */
+async function dutyBlockStatements(
   db: D1Database,
-  eventId: number,
   blocks: { dutyTypeId?: number; newTypeName?: string; startsAt: string; endsAt: string; slots: number; helperTeams?: number[] }[],
-) {
+): Promise<D1PreparedStatement[]> {
   const types = await loadDutyTypes(db);
   // "Helpers from": only teams (no groups) that exist
   const teamIds = blocks.some((b) => b.helperTeams?.length) ? new Set((await all<{ id: number }>(db, "SELECT id FROM teams WHERE kind = 'team'")).map((r) => r.id)) : new Set<number>();
-  const created = new Map<string, number>();
+  const EVENT = "(SELECT max(id) FROM events)";
+  const created = new Map<string, string>();
+  const newTypes: D1PreparedStatement[] = [];
   const statements: D1PreparedStatement[] = [];
   for (const [i, b] of blocks.entries()) {
     if (b.endsAt < b.startsAt) throw badRequest(t`In one time block the end is before the start.`);
-    let typeId = b.dutyTypeId ?? null;
+    let typeId: number | null = b.dutyTypeId ?? null;
+    let typeName: string | null = null;
     if (typeId != null) {
       const type = types.get(typeId);
       if (!type || type.archived || type.whoQualified) throw badRequest(t`This duty does not exist.`);
     } else if (b.newTypeName) {
       const key = b.newTypeName.toLowerCase();
-      typeId = created.get(key) ?? null;
-      if (typeId == null) {
-        const row = await first<{ id: number }>(
-          db,
-          "INSERT INTO duty_types (name, mode, who_parents, event_id, sort) VALUES (?, 'onsite', 1, ?, 50) RETURNING id",
-          b.newTypeName,
-          eventId,
-        );
-        typeId = row!.id;
-        created.set(key, typeId);
+      typeName = created.get(key) ?? null;
+      if (typeName == null) {
+        typeName = b.newTypeName;
+        newTypes.push(stmt(db, `INSERT INTO duty_types (name, mode, who_parents, event_id, sort) VALUES (?, 'onsite', 1, ${EVENT}, 50)`, typeName));
+        created.set(key, typeName);
       }
     } else throw badRequest(t`Please choose a duty for each time block.`);
     const helperTeams = [...new Set(b.helperTeams ?? [])];
@@ -1094,9 +1119,10 @@ async function createDutyBlocks(
     statements.push(
       stmt(
         db,
-        "INSERT INTO event_duties (event_id, duty_type_id, starts_at, ends_at, slots, sort, helper_mode, helper_teams) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        eventId,
+        `INSERT INTO event_duties (event_id, duty_type_id, starts_at, ends_at, slots, sort, helper_mode, helper_teams)
+         VALUES (${EVENT}, coalesce(?, (SELECT id FROM duty_types WHERE event_id = ${EVENT} AND name = ?)), ?, ?, ?, ?, ?, ?)`,
         typeId,
+        typeName,
         b.startsAt,
         b.endsAt,
         b.slots,
@@ -1106,7 +1132,7 @@ async function createDutyBlocks(
       ),
     );
   }
-  if (statements.length) await db.batch(statements);
+  return [...newTypes, ...statements];
 }
 
 eventRoutes.delete("/events/:id", async (c) => {

@@ -245,6 +245,20 @@ squadRoutes.put("/events/:id/squad", async (c) => {
   const helperIds = new Set(
     (await all<{ person_id: number }>(db, "SELECT person_id FROM team_memberships WHERE team_id = ? AND role = 'helper'", team.id)).map((r) => r.person_id),
   );
+  const allPlayerTeams = (ctx.eventTeams.get(event.id) ?? []).filter((id) => ctx.teams.get(id)?.game_all_players === 1);
+  const stays = new Set(
+    removed.length && allPlayerTeams.length
+      ? (
+          await all<{ person_id: number }>(
+            db,
+            "SELECT person_id FROM team_memberships WHERE role = 'player' AND team_id IN (SELECT value FROM json_each(?)) AND person_id IN (SELECT value FROM json_each(?))",
+            JSON.stringify(allPlayerTeams),
+            JSON.stringify(removed),
+          )
+        ).map((r) => r.person_id)
+      : [],
+  );
+  const left = removed.filter((id) => !stays.has(id));
 
   const statements = [
     ...added.map((id) =>
@@ -257,11 +271,12 @@ squadRoutes.put("/events/:id/squad", async (c) => {
       ),
     ),
     ...removed.map((id) => stmt(db, "DELETE FROM nominations WHERE event_id = ? AND person_id = ?", event.id, id)),
-    ...removed.map((id) => stmt(db, "DELETE FROM responses WHERE event_id = ? AND person_id = ?", event.id, id)),
+    // Whole team at games: a player of such a team stays a participant and keeps the response
+    ...left.map((id) => stmt(db, "DELETE FROM responses WHERE event_id = ? AND person_id = ?", event.id, id)),
     stmt(db, "UPDATE events SET squad_published_at = coalesce(squad_published_at, ?), squad_manual = 1 WHERE id = ?", utcIso(), event.id),
   ];
   await db.batch(statements);
-  await moduleParticipantsLeft(c.env, { event, ctx, teamIds: ctx.eventTeams.get(event.id) ?? [], personIds: removed, exclude: [actor.accountId] });
+  await moduleParticipantsLeft(c.env, { event, ctx, teamIds: ctx.eventTeams.get(event.id) ?? [], personIds: left, exclude: [actor.accountId] });
 
   const teamRefs = [{ id: team.id, name: team.name }];
   const texts = () => ({ title: eventTitle(event, teamRefs), when: `${shortDate(event.starts_at)}, ${shortTime(event.starts_at)}` });
@@ -586,7 +601,7 @@ squadRoutes.delete("/help-requests/:id", async (c) => {
         return {
           title: t`Request withdrawn`,
           body: t`The help request from ${teamName} for ${date} has been withdrawn.`,
-          url: `/termine`,
+          url: "/",
         };
       },
       { teamIds: [help.team_id] },

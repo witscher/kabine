@@ -140,7 +140,7 @@ restoreRoutes.post("/admin/restore/rows", async (c) => {
   prepared.splice(0, prepared.length, ...complete);
 
   // Rows that exist already: by a unique value, for persons by name and birth year, otherwise by the same content
-  const existing = schema.idTable ? await existingIds(db, table, schema, prepared) : new Map<number, number>();
+  const existing = schema.idTable ? await existingIds(db, table, schema, prepared, Object.values(maps[table] ?? {})) : new Map<number, number>();
   const inserts: { index: number; statement: D1PreparedStatement }[] = [];
   prepared.forEach((p, index) => {
     const found = existing.get(index);
@@ -204,11 +204,20 @@ async function special(db: D1Database, table: string, rows: { values: Record<str
   }
 }
 
-async function existingIds(db: D1Database, table: string, schema: Schema, rows: { values: Record<string, Param> }[]): Promise<Map<number, number>> {
+/** mapped: ids this restore run already stands for (rows of earlier chunks, created or found) */
+async function existingIds(
+  db: D1Database,
+  table: string,
+  schema: Schema,
+  rows: { values: Record<string, Param> }[],
+  mapped: number[],
+): Promise<Map<number, number>> {
   const found = new Map<number, number>();
   if (!rows.length) return found;
   if (table === "persons") {
-    // As in the list import: the same name (umlauts and case aside), and the birth year matches or is missing
+    // As in the list import: the same name (umlauts and case aside), and the birth year matches or is missing. One
+    // person here stands for one person of the export: namesakes of the export never merge, also not across chunks.
+    const taken = new Set(mapped);
     const known = await all<{ id: number; first_name: string; last_name: string | null; birth_year: number | null; admin_email: string | null }>(
       db,
       "SELECT id, first_name, last_name, birth_year, admin_email FROM persons",
@@ -218,8 +227,16 @@ async function existingIds(db: D1Database, table: string, schema: Schema, rows: 
       const key = `${nameKey(String(v.first_name ?? ""))}|${nameKey(String(v.last_name ?? ""))}`;
       const match =
         known.find((k) => v.admin_email != null && k.admin_email === v.admin_email) ??
-        known.find((k) => `${nameKey(k.first_name)}|${nameKey(k.last_name ?? "")}` === key && (k.birth_year == null || v.birth_year == null || same(k.birth_year, v.birth_year)));
-      if (match) found.set(i, match.id);
+        known.find(
+          (k) =>
+            !taken.has(k.id) &&
+            `${nameKey(k.first_name)}|${nameKey(k.last_name ?? "")}` === key &&
+            (k.birth_year == null || v.birth_year == null || same(k.birth_year, v.birth_year)),
+        );
+      if (match) {
+        found.set(i, match.id);
+        taken.add(match.id);
+      }
     });
     return found;
   }

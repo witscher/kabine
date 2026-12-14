@@ -6,6 +6,7 @@
 // calendar app would, only at the press of a button and at most every 10 minutes per team. The server
 // checks the calendar and syncs the games; it never calls handball.net itself.
 import { t } from "@lingui/core/macro";
+import { toLocal } from "../../../worker/lib/time";
 import { type FixtureConnector, FixtureFormatError, type FixtureGame, type FixtureSource } from "../../../worker/module-api";
 
 const vendor = "handball.net";
@@ -67,14 +68,18 @@ function property(line: string): Property | null {
   };
 }
 
-/** "20260913T120000" local time (floating or with TZID) as date and time; times in UTC ("…Z") are not used. */
+/** "20260913T120000" local time (floating or with TZID) as date and time; a time in UTC ("…Z") in the club's time. */
 function localStart(p: Property | undefined): { date: string; time: string | null } | null {
   const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})\d{2}(Z?))?$/.exec(p?.value.trim() ?? "");
-  if (!m || m[6] === "Z") return null;
+  if (!m) return null;
   const date = `${m[1]}-${m[2]}-${m[3]}`;
   if (Number.isNaN(Date.parse(`${date}T00:00:00Z`))) return null;
   if (!m[4] || p?.params.VALUE === "DATE") return { date, time: null };
   if (Number(m[4]) > 23 || Number(m[5]) > 59) return null;
+  if (m[6] === "Z") {
+    const local = toLocal(Date.parse(`${date}T${m[4]}:${m[5]}:00Z`));
+    return { date: local.slice(0, 10), time: local.slice(11) };
+  }
   return { date, time: `${m[4]}:${m[5]}` };
 }
 
@@ -88,12 +93,20 @@ function venueId(text: string): string {
   return `h${h.toString(36)}`;
 }
 
-/** "Heim - Gast (15:19)": the two teams and the result, if any. */
-function teamsOf(summary: string): { home: string; guest: string; homeGoals: number | null; guestGoals: number | null } | null {
+/**
+ * "Heim - Gast (15:19)": the two teams and the result, if any. A team name may contain " - " itself ("HSG Testtal -
+ * Weiß"): then the dash next to the own team (the calendar's name) separates them.
+ */
+function teamsOf(summary: string, own: string | null): { home: string; guest: string; homeGoals: number | null; guestGoals: number | null } | null {
   const m = /^(.*?)(?:\s*\((\d{1,3}):(\d{1,3})\))?\s*$/.exec(summary);
-  const parts = (m?.[1] ?? "").split(" - ");
-  if (parts.length !== 2) return null;
-  const [home, guest] = parts.map((p) => p.trim());
+  const title = (m?.[1] ?? "").trim();
+  const parts = title.split(" - ");
+  let pair: [string, string] | null = null;
+  if (own && title.startsWith(`${own} - `)) pair = [own, title.slice(own.length + 3)];
+  else if (own && title.endsWith(` - ${own}`)) pair = [title.slice(0, -own.length - 3), own];
+  else if (parts.length === 2) pair = [parts[0]!, parts[1]!];
+  if (!pair) return null;
+  const [home, guest] = pair.map((p) => p.trim());
   if (!home || !guest) return null;
   return { home, guest, homeGoals: m?.[2] ? Number(m[2]) : null, guestGoals: m?.[3] ? Number(m[3]) : null };
 }
@@ -128,7 +141,7 @@ export function parseCalendar(data: unknown): { name: string | null; games: Fixt
     // Cancelled games are left out; the core then cancels them in Kabine
     if (get("STATUS")?.value.trim().toUpperCase() === "CANCELLED") continue;
     const start = localStart(get("DTSTART"));
-    const teams = teamsOf(unescape(get("SUMMARY")?.value ?? ""));
+    const teams = teamsOf(unescape(get("SUMMARY")?.value ?? ""), name);
     // Games without a time (00:00 or a whole day) are not scheduled yet
     if (!id || !start || !start.time || start.time === "00:00" || !teams) {
       skipped++;

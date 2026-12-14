@@ -33,8 +33,11 @@ export async function handleQueue(batch: MessageBatch<PushJob>, env: Env): Promi
     try {
       const rows = await all<PushSubscriptionRow & { account_id: number }>(
         env.DB,
-        "SELECT id, account_id, endpoint, p256dh, auth FROM push_subscriptions WHERE account_id IN (SELECT value FROM json_each(?))",
+        job.subscriptionIds
+          ? "SELECT id, account_id, endpoint, p256dh, auth FROM push_subscriptions WHERE account_id IN (SELECT value FROM json_each(?1)) AND id IN (SELECT value FROM json_each(?2))"
+          : "SELECT id, account_id, endpoint, p256dh, auth FROM push_subscriptions WHERE account_id IN (SELECT value FROM json_each(?1))",
         list(job.accountIds),
+        ...(job.subscriptionIds ? [list(job.subscriptionIds)] : []),
       );
       // Subscriptions from before the check of the push service: nothing goes to other addresses, they are dropped
       const foreign = rows.filter((s) => !isPushService(s.endpoint)).map((s) => s.id);
@@ -60,8 +63,13 @@ export async function handleQueue(batch: MessageBatch<PushJob>, env: Env): Promi
       if (gone.length) await run(env.DB, "DELETE FROM push_subscriptions WHERE id IN (SELECT value FROM json_each(?))", list(gone));
       const sent = outcomes.filter((o) => o.outcome === "sent").map((o) => o.id);
       if (sent.length) await run(env.DB, "UPDATE push_subscriptions SET last_used_at = ? WHERE id IN (SELECT value FROM json_each(?))", utcIso(), list(sent));
-      if (outcomes.some((o) => o.outcome === "retry") && message.attempts < 3) message.retry({ delaySeconds: 30 * message.attempts });
-      else message.ack();
+      // Try again only the devices whose push service asked for it: the others already have the push
+      const retry = outcomes.filter((o) => o.outcome === "retry").map((o) => o.id);
+      const attempt = job.attempt ?? 1;
+      if (retry.length && attempt < 3) {
+        await env.PUSH_QUEUE.send({ ...job, subscriptionIds: retry, attempt: attempt + 1 }, { delaySeconds: 30 * attempt });
+      }
+      message.ack();
     } catch (err) {
       console.error("Push job failed", err);
       await recordServerError(env, "Push queue", err);

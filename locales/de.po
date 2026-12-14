@@ -15660,6 +15660,7 @@ msgstr "{date}, {time}, {place}. Den Kader gibt der Trainer bekannt."
 #: modules/polls/worker/routes.ts
 #: modules/polls/worker/routes.ts
 #: worker/routes/events.ts
+#: worker/routes/events.ts
 #: worker/routes/plans.ts
 msgid "Unknown team."
 msgstr "Unbekannte Mannschaft."

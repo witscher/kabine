@@ -115,8 +115,8 @@ describe("Persönlicher Kalender", () => {
     const blocks = ics.split("BEGIN:VEVENT").slice(1);
     const game = blocks.find((b) => b.includes(`UID:event-${home}@`))!;
     const duty = blocks.find((b) => b.includes("SUMMARY:Helferdienst"))!;
-    expect(game).toContain("DURATION:PT90M");
-    expect(duty).toContain("DURATION:PT45M");
+    expect(game).toMatch(/DTEND;TZID=Europe\/Berlin:\d{8}T193000/);
+    expect(duty).toMatch(/DTEND;TZID=Europe\/Berlin:\d{8}T184500/);
     expect(duty).toContain("für Mia");
   });
 

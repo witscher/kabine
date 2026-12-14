@@ -361,6 +361,8 @@ seasonRoutes.post("/season-change/execute", async (c) => {
   await db.batch([
     ...(ending ? seasonStatsStatements(db, ending.id) : []),
     stmt(db, "DELETE FROM events"),
+    // Marks of notifications about events and duties: their ids start over (the daily stats reminder stays)
+    stmt(db, "DELETE FROM duty_notifications WHERE kind <> 'stats_remind'"),
     stmt(db, "DELETE FROM training_plans"),
     // Without loaded holidays (import failed) the previous periods remain
     ...(input.holidays.length ? [stmt(db, "DELETE FROM holiday_periods")] : []),

@@ -76,8 +76,9 @@ export function todayLocal(now = Date.now()): string {
 const LOCAL_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+/** 'YYYY-MM-DDTHH:MM' with a date and a time that exist (no 30 February, no 25:00). */
 export function isLocalDateTime(s: string): boolean {
-  return LOCAL_RE.test(s) && !Number.isNaN(localToInstant(s));
+  return LOCAL_RE.test(s) && isDate(s.slice(0, 10)) && isTime(s.slice(11));
 }
 
 export function isDate(s: string): boolean {

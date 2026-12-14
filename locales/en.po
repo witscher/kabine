@@ -14125,6 +14125,7 @@ msgstr "{date}, {time}, {place}. The coach will announce the squad."
 #: modules/polls/worker/routes.ts
 #: modules/polls/worker/routes.ts
 #: worker/routes/events.ts
+#: worker/routes/events.ts
 #: worker/routes/plans.ts
 msgid "Unknown team."
 msgstr "Unknown team."

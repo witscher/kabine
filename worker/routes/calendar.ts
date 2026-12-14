@@ -6,9 +6,9 @@ import { z } from "zod";
 import { isRelevantEvent } from "../../shared/relevance";
 import { type AppEnv, requireActor } from "../app";
 import { type ActorRow, buildActor } from "../auth/actor";
-import { installId, loadClub } from "../domain/club";
+import { installId, isModuleOn, loadClub } from "../domain/club";
 import { buildCalendar, type CalendarDuty, calendarItems, type CalendarPrefs } from "../domain/calendar";
-import { listVisibleEvents, loadEventContext, toSummary } from "../domain/events";
+import { eventTitle, listVisibleEvents, loadEventContext, toSummary } from "../domain/events";
 import { b64url, randomBytes, sha256Hex } from "../lib/crypto";
 import { all, first, run } from "../lib/db";
 import { notFound, parse, readJson } from "../lib/http";
@@ -118,9 +118,10 @@ async function calendarFeed(env: Env, db: D1Database, row: ActorRow & PrefsRow, 
   }
 
   let duties: CalendarDuty[] = [];
-  if (prefs.duties) {
+  if (prefs.duties && isModuleOn("duties")) {
     const rows = await all<{
       id: number;
+      kind: "training" | "game" | "special";
       label: string;
       mode: "onsite" | "task";
       block_start: string;
@@ -139,7 +140,7 @@ async function calendarFeed(env: Env, db: D1Database, row: ActorRow & PrefsRow, 
       team_name: string | null;
     }>(
       db,
-      `SELECT d.id, dt.name AS label, dt.mode, ed.starts_at AS block_start, ed.ends_at AS block_end, d.note, ch.first_name AS child_name, e.starts_at, e.ends_at, e.is_home, e.home_team, e.guest_team, e.title, e.cancelled_at,
+      `SELECT d.id, e.kind, dt.name AS label, dt.mode, ed.starts_at AS block_start, ed.ends_at AS block_end, d.note, ch.first_name AS child_name, e.starts_at, e.ends_at, e.is_home, e.home_team, e.guest_team, e.title, e.cancelled_at,
               l.name AS location, l.address,
               (SELECT t.name FROM event_teams et JOIN teams t ON t.id = et.team_id WHERE et.event_id = e.id ORDER BY t.id LIMIT 1) AS team_name
          FROM duties d JOIN events e ON e.id = d.event_id JOIN event_duties ed ON ed.id = d.event_duty_id JOIN duty_types dt ON dt.id = d.duty_type_id
@@ -166,6 +167,7 @@ async function calendarFeed(env: Env, db: D1Database, row: ActorRow & PrefsRow, 
       homeTeam: r.home_team,
       guestTeam: r.guest_team,
       title: r.title,
+      eventTitle: eventTitle(r, r.team_name ? [{ id: 0, name: r.team_name }] : []),
     }));
   }
 

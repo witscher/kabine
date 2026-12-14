@@ -203,7 +203,8 @@ routes.post("/polls", async (c) => {
         },
         { exclude: [actor.accountId] },
       );
-      if (poll.team_id) await postSystemMessage(c.env, [poll.team_id], note, url);
+      // Only a poll the team votes in: one of the coaches stays out of the team chat
+      if (poll.team_id && (poll.who_players === 1 || poll.who_parents === 1)) await postSystemMessage(c.env, [poll.team_id], note, url);
     })(),
   );
   return c.json({ id: poll.id }, 201);

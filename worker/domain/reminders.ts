@@ -1,0 +1,33 @@
+// When the reminders before an event go out, and which go again after the event moved.
+import { stmt } from "../lib/db";
+import { localToInstant } from "../lib/time";
+import { deadlineInstant, type EventRow, type TeamInfo } from "./events";
+
+/** Reminder to everyone without a response: this long before the decline deadline. */
+export const REMIND_BEFORE_DEADLINE_MS = 24 * 3_600_000;
+/** This many days before a game the nominees are reminded. */
+export const GAME_REMINDER_DAYS = 3;
+
+/**
+ * For an event moved to its current start (`e` as read after the update): while the new start is ahead, an
+ * attendance record of the old date goes, and a reminder sent before the reminder window of the new start opened
+ * goes again in that window. One sent within that window (a small move) is not repeated.
+ */
+export function afterMoveStatements(db: D1Database, e: EventRow, teams: TeamInfo[], now = Date.now()): D1PreparedStatement[] {
+  const start = localToInstant(e.starts_at);
+  if (start <= now) return [];
+  const out: D1PreparedStatement[] = [];
+  if (e.attendance_recorded_at) {
+    out.push(
+      stmt(db, "DELETE FROM attendance WHERE event_id = ?", e.id),
+      stmt(db, "UPDATE events SET attendance_recorded_at = NULL WHERE id = ?", e.id),
+    );
+  }
+  if (e.reminder_sent_at && Date.parse(e.reminder_sent_at) < deadlineInstant(e, teams) - REMIND_BEFORE_DEADLINE_MS) {
+    out.push(stmt(db, "UPDATE events SET reminder_sent_at = NULL WHERE id = ?", e.id));
+  }
+  if (e.game_reminder_sent_at && Date.parse(e.game_reminder_sent_at) < start - GAME_REMINDER_DAYS * 86_400_000) {
+    out.push(stmt(db, "UPDATE events SET game_reminder_sent_at = NULL WHERE id = ?", e.id));
+  }
+  return out;
+}
