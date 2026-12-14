@@ -2160,6 +2160,7 @@ msgid "End"
 msgstr "Ende"
 
 #: src/api.ts
+#: src/pages/chat.tsx
 msgid "No connection. Please check your internet connection."
 msgstr "Keine Verbindung. Bitte prüfe deine Internetverbindung."
 
@@ -10824,6 +10825,7 @@ msgstr "Termin gelöscht."
 #: src/list-import.tsx
 #: src/pages/event.tsx
 #: src/pages/group.tsx
+#: src/pages/profile.tsx
 #: src/pages/team.tsx
 msgctxt "team role"
 msgid "Staff"

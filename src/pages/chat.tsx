@@ -9,6 +9,7 @@ import { refreshBadge } from "../badge";
 import { loadOffline, saveOffline } from "../offline";
 import { Icon } from "../icons";
 import { useMe } from "../session";
+import { sessionGet, sessionRemove, sessionSet } from "../storage";
 import { invalidate, useQuery } from "../store";
 import { Button, Empty, ErrorBox, Notice, Sheet, Spinner, toast, TopBar, useDocumentTitle } from "../ui";
 
@@ -125,6 +126,9 @@ function ReactionChips({ reactions, onOpen }: { reactions: Reaction[]; onOpen: (
   );
 }
 
+/** Set when leaving a chat that has no history to go back to (opened from a push). */
+const BACK_FROM_ROOM = "kabine.chat.back";
+
 const countLabel = (n: number) => (n > 99 ? "99+" : String(Math.max(1, n)));
 
 /** "3 new messages · 20 min. ago" */
@@ -147,7 +151,11 @@ export function ChatListPage() {
     .sort((a, b) => Number(b.r.unread) - Number(a.r.unread) || (a.r.unread ? (b.r.lastMessageAt ?? "").localeCompare(a.r.lastMessageAt ?? "") : 0) || a.i - b.i)
     .map((x) => x.r);
   useEffect(() => {
-    if (!showAll && rooms.length === 1 && rooms[0]!.canRead) route(`/chat/${rooms[0]!.teamId}`, true);
+    if (!data) return;
+    const back = sessionGet(BACK_FROM_ROOM) === "1";
+    if (back) sessionRemove(BACK_FROM_ROOM);
+    // A single chat opens right away; coming back from it without history, the start page instead
+    if (!showAll && rooms.length === 1 && rooms[0]!.canRead) route(back ? "/" : `/chat/${rooms[0]!.teamId}`, true);
   }, [data]);
   return (
     <main class="page">
@@ -483,7 +491,11 @@ export function ChatRoomPage({ teamId }: { teamId: string }) {
       <a class="icon-btn" href="/chat" aria-label={t`Back to the chat list`} onClick={(e) => {
         e.preventDefault();
         if (history.length > 1) history.back();
-        else location.assign("/chat");
+        else {
+          // Opened from a push: the chat list would lead someone with a single chat straight back here (ChatListPage)
+          sessionSet(BACK_FROM_ROOM, "1");
+          location.assign("/chat");
+        }
       }}>
         <Icon name="back" size={24} stroke={2.2} />
       </a>
@@ -838,6 +850,10 @@ export function ChatRoomPage({ teamId }: { teamId: string }) {
             variant="danger"
             icon="trash"
             onClick={() => {
+              if (ws.current?.readyState !== WebSocket.OPEN) {
+                toast(t`No connection. Please check your internet connection.`, "error");
+                return;
+              }
               send({ type: "delete", id: selected.id });
               setSelected(null);
               toast(t`Message removed.`);

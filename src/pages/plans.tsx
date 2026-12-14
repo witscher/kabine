@@ -1,7 +1,7 @@
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useLocation } from "preact-iso";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { TeamRef } from "../../shared/types";
 import { api } from "../api";
 import { fullDate, todayLocal, weekdayShortIso, dayMonth } from "../format";
@@ -487,15 +487,20 @@ export function PlanEditorPage({ id, planId }: { id: string; planId: string }) {
   const allTeams = data?.allTeams ?? [];
   const ownTeamId = Number(id);
 
+  // Training times of a saved plan are saved one by one and follow the server. The details are taken once per plan
+  // and after saving them: a refetch (e.g. after changing a training time) must not undo unsaved edits.
+  const seededPlan = useRef<number | null>(null);
   useEffect(() => {
     if (!existing) return;
+    setRules(existing.rules.map((r) => ({ id: r.id, weekday: r.weekday, startsAt: r.startsAt, endsAt: r.endsAt, locationId: r.location.id, teamIds: r.teams.map((t) => t.id), optionalTeamIds: r.teams.filter((t) => t.optional).map((t) => t.id) })));
+    if (seededPlan.current === existing.id) return;
+    seededPlan.current = existing.id;
     setName(existing.name);
     setKind(existing.kind);
     setFrom(existing.validFrom);
     setTo(existing.validTo);
     setPeriodId(existing.holidayPeriodId);
     setDeclineHours(existing.declineHours != null ? String(existing.declineHours) : "");
-    setRules(existing.rules.map((r) => ({ id: r.id, weekday: r.weekday, startsAt: r.startsAt, endsAt: r.endsAt, locationId: r.location.id, teamIds: r.teams.map((t) => t.id), optionalTeamIds: r.teams.filter((t) => t.optional).map((t) => t.id) })));
   }, [existing?.id, data]);
 
   useEffect(() => {
@@ -543,6 +548,7 @@ export function PlanEditorPage({ id, planId }: { id: string; planId: string }) {
     }
     await api.patch(`/plans/${existing!.id}`, { name: name.trim(), validFrom: from, validTo: to, declineHours: dh, holidayPeriodId: kind === "holiday" ? periodId : null });
     toast(t`Plan saved.`);
+    seededPlan.current = null;
     invalidate("/events", `/teams/${id}/plans`);
     await reload();
   };
@@ -673,7 +679,7 @@ export function PlanEditorPage({ id, planId }: { id: string; planId: string }) {
         </div>
         {!isNew ? declineField : null}
         {detailsChanged ? (
-          <Button variant="primary" onClick={() => void savePlan()}>
+          <Button variant="primary" onClick={savePlan}>
             <Trans>Save plan</Trans>
           </Button>
         ) : null}
@@ -736,7 +742,7 @@ export function PlanEditorPage({ id, planId }: { id: string; planId: string }) {
             <Button size="lg" onClick={() => history.back()}>
               <Trans>Cancel</Trans>
             </Button>
-            <Button variant="accent" size="lg" style={{ flex: 2 }} onClick={() => void savePlan()}>
+            <Button variant="accent" size="lg" style={{ flex: 2 }} onClick={savePlan}>
               <Trans>Save plan</Trans>
             </Button>
           </div>

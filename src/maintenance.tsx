@@ -12,9 +12,12 @@ const listeners = new Set<(on: boolean) => void>();
 
 function set(on: boolean, isUpdate = false) {
   if (on === active && isUpdate === updating) return;
+  const ended = active && !on;
   active = on;
   updating = on && isUpdate;
   listeners.forEach((fn) => fn(on));
+  // The session could not be read during maintenance: the session provider reads it again (src/session.tsx)
+  if (ended) window.dispatchEvent(new CustomEvent("kabine:maintenance-over"));
 }
 
 /** Is the current maintenance an update (nobody gets in) rather than the admins' switch? */
@@ -77,12 +80,7 @@ export function MaintenanceBanner() {
 }
 
 export function MaintenancePage() {
-  const { refresh } = useSession();
-  const on = useMaintenance();
-  // Maintenance over: reload the session, the app appears again
-  useEffect(() => {
-    if (!on) void refresh();
-  }, [on]);
+  useMaintenance();
   return (
     <main class="page maintenance-page">
       <div class="content">

@@ -21,6 +21,7 @@ import { useMe, useSession } from "../session";
 import { PlayerListImport } from "../player-import";
 import { GameImport } from "../game-import";
 import { invalidate, useQuery } from "../store";
+import { sessionGet, sessionSet } from "../storage";
 import {
   Button,
   confirmDialog,
@@ -161,10 +162,10 @@ export function TeamPage({ id }: { id: string }) {
   const { data: team, error, loading, reload } = useQuery<TeamDetail>(`/teams/${id}`);
   const { query } = useLocation();
   // A push about a join opens the invitations
-  const [tab, setTab] = useState<Tab>(() => (query.tab === "einladungen" ? "einladungen" : (sessionStorage.getItem(`team-tab-${id}`) as Tab) || "kader"));
+  const [tab, setTab] = useState<Tab>(() => (query.tab === "einladungen" ? "einladungen" : (sessionGet(`team-tab-${id}`) as Tab) || "kader"));
   const teamName = team?.name ?? "";
   useDocumentTitle(team ? t`Team ${teamName}` : t`Team`);
-  useEffect(() => sessionStorage.setItem(`team-tab-${id}`, tab), [tab]);
+  useEffect(() => sessionSet(`team-tab-${id}`, tab), [tab]);
   const dutiesOn = useModule("duties");
 
   if (loading) return <Spinner />;
