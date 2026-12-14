@@ -25,6 +25,10 @@ export type PushContent = PushPayload | (() => PushPayload);
 export interface PushJob {
   accountIds: number[];
   payload: PushPayload;
+  /** A retry: only these devices of the accounts, whose push service asked to try again */
+  subscriptionIds?: number[];
+  /** Attempt of a retry (the first send is attempt 1) */
+  attempt?: number;
 }
 
 /**
