@@ -330,7 +330,7 @@ planRoutes.patch("/rules/:id", async (c) => {
         return {
           title: t`Training time changed`,
           body: t`Training now ${weekdays} ${startsAt}–${endsAt}, ${location}.`,
-          url: "/termine",
+          url: "/",
         };
       },
       { teamIds: [...new Set([...teams, ...teamIds])], exclude: [actor.accountId] },

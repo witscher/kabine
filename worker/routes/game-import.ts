@@ -92,7 +92,7 @@ gameImportRoutes.post("/teams/:id/game-import", async (c) => {
         return {
           title: plural(count, { one: `New game for ${teamName}`, other: `# new games for ${teamName}` }),
           body: t`The game schedule is in the app. Please check when you can play.`,
-          url: "/termine",
+          url: "/",
         };
       },
       { teamIds: [teamId], exclude: [actor.accountId] },

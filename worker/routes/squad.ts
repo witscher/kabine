@@ -586,7 +586,7 @@ squadRoutes.delete("/help-requests/:id", async (c) => {
         return {
           title: t`Request withdrawn`,
           body: t`The help request from ${teamName} for ${date} has been withdrawn.`,
-          url: `/termine`,
+          url: "/",
         };
       },
       { teamIds: [help.team_id] },
