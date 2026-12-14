@@ -61,9 +61,9 @@ describe("21: personal links for an existing access", () => {
     const detail = await api(`/teams/${wd}`, { cookie: coachDCookie });
     const row = detail.body.players.find((p: any) => p.person.id === lina);
     expect(row.adminCreatesLink).toBe(
-      "Lina is also part of wC. A new access for an existing account is created here by an admin, because other coaches are responsible for Lina too.",
+      "Lina ist auch in wC. Einen neuen Zugang für ein bestehendes Konto richtet hier ein Admin ein, weil auch andere Trainer für Lina zuständig sind.",
     );
-    expect(row.guardians[0].adminCreatesLink).toContain("Pia is also part of wC.");
+    expect(row.guardians[0].adminCreatesLink).toContain("Pia ist auch in wC.");
 
     // An admin creates it
     const admin = await person("Anke", { admin: true });
@@ -119,11 +119,11 @@ describe("22: mail and SMS settings", () => {
     expect((await api("/admin/mail", { method: "PUT", cookie: ownerCookie, body: { mode: "smtp", from: "app@example.org", smtp: { ...smtp, host: "mail.example.org" } } })).status).toBe(200);
     await vi.waitFor(() => expect(mails).toHaveLength(1));
     expect(mails[0]!.to).toBe("olga@example.org");
-    expect(mails[0]!.subject).toContain("e-mail settings changed");
+    expect(mails[0]!.subject).toContain("E-Mail-Einstellungen geändert");
     expect(mailVia[0]?.smtp?.host).toBe("smtp.example.org");
     expect((await api("/admin/sms", { method: "PUT", cookie: ownerCookie, body: { sender: "SVMuster", apiKey: "sk-123" } })).status).toBe(200);
     await vi.waitFor(() => expect(mails).toHaveLength(2));
-    expect(mails[1]!.subject).toContain("SMS settings changed");
+    expect(mails[1]!.subject).toContain("SMS-Einstellungen geändert");
     const log = await rows<{ action: string; detail: string }>("SELECT action, detail FROM audit_log ORDER BY id");
     expect(log.map((r) => r.action)).toEqual(["mail_settings", "mail_settings", "sms.settings"]);
     expect(log.map((r) => r.detail).join()).not.toContain("geheim");
