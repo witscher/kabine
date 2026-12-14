@@ -1,0 +1,20 @@
+{
+  "{firstName} is also part of {names}. A new access for an existing account is created here by an admin, because other coaches are responsible for {firstName} too.": "{firstName} ist auch in {names}. Einen neuen Zugang für ein bestehendes Konto richtet hier ein Admin ein, weil auch andere Trainer für {firstName} zuständig sind.",
+  "Only the owner of the installation changes this.": "Das ändert nur der Inhaber der Installation.",
+  "Sign-in codes go out this way, so only the owner of the installation changes these settings.": "Auf diesem Weg gehen die Anmeldecodes hinaus, deshalb ändert nur der Inhaber der Installation diese Einstellungen.",
+  "{name}: e-mail settings changed": "{name}: E-Mail-Einstellungen geändert",
+  "{name}: SMS settings changed": "{name}: SMS-Einstellungen geändert",
+  "{by} has just changed how the {name} app sends e-mails. Sign-in codes go out this way.": "{by} hat gerade geändert, wie die App von {name} E-Mails verschickt. Auf diesem Weg gehen die Anmeldecodes hinaus.",
+  "{by} has just changed the SMS provider settings of the {name} app. Sign-in codes by SMS go out this way.": "{by} hat gerade die Einstellungen des SMS-Anbieters der App von {name} geändert. Auf diesem Weg gehen die Anmeldecodes per SMS hinaus.",
+  "If that was not you, someone else is using your access: sign in, check the settings under Administration, and sign out the devices you do not know in your profile.": "Warst du das nicht, nutzt jemand anderes deinen Zugang: Melde dich an, prüfe die Einstellungen unter Verwaltung und melde in deinem Profil die Geräte ab, die du nicht kennst.",
+  "{who} changed the e-mail settings: own server {server}": "{who} hat die E-Mail-Einstellungen geändert: eigener Server {server}",
+  "{who} changed the e-mail settings: Cloudflare": "{who} hat die E-Mail-Einstellungen geändert: Cloudflare",
+  "{who} switched off sending e-mails": "{who} hat den E-Mail-Versand ausgeschaltet",
+  "{who} changed the SMS settings (sender {sender})": "{who} hat die SMS-Einstellungen geändert (Absender {sender})",
+  "{who} changed the SMS settings (sender {sender}, new API key)": "{who} hat die SMS-Einstellungen geändert (Absender {sender}, neuer API-Schlüssel)",
+  "Your previous passkeys and sessions will be signed out. If you subscribed to the calendar, subscribe to it again in your profile afterwards.": "Deine bisherigen Passkeys und Anmeldungen werden dabei abgemeldet. Hast du den Kalender abonniert, abonniere ihn danach in deinem Profil neu.",
+  "Your previous passkeys and sessions will be signed out, and the e-mail address and mobile number of your access are removed. You can enter a new address here. If you subscribed to the calendar, subscribe to it again in your profile afterwards.": "Deine bisherigen Passkeys und Anmeldungen werden dabei abgemeldet, und die E-Mail-Adresse und Handynummer deines Zugangs werden entfernt. Du kannst hier eine neue Adresse eingeben. Hast du den Kalender abonniert, abonniere ihn danach in deinem Profil neu.",
+  "For example when it may not be the person's own. A mobile number for sign-in codes is removed too. A new address can be entered when the link is opened.": "Zum Beispiel, wenn sie nicht die eigene der Person sein könnte. Eine Handynummer für Anmeldecodes wird ebenfalls entfernt. Beim Öffnen des Links lässt sich eine neue Adresse eingeben.",
+  "Notifications through this browser's push service are not supported. Please use another browser for them.": "Benachrichtigungen über den Push-Dienst dieses Browsers werden nicht unterstützt. Bitte nutze dafür einen anderen Browser.",
+  "Several test notifications have just been sent. Please wait a few minutes.": "Gerade wurden mehrere Test-Benachrichtigungen verschickt. Bitte warte ein paar Minuten."
+}

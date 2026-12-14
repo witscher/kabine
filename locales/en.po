@@ -842,6 +842,10 @@ msgstr "From the plan “{planName}” of the {ownerTeam}."
 msgid "Away long-term"
 msgstr "Away long-term"
 
+#: worker/domain/settings-notice.ts
+msgid "{by} has just changed the SMS provider settings of the {name} app. Sign-in codes by SMS go out this way."
+msgstr "{by} has just changed the SMS provider settings of the {name} app. Sign-in codes by SMS go out this way."
+
 #: src/pages/chat.tsx
 msgid "Chat {roomTeam}"
 msgstr "Chat {roomTeam}"
@@ -2473,6 +2477,10 @@ msgstr "Save links and contact"
 #: src/pages/event.tsx
 msgid "Only this one event changes, the training schedule stays the same. Everyone involved will be notified."
 msgstr "Only this one event changes, the training schedule stays the same. Everyone involved will be notified."
+
+#: src/pages/audit.tsx
+msgid "{who} changed the e-mail settings: Cloudflare"
+msgstr "{who} changed the e-mail settings: Cloudflare"
 
 #: worker/routes/season.ts
 msgid "Format e.g. 2027/28"
@@ -4242,6 +4250,10 @@ msgstr "This order does not exist."
 msgid "by name"
 msgstr "by name"
 
+#: worker/routes/push.ts
+msgid "Several test notifications have just been sent. Please wait a few minutes."
+msgstr "Several test notifications have just been sent. Please wait a few minutes."
+
 #: src/pages/team.tsx
 msgid "Already in the app, e.g. for a sibling in another team or as a coach? Then open the link on the phone where the app is installed and sign in first. Otherwise a second access is created."
 msgstr "Already in the app, e.g. for a sibling in another team or as a coach? Then open the link on the phone where the app is installed and sign in first. Otherwise a second access is created."
@@ -4786,6 +4798,10 @@ msgstr "The default template cannot be deleted."
 #: src/pages/admin.tsx
 msgid "{count, plural, one {The announcement appears in one team chat.} other {The announcement appears in # team chats.}}"
 msgstr "{count, plural, one {The announcement appears in one team chat.} other {The announcement appears in # team chats.}}"
+
+#: worker/domain/settings-notice.ts
+msgid "If that was not you, someone else is using your access: sign in, check the settings under Administration, and sign out the devices you do not know in your profile."
+msgstr "If that was not you, someone else is using your access: sign in, check the settings under Administration, and sign out the devices you do not know in your profile."
 
 #: src/howto.tsx
 #: src/howto.tsx
@@ -5617,10 +5633,6 @@ msgstr "Before"
 msgid "Saved. Trainings have been adjusted."
 msgstr "Saved. Trainings have been adjusted."
 
-#: src/pages/join.tsx
-msgid "Your previous passkeys and sessions will be signed out, and the e-mail address of your access is removed. You can enter a new one here."
-msgstr "Your previous passkeys and sessions will be signed out, and the e-mail address of your access is removed. You can enter a new one here."
-
 #: src/pages/event.tsx
 msgid "Manage helper duties"
 msgstr "Manage helper duties"
@@ -6231,6 +6243,14 @@ msgstr "Two parents are already registered for {names}. Please contact the coach
 #: modules/duties/worker/notify.ts
 msgid "{by} assigned you to {label}: {what}."
 msgstr "{by} assigned you to {label}: {what}."
+
+#: worker/domain/settings-notice.ts
+msgid "{name}: e-mail settings changed"
+msgstr "{name}: e-mail settings changed"
+
+#: modules/sms/app/index.tsx
+msgid "{who} changed the SMS settings (sender {sender})"
+msgstr "{who} changed the SMS settings (sender {sender})"
 
 #: src/pages/group.tsx
 msgid "Admins only"
@@ -7424,6 +7444,10 @@ msgstr "{name} is now a stand-in."
 msgid "Notifications"
 msgstr "Notifications"
 
+#: worker/routes/push.ts
+msgid "Notifications through this browser's push service are not supported. Please use another browser for them."
+msgstr "Notifications through this browser's push service are not supported. Please use another browser for them."
+
 #: src/pages/updates.tsx
 msgid "On since {since}. Only admins can use the app; reminders and other automatic messages pause."
 msgstr "On since {since}. Only admins can use the app; reminders and other automatic messages pause."
@@ -7866,6 +7890,10 @@ msgstr "{days, plural, one {The app syncs by itself on a coach's device every da
 #: src/pages/fixture-sync.tsx
 msgid "Game schedules"
 msgstr "Game schedules"
+
+#: src/pages/join.tsx
+msgid "Your previous passkeys and sessions will be signed out. If you subscribed to the calendar, subscribe to it again in your profile afterwards."
+msgstr "Your previous passkeys and sessions will be signed out. If you subscribed to the calendar, subscribe to it again in your profile afterwards."
 
 #: src/pages/home.tsx
 msgid "Coming up"
@@ -8826,6 +8854,10 @@ msgstr "Add template"
 msgid "There are votes already: “One vote per family” stays as it is."
 msgstr "There are votes already: “One vote per family” stays as it is."
 
+#: src/pages/admin.tsx
+msgid "For example when it may not be the person's own. A mobile number for sign-in codes is removed too. A new address can be entered when the link is opened."
+msgstr "For example when it may not be the person's own. A mobile number for sign-in codes is removed too. A new address can be entered when the link is opened."
+
 #: src/pages/team.tsx
 msgid "Parents enter their name, select their child (or several) and set up a passkey. The link takes effect immediately."
 msgstr "Parents enter their name, select their child (or several) and set up a passkey. The link takes effect immediately."
@@ -9697,6 +9729,10 @@ msgstr "New games ({teamName})"
 msgid "Valid for 7 days, can be used once."
 msgstr "Valid for 7 days, can be used once."
 
+#: modules/sms/app/index.tsx
+msgid "{who} changed the SMS settings (sender {sender}, new API key)"
+msgstr "{who} changed the SMS settings (sender {sender}, new API key)"
+
 #: src/pages/club-settings.tsx
 msgid "Time zone"
 msgstr "Time zone"
@@ -9861,6 +9897,10 @@ msgstr "by {byName}"
 #: modules/duties/app/helpers.tsx
 msgid "As soon as a team of your child or your own team uses the helper plan, you can sign up here for duties at games and events."
 msgstr "As soon as a team of your child or your own team uses the helper plan, you can sign up here for duties at games and events."
+
+#: worker/auth/owner.ts
+msgid "Only the owner of the installation changes this."
+msgstr "Only the owner of the installation changes this."
 
 #: worker/domain/calendar.ts
 msgid "Task {label} · {game} · for {child}"
@@ -10311,6 +10351,10 @@ msgstr "Write the first message to {teamName}."
 msgid "Current season: <0>{seasonName}</0>, {seasonFrom} to {seasonTo}"
 msgstr "Current season: <0>{seasonName}</0>, {seasonFrom} to {seasonTo}"
 
+#: worker/domain/settings-notice.ts
+msgid "{name}: SMS settings changed"
+msgstr "{name}: SMS settings changed"
+
 #: src/pages/club-settings.tsx
 msgid "Remove logo"
 msgstr "Remove logo"
@@ -10474,6 +10518,10 @@ msgstr "Parent link for one child: coaches create it at the player (admins also 
 #: modules/carpools/worker/routes.ts
 msgid "Looking for a lift for {name}: {game} (entered by {coach})."
 msgstr "Looking for a lift for {name}: {game} (entered by {coach})."
+
+#: src/pages/audit.tsx
+msgid "{who} switched off sending e-mails"
+msgstr "{who} switched off sending e-mails"
 
 #: src/player-import.tsx
 msgid "plays in {teams}: add under “From another team”, skipped here"
@@ -10947,6 +10995,10 @@ msgstr "Answer stand-in requests {name}"
 msgid "Your language"
 msgstr "Your language"
 
+#: worker/domain/settings-notice.ts
+msgid "{by} has just changed how the {name} app sends e-mails. Sign-in codes go out this way."
+msgstr "{by} has just changed how the {name} app sends e-mails. Sign-in codes go out this way."
+
 #: modules/duties/app/admin.tsx
 #: modules/duties/app/help.ts
 msgid "Needs prior knowledge"
@@ -10969,6 +11021,10 @@ msgstr "Notifications for {firstName}"
 #: worker/domain/email-login.ts
 msgid "{code} is your sign-in code for {app}"
 msgstr "{code} is your sign-in code for {app}"
+
+#: src/pages/join.tsx
+msgid "Your previous passkeys and sessions will be signed out, and the e-mail address and mobile number of your access are removed. You can enter a new address here. If you subscribed to the calendar, subscribe to it again in your profile afterwards."
+msgstr "Your previous passkeys and sessions will be signed out, and the e-mail address and mobile number of your access are removed. You can enter a new address here. If you subscribed to the calendar, subscribe to it again in your profile afterwards."
 
 #: worker/routes/teams.ts
 msgid "A team or group with this name already exists."
@@ -11693,10 +11749,6 @@ msgstr "created the event"
 msgid "{who} deleted {label}"
 msgstr "{who} deleted {label}"
 
-#: src/pages/admin.tsx
-msgid "For example when it may not be the person's own. A new one can be entered when the link is opened."
-msgstr "For example when it may not be the person's own. A new one can be entered when the link is opened."
-
 #: modules/polls/app/pages.tsx
 msgid "Vote saved."
 msgstr "Vote saved."
@@ -12037,6 +12089,10 @@ msgstr "If you have no access yet or have changed your device, your coach will g
 #: modules/polls/module.ts
 msgid "Polls (new poll, reminder before the end)"
 msgstr "Polls (new poll, reminder before the end)"
+
+#: src/pages/audit.tsx
+msgid "{who} changed the e-mail settings: own server {server}"
+msgstr "{who} changed the e-mail settings: own server {server}"
 
 #: src/pages/squad.tsx
 msgid "Publish an empty squad?"
@@ -13274,10 +13330,6 @@ msgstr "Help request from {team}: accepted"
 #: src/pages/event.tsx
 msgid "Pending"
 msgstr "Pending"
-
-#: src/pages/join.tsx
-msgid "Your previous passkeys and sessions will be signed out."
-msgstr "Your previous passkeys and sessions will be signed out."
 
 #: src/pages/season.tsx
 msgid "Season created, age classes taken over."
@@ -14842,6 +14894,8 @@ msgstr "Cancel and inform"
 
 #: modules/duties/worker/notify.ts
 #: worker/domain/email-login.ts
+#: worker/domain/settings-notice.ts
+#: worker/domain/settings-notice.ts
 #: worker/routes/join.ts
 msgid "Hello,"
 msgstr "Hello,"
@@ -14936,6 +14990,11 @@ msgstr "In the squad, tap <0>Add → From another team</0> and add the person. T
 #: src/pages/plans.tsx
 msgid "Regular"
 msgstr "Regular"
+
+#: modules/sms/app/settings.tsx
+#: src/pages/mail-settings.tsx
+msgid "Sign-in codes go out this way, so only the owner of the installation changes these settings."
+msgstr "Sign-in codes go out this way, so only the owner of the installation changes these settings."
 
 #: src/respond.tsx
 msgid "Help request from {team}: turned down"
@@ -15821,6 +15880,10 @@ msgstr "Game schedule as a table"
 #: worker/routes/games.ts
 msgid "The schedule could not be processed."
 msgstr "The schedule could not be processed."
+
+#: worker/auth/access-links.ts
+msgid "{firstName} is also part of {names}. A new access for an existing account is created here by an admin, because other coaches are responsible for {firstName} too."
+msgstr "{firstName} is also part of {names}. A new access for an existing account is created here by an admin, because other coaches are responsible for {firstName} too."
 
 #: modules/polls/worker/routes.ts
 msgid "Only who created the order may do this."

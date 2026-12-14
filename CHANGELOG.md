@@ -6,6 +6,18 @@ Changes that are merged but not released yet go under *Unreleased*, one line eac
 
 ## Unreleased
 
+**Security release:** fixes problems with personal links, the e-mail and SMS settings and rights that outlived a role. Install it soon.
+
+- Personal links: a coach creates a new access for an existing account only for people the coach alone is responsible for. For someone who is also in another team or group (for parents: whose children are), an admin creates it; the team page says so where the button was. People without an access are not affected.
+- E-mail and SMS settings are changed by the owner of the installation only; other admins see them read-only. Every change goes into the protocol, and the owner gets an e-mail about it.
+- A personal link used on an existing access also ends the calendar subscription (the confirmation says to subscribe again); an admin's link that removes the e-mail address also removes the mobile number and the SMS notifications.
+- Chat: only people who can read the chat now can be mentioned and get the mention push.
+- Creators of special events and polls keep their extra rights only while they coach one of the teams (admins for club-wide ones). Organisers of a special event see only the events they organise in the Helpers tab, not the team's whole plan.
+- List import in the setup wizard: the draft kept in the browser holds only the imported columns (names, birth years, teams, roles) and is dropped after 7 days (privacy texts updated).
+- Profile pictures waiting for the parents' approval are no longer shown to admins (they can still remove them).
+- Push: notifications are only sent to the browsers' push services, at most 5 devices per access (a new one replaces the oldest), and test notifications are limited to 5 in 10 minutes.
+- Names and titles are always one line: control characters and line breaks are removed when they are saved; the calendar escapes every kind of line break.
+
 ## v1.0.1
 
 - Update notices work: in 1.0.0 the daily check for new versions always failed (the Workers runtime refused one of the request's options), so no admin saw a hint for this release. From 1.0.1 on the check works; this update itself arrives as before, as a pull request in the club's copy.
