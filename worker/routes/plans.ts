@@ -4,7 +4,7 @@ import { z } from "zod";
 import { type AppEnv, intParam, requireActor } from "../app";
 import { type Actor, isCoachOf, requireCoach } from "../auth/actor";
 import { deleteFutureEventsOfRules, generateTrainings, HORIZON_DAYS, plannedOccurrences } from "../domain/generate";
-import { holidayPeriods } from "../domain/holidays";
+import { holidayPeriods, publicHolidayDays } from "../domain/holidays";
 import { requireTeam } from "../domain/groups";
 import { notifyPersons } from "../domain/notify";
 import { all, first, list, run, stmt } from "../lib/db";
@@ -372,7 +372,8 @@ planRoutes.post("/teams/:id/plans/preview", async (c) => {
   );
   const draft = { id: -1, team_id: teamId, kind: input.kind, valid_from: input.validFrom, valid_to: input.validTo };
   const rules = input.rules.map((r, i) => ({ id: -(i + 1), plan_id: -1, weekday: r.weekday, starts_at: r.startsAt, ends_at: r.endsAt, location_id: 0 }));
-  const occurrences = plannedOccurrences([...existingPlans, draft], rules, new Map(), today, horizon, nowLocal());
+  // As the generator: no trainings on public holidays
+  const occurrences = plannedOccurrences([...existingPlans, draft], rules, new Map(), today, horizon, nowLocal(), await publicHolidayDays(c.env.DB, today, horizon));
 
   const holidays = await holidayPeriods(c.env.DB, today, horizon);
   const holidayPlans = [...existingPlans, draft].filter((p) => p.kind === "holiday");
