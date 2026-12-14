@@ -367,9 +367,16 @@ export class ChatRoom extends DurableObject<Env> {
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(attachment);
+    // Whoever connects is a current member. The id of a deleted person can come back for a new person: the old
+    // messages move to an anonymous author of their own (negative id), so they never carry the new name.
+    const previous = this.sql.exec<{ name: string }>("SELECT name FROM authors WHERE person_id = ?", attachment.personId).toArray()[0];
+    if (previous?.name === DELETED_NAME) {
+      this.sql.exec("INSERT OR IGNORE INTO authors (person_id, name, label, is_former) VALUES (?, ?, NULL, 1)", -attachment.personId, DELETED_NAME);
+      this.sql.exec("UPDATE messages SET person_id = ? WHERE person_id = ?", -attachment.personId, attachment.personId);
+    }
     this.sql.exec(
       `INSERT INTO authors (person_id, name, label) VALUES (?, ?, ?)
-       ON CONFLICT(person_id) DO UPDATE SET name = excluded.name, label = excluded.label`,
+       ON CONFLICT(person_id) DO UPDATE SET name = excluded.name, label = excluded.label, is_former = 0`,
       attachment.personId,
       attachment.name,
       attachment.label,
