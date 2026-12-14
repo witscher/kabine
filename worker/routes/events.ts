@@ -974,28 +974,35 @@ eventRoutes.post("/events", async (c) => {
   if (input.startsAt <= nowLocal()) throw badRequest(t`The event must be in the future.`);
   if (input.endsAt && input.endsAt <= input.startsAt) throw badRequest(t`The end must be after the start.`);
   const modes = attendanceModes(input, { no_attendance: 0, optional_attendance: 0, family_attendance: 0 });
-
-  const row = await first<{ id: number }>(
-    c.env.DB,
-    `INSERT INTO events (kind, title, starts_at, ends_at, location_id, notes, club_wide, decline_hours, created_by,
-                         no_attendance, optional_attendance, family_attendance)
-     VALUES ('special', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-    input.title,
-    input.startsAt,
-    input.endsAt ?? null,
-    input.locationId ?? null,
-    input.notes ?? null,
-    input.clubWide ? 1 : 0,
-    input.declineHours ?? null,
-    actor.personId,
-    modes.noAttendance ? 1 : 0,
-    modes.optionalAttendance ? 1 : 0,
-    modes.familyAttendance ? 1 : 0,
-  );
-  if (teamIds.length) {
-    await c.env.DB.batch(teamIds.map((t) => stmt(c.env.DB, "INSERT INTO event_teams (event_id, team_id) VALUES (?, ?)", row!.id, t)));
+  const db = c.env.DB;
+  if (teamIds.length && (await all<{ id: number }>(db, "SELECT id FROM teams WHERE id IN (SELECT value FROM json_each(?))", JSON.stringify(teamIds))).length !== teamIds.length) {
+    throw badRequest(t`Unknown team.`, "unknown_team");
   }
-  if (input.duties.length && (teamIds.length || input.clubWide)) await createDutyBlocks(c.env.DB, row!.id, input.duties);
+  // Everything is checked before anything is written, and written in one batch: a rejected time block leaves no
+  // event behind. Inside the batch the new event is the one with the highest id.
+  const dutyStatements = input.duties.length && (teamIds.length || input.clubWide) ? await dutyBlockStatements(db, input.duties) : [];
+  const [inserted] = await db.batch<{ id: number }>([
+    stmt(
+      db,
+      `INSERT INTO events (kind, title, starts_at, ends_at, location_id, notes, club_wide, decline_hours, created_by,
+                           no_attendance, optional_attendance, family_attendance)
+       VALUES ('special', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+      input.title,
+      input.startsAt,
+      input.endsAt ?? null,
+      input.locationId ?? null,
+      input.notes ?? null,
+      input.clubWide ? 1 : 0,
+      input.declineHours ?? null,
+      actor.personId,
+      modes.noAttendance ? 1 : 0,
+      modes.optionalAttendance ? 1 : 0,
+      modes.familyAttendance ? 1 : 0,
+    ),
+    ...teamIds.map((t) => stmt(db, "INSERT INTO event_teams (event_id, team_id) VALUES ((SELECT max(id) FROM events), ?)", t)),
+    ...dutyStatements,
+  ]);
+  const row = inserted!.results[0];
   const event = (await loadEvent(c.env.DB, row!.id))!;
   const ctx = await loadEventContext(c.env.DB, [event]);
   const title = input.title;
@@ -1051,35 +1058,35 @@ eventRoutes.post("/events", async (c) => {
   return c.json(toDetail(event, ctx, actor, Date.now()), 201);
 });
 
-/** Time blocks of a new special event; special duties with the same name are created once. */
-async function createDutyBlocks(
+/**
+ * Time blocks of a new special event, checked before anything is written; special duties with the same name are
+ * created once. The statements run in the batch that creates the event, as the newest event.
+ */
+async function dutyBlockStatements(
   db: D1Database,
-  eventId: number,
   blocks: { dutyTypeId?: number; newTypeName?: string; startsAt: string; endsAt: string; slots: number; helperTeams?: number[] }[],
-) {
+): Promise<D1PreparedStatement[]> {
   const types = await loadDutyTypes(db);
   // "Helpers from": only teams (no groups) that exist
   const teamIds = blocks.some((b) => b.helperTeams?.length) ? new Set((await all<{ id: number }>(db, "SELECT id FROM teams WHERE kind = 'team'")).map((r) => r.id)) : new Set<number>();
-  const created = new Map<string, number>();
+  const EVENT = "(SELECT max(id) FROM events)";
+  const created = new Map<string, string>();
+  const newTypes: D1PreparedStatement[] = [];
   const statements: D1PreparedStatement[] = [];
   for (const [i, b] of blocks.entries()) {
     if (b.endsAt < b.startsAt) throw badRequest(t`In one time block the end is before the start.`);
-    let typeId = b.dutyTypeId ?? null;
+    let typeId: number | null = b.dutyTypeId ?? null;
+    let typeName: string | null = null;
     if (typeId != null) {
       const type = types.get(typeId);
       if (!type || type.archived || type.whoQualified) throw badRequest(t`This duty does not exist.`);
     } else if (b.newTypeName) {
       const key = b.newTypeName.toLowerCase();
-      typeId = created.get(key) ?? null;
-      if (typeId == null) {
-        const row = await first<{ id: number }>(
-          db,
-          "INSERT INTO duty_types (name, mode, who_parents, event_id, sort) VALUES (?, 'onsite', 1, ?, 50) RETURNING id",
-          b.newTypeName,
-          eventId,
-        );
-        typeId = row!.id;
-        created.set(key, typeId);
+      typeName = created.get(key) ?? null;
+      if (typeName == null) {
+        typeName = b.newTypeName;
+        newTypes.push(stmt(db, `INSERT INTO duty_types (name, mode, who_parents, event_id, sort) VALUES (?, 'onsite', 1, ${EVENT}, 50)`, typeName));
+        created.set(key, typeName);
       }
     } else throw badRequest(t`Please choose a duty for each time block.`);
     const helperTeams = [...new Set(b.helperTeams ?? [])];
@@ -1087,9 +1094,10 @@ async function createDutyBlocks(
     statements.push(
       stmt(
         db,
-        "INSERT INTO event_duties (event_id, duty_type_id, starts_at, ends_at, slots, sort, helper_mode, helper_teams) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        eventId,
+        `INSERT INTO event_duties (event_id, duty_type_id, starts_at, ends_at, slots, sort, helper_mode, helper_teams)
+         VALUES (${EVENT}, coalesce(?, (SELECT id FROM duty_types WHERE event_id = ${EVENT} AND name = ?)), ?, ?, ?, ?, ?, ?)`,
         typeId,
+        typeName,
         b.startsAt,
         b.endsAt,
         b.slots,
@@ -1099,7 +1107,7 @@ async function createDutyBlocks(
       ),
     );
   }
-  if (statements.length) await db.batch(statements);
+  return [...newTypes, ...statements];
 }
 
 eventRoutes.delete("/events/:id", async (c) => {
