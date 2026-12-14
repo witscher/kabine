@@ -6,6 +6,8 @@ Changes that are merged but not released yet go under *Unreleased*, one line eac
 
 ## Unreleased
 
+- Chat: a message a coach deletes loses its text, mentions and reactions at once; before, the text stayed stored until the season change (not visible). Existing deleted messages are cleared when the chat is next opened. Privacy texts updated.
+
 ## v1.0.2
 
 **Security release:** fixes problems with personal and team invitation links, the e-mail and SMS settings and rights that outlived a role. Install it soon.

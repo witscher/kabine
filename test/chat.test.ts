@@ -1,5 +1,5 @@
 import { env, exports } from "cloudflare:workers";
-import { postSystemMessage } from "../worker/domain/chat";
+import { chatStub, postSystemMessage } from "../worker/domain/chat";
 import { beforeEach, describe, expect, it } from "vitest";
 import { api, eventIn, exec, freshDb, guardian, loginAs, member, person, rows, season, team } from "./helpers";
 
@@ -119,6 +119,10 @@ describe("Mannschaftschat", () => {
     c.ws.send(JSON.stringify({ type: "delete", id: fromMum.message.id }));
     const deleted = await a.next("deleted");
     expect(deleted.id).toBe(fromMum.message.id);
+    // The text is gone from the room at once, not only at the season change (also not in the export)
+    const stored = (await (await chatStub(env, wd).fetch("https://chat.internal/export", { method: "POST", body: "{}" })).json()) as any;
+    expect(stored.messages.find((x: any) => x.id === fromMum.message.id)).toMatchObject({ text: "" });
+    expect(JSON.stringify(stored)).not.toContain("Danke!");
     for (const s of [c, a, m]) s.ws.close();
   });
 

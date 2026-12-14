@@ -169,6 +169,12 @@ export class ChatRoom extends DurableObject<Env> {
     if (!columns.some((c) => c.name === "mentions")) this.sql.exec("ALTER TABLE messages ADD COLUMN mentions TEXT");
     // Link of a system message (postSystemMessage), e.g. to a poll
     if (!columns.some((c) => c.name === "link")) this.sql.exec("ALTER TABLE messages ADD COLUMN link TEXT");
+    // Deleted messages used to keep their text until the season change: clear it once in existing rooms
+    if (!this.sql.exec("SELECT 1 FROM meta WHERE key = 'deleted_cleared'").toArray().length) {
+      this.sql.exec("UPDATE messages SET text = '', mentions = NULL WHERE deleted_at IS NOT NULL");
+      this.sql.exec("DELETE FROM reactions WHERE message_id IN (SELECT id FROM messages WHERE deleted_at IS NOT NULL)");
+      this.sql.exec("INSERT INTO meta (key, value) VALUES ('deleted_cleared', '1')");
+    }
   }
 
   /**
@@ -318,7 +324,7 @@ export class ChatRoom extends DurableObject<Env> {
             Number(m.id),
             String(m.kind ?? "user"),
             person(m.person_id),
-            m.text,
+            m.deleted_at ? "" : m.text,
             m.created_at,
             (m.deleted_at as string | null) ?? null,
           );
@@ -343,7 +349,7 @@ export class ChatRoom extends DurableObject<Env> {
         return Response.json({ imported });
       }
       case "/clear":
-        this.sql.exec("DELETE FROM messages; DELETE FROM authors; DELETE FROM reactions; DELETE FROM meta WHERE key <> 'team_id';");
+        this.sql.exec("DELETE FROM messages; DELETE FROM authors; DELETE FROM reactions; DELETE FROM meta WHERE key NOT IN ('team_id', 'deleted_cleared');");
         if (this.teamId()) await run(this.env.DB, "DELETE FROM chat_mentions WHERE team_id = ?", this.teamId()).catch(() => undefined);
         for (const ws of this.ctx.getWebSockets()) this.send(ws, { type: "cleared" });
         return Response.json({ ok: true });
@@ -630,7 +636,14 @@ export class ChatRoom extends DurableObject<Env> {
       }
       case "delete": {
         if (!att.canModerate || typeof msg.id !== "number") return;
-        this.sql.exec("UPDATE messages SET deleted_at = ?, deleted_by = ? WHERE id = ? AND kind IN ('user', 'announcement')", new Date().toISOString(), att.personId, msg.id);
+        // The text goes at once, not only at the season change: only the marker "deleted" stays in the history
+        this.sql.exec(
+          "UPDATE messages SET text = '', mentions = NULL, deleted_at = ?, deleted_by = ? WHERE id = ? AND kind IN ('user', 'announcement')",
+          new Date().toISOString(),
+          att.personId,
+          msg.id,
+        );
+        this.sql.exec("DELETE FROM reactions WHERE message_id = ? AND EXISTS (SELECT 1 FROM messages WHERE id = ? AND deleted_at IS NOT NULL)", msg.id, msg.id);
         this.broadcast(() => ({ type: "deleted", id: msg.id }));
         const teamId = this.teamId();
         if (teamId) await run(this.env.DB, "DELETE FROM chat_mentions WHERE team_id = ? AND message_id = ?", teamId, msg.id).catch(() => undefined);
