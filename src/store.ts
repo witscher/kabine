@@ -11,8 +11,11 @@ function fetcherFor(path: string): Fetcher {
     });
 }
 
-/** Loads `path` and keeps it; with `refreshMs` it reloads that often while the screen is open and the app in front. */
-export function useQuery<T>(path: string | null, opts: { refreshMs?: number } = {}) {
+/**
+ * Loads `path` and keeps it; with `refreshMs` it loads again when the screen opens and the data is older. With
+ * `poll` it also reloads that often while the screen is open and the app in front (query-cache.ts).
+ */
+export function useQuery<T>(path: string | null, opts: { refreshMs?: number; poll?: boolean } = {}) {
   const [, force] = useReducer((n: number) => n + 1, 0);
   const pathRef = useRef(path);
   pathRef.current = path;
@@ -25,8 +28,8 @@ export function useQuery<T>(path: string | null, opts: { refreshMs?: number } = 
     // Between rendering and this subscription the response may already have arrived.
     // The notification then went nowhere: render once more.
     if (entry && (entry.data !== rendered.current.data || entry.error !== rendered.current.error)) fn();
-    return subscribe(path, fetcherFor(path), fn, opts.refreshMs);
-  }, [path, opts.refreshMs]);
+    return subscribe(path, fetcherFor(path), fn, opts.refreshMs, opts.poll);
+  }, [path, opts.refreshMs, opts.poll]);
 
   const entry = path ? peek(path) : undefined;
   rendered.current = { data: entry?.data, error: entry?.error };

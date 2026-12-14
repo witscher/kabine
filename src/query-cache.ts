@@ -87,10 +87,11 @@ export function load(key: string, fetcher: Fetcher, fresh = false): Promise<void
 }
 
 /**
- * A screen shows a key: loads it when missing, stale or older than `refreshMs`, and while the screen is open
- * and the app in front, reloads it every `refreshMs`. Returns the unsubscribe function.
+ * A screen shows a key: loads it when missing, stale or older than `refreshMs`. Only with `poll` it also reloads
+ * every `refreshMs` while the screen is open and the app in front: every poll costs database reads on the club's
+ * plan, so only the tab bar's chat dot polls. Returns the unsubscribe function.
  */
-export function subscribe(key: string, fetcher: Fetcher, onChange: () => void, refreshMs?: number): () => void {
+export function subscribe(key: string, fetcher: Fetcher, onChange: () => void, refreshMs?: number, poll = false): () => void {
   if (!listeners.has(key)) listeners.set(key, new Set());
   listeners.get(key)!.add(onChange);
   fetchers.set(key, fetcher);
@@ -100,7 +101,7 @@ export function subscribe(key: string, fetcher: Fetcher, onChange: () => void, r
   const tooOld = !!entry?.loadedAt && !!refreshMs && now - entry.loadedAt > refreshMs;
   if (!entry || (entry.stale && !failedJustNow) || tooOld) void load(key, fetcher);
   let timer: ReturnType<typeof setInterval> | undefined;
-  if (refreshMs) {
+  if (refreshMs && poll) {
     timer = setInterval(() => {
       if (appHidden()) return;
       const e = cache.get(key);

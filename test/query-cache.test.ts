@@ -85,10 +85,10 @@ describe("query cache", () => {
     expect(peek("/e")?.error).toBeInstanceOf(FakeError);
   });
 
-  it("reloads every refreshMs while the screen is open, and no longer after it closes", async () => {
+  it("with poll, reloads every refreshMs while the screen is open, and no longer after it closes", async () => {
     vi.useFakeTimers();
     const fetcher = vi.fn().mockResolvedValue("x");
-    const unsubscribe = subscribe("/f", fetcher, () => {}, 60_000);
+    const unsubscribe = subscribe("/f", fetcher, () => {}, 60_000, true);
     await vi.advanceTimersByTimeAsync(0);
     expect(fetcher).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(60_000);
@@ -103,14 +103,27 @@ describe("query cache", () => {
   it("two screens with the same key poll once, not twice", async () => {
     vi.useFakeTimers();
     const fetcher = vi.fn().mockResolvedValue("x");
-    const a = subscribe("/g", fetcher, () => {}, 60_000);
-    const b = subscribe("/g", fetcher, () => {}, 60_000);
+    const a = subscribe("/g", fetcher, () => {}, 60_000, true);
+    const b = subscribe("/g", fetcher, () => {}, 60_000, true);
     await vi.advanceTimersByTimeAsync(0);
     expect(fetcher).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(fetcher).toHaveBeenCalledTimes(2);
     a();
     b();
+  });
+
+  it("without poll, refreshMs only reloads when a screen opens older data (no timer: database reads)", async () => {
+    vi.useFakeTimers();
+    const fetcher = vi.fn().mockResolvedValue("x");
+    const close = subscribe("/p", fetcher, () => {}, 10_000);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    close();
+    subscribe("/p", fetcher, () => {}, 10_000)();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
   it("revalidates a stale entry when a screen opens it, without refreshMs too", async () => {

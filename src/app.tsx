@@ -66,7 +66,7 @@ function TabBar() {
   const { me } = useSession();
   const modules = useActiveModules();
   const { path } = useLocation();
-  const rooms = useQuery<{ rooms: { unread: boolean }[] }>(me ? "/chat/rooms" : null, { refreshMs: 60_000 });
+  const rooms = useQuery<{ rooms: { unread: boolean }[] }>(me ? "/chat/rooms" : null, { refreshMs: 60_000, poll: true });
   if (!me) return null;
   const unread = rooms.data?.rooms.some((r) => r.unread) ?? false;
   const tabs: { href: string; label: string; icon: IconName; match: (p: string) => boolean; dot?: boolean }[] = [
