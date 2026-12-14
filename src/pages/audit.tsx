@@ -138,6 +138,11 @@ export function auditText(e: AuditEntry): string {
     }
     case "export":
       return t`${who} downloaded the export of all data`;
+    case "mail_settings": {
+      const server = str(d.server);
+      if (d.mode === "smtp") return t`${who} changed the e-mail settings: own server ${server}`;
+      return d.mode === "off" ? t`${who} switched off sending e-mails` : t`${who} changed the e-mail settings: Cloudflare`;
+    }
   }
   for (const m of APP_MODULES) {
     const text = m.auditTexts?.()[e.action];

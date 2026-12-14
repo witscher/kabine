@@ -4,15 +4,20 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { type AppEnv, requireActor } from "../app";
 import { requireAdmin } from "../auth/actor";
+import { isOwner, requireOwner } from "../auth/owner";
+import { audit } from "../domain/audit";
 import { mailer } from "../domain/email-login";
 import { loadMailSettings, saveMailSettings } from "../domain/mail";
+import { tellOwnerSettingsChanged } from "../domain/settings-notice";
 import { first } from "../lib/db";
 import { badRequest, parse, readJson } from "../lib/http";
 import { SmtpError } from "../lib/smtp";
 
 export const mailRoutes = new Hono<AppEnv>();
 
-const view = (s: Awaited<ReturnType<typeof loadMailSettings>>, env: Env) => ({
+/** canEdit: only the owner changes them (auth/owner.ts, requireOwner); other admins see them read-only */
+const view = (s: Awaited<ReturnType<typeof loadMailSettings>>, env: Env, canEdit: boolean) => ({
+  canEdit,
   mode: s.mode,
   from: s.from,
   defaultFrom: env.MAIL_FROM || null,
@@ -21,8 +26,9 @@ const view = (s: Awaited<ReturnType<typeof loadMailSettings>>, env: Env) => ({
 });
 
 mailRoutes.get("/admin/mail", async (c) => {
-  requireAdmin(requireActor(c));
-  return c.json(view(await loadMailSettings(c.env), c.env));
+  const actor = requireActor(c);
+  requireAdmin(actor);
+  return c.json(view(await loadMailSettings(c.env), c.env, await isOwner(c.env.DB, actor)));
 });
 
 const hostSchema = z
@@ -49,14 +55,20 @@ const settingsSchema = z.object({
 });
 
 mailRoutes.put("/admin/mail", async (c) => {
-  requireAdmin(requireActor(c));
+  const actor = requireActor(c);
+  // The mail server receives the sign-in codes of everyone, the owner's included
+  await requireOwner(c.env.DB, actor);
   const input = parse(settingsSchema, await readJson(c.req.raw));
   const previous = await loadMailSettings(c.env);
   if (input.mode === "smtp" && !input.smtp) throw badRequest(t`Please enter the SMTP server.`);
   if (input.mode === "smtp" && !input.smtp?.password && !previous.smtp?.passwordSealed) throw badRequest(t`Please enter the password of the mail account.`);
   if (input.mode !== "off" && !input.from && !c.env.MAIL_FROM) throw badRequest(t`Please enter the sender address.`);
   const saved = await saveMailSettings(c.env, { mode: input.mode, from: input.from, smtp: input.mode === "smtp" ? input.smtp : null }, previous);
-  return c.json(view(saved, c.env));
+  await audit(c.env.DB, actor, "mail_settings", { detail: { mode: saved.mode, server: saved.smtp?.host ?? null } });
+  // The notice goes the previous way, unless there was none
+  const by = `${actor.firstName} ${actor.lastName ?? ""}`.trim();
+  c.executionCtx.waitUntil(tellOwnerSettingsChanged(c.env, "mail", by, previous.mode !== "off" ? previous : undefined));
+  return c.json(view(saved, c.env, true));
 });
 
 /** Sends a test mail to the admin's own confirmed address. */

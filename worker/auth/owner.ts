@@ -6,7 +6,7 @@ import { t } from "@lingui/core/macro";
 import { loadClub } from "../domain/club";
 import { first } from "../lib/db";
 import { ApiError } from "../lib/http";
-import type { Actor } from "./actor";
+import { type Actor, requireAdmin } from "./actor";
 
 const message = () => t`This access is protected and can only be changed by its owner.`;
 
@@ -46,4 +46,20 @@ export async function assertNotStaffUnlessAdmin(db: D1Database, actor: Actor, pe
     personId,
   );
   if (target?.staff) throw new ApiError(403, "forbidden", t`Access of coaches and admins is managed by an admin.`);
+}
+
+/** Is the actor the owner? Before an owner is recorded (setup), every admin counts. */
+export async function isOwner(db: D1Database, actor: Actor): Promise<boolean> {
+  if (!actor.isAdmin) return false;
+  const { ownerPersonId } = await loadClub(db);
+  return ownerPersonId === null || ownerPersonId === actor.personId;
+}
+
+/**
+ * Settings that decide where sign-in codes go (mail server, SMS provider) are changed by the owner only: another
+ * admin could otherwise send the owner's code to a server of their own and sign in as the owner.
+ */
+export async function requireOwner(db: D1Database, actor: Actor): Promise<void> {
+  requireAdmin(actor);
+  if (!(await isOwner(db, actor))) throw new ApiError(403, "owner_only", t`Only the owner of the installation changes this.`);
 }

@@ -1,0 +1,129 @@
+// Security rules 21 and later (docs/dev/security.md): each case recreates the misuse and checks that it fails, and
+// that the everyday use next to it keeps working. Invented names.
+import { env } from "cloudflare:workers";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_MODULES } from "../shared/modules";
+import { saveClub } from "../worker/domain/club";
+import { type MailMessage, mailer } from "../worker/domain/email-login";
+import type { MailSettings } from "../worker/domain/mail";
+import { api, exec, freshDb, guardian, loginAs, member, one, person, rows, season, team } from "./helpers";
+
+let wd: number;
+let wc: number;
+let coachD: number;
+let coachC: number;
+let coachDCookie: string;
+let mails: MailMessage[];
+let mailVia: (MailSettings | undefined)[];
+
+beforeEach(async () => {
+  await freshDb();
+  await season();
+  wd = await team("wD", "wD");
+  wc = await team("wC", "wC");
+  coachD = await person("Doris", { lastName: "Dach" });
+  coachC = await person("Carla", { lastName: "Cord" });
+  await member(coachD, wd, "coach");
+  await member(coachC, wc, "coach");
+  coachDCookie = await loginAs(coachD);
+  mails = [];
+  mailVia = [];
+  vi.spyOn(mailer, "send").mockImplementation(async (_env, msg, via) => {
+    mails.push(msg);
+    mailVia.push(via);
+  });
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe("21: personal links for an existing access", () => {
+  it("only from a coach responsible for the person alone, otherwise from an admin", async () => {
+    // Lina plays in wC and was taken into wD as well; she and her mother have an access
+    const lina = await person("Lina", { lastName: "Lauf" });
+    const pia = await person("Pia", { lastName: "Lauf" });
+    await member(lina, wc);
+    await member(lina, wd);
+    await guardian(pia, lina);
+    await loginAs(lina);
+    await loginAs(pia);
+
+    for (const id of [lina, pia]) {
+      const res = await api(`/persons/${id}/personal-link`, { cookie: coachDCookie, body: {} });
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe("admin_creates_link");
+      expect(res.body.error.message).toContain("wC");
+    }
+    expect(await rows("SELECT id FROM invites WHERE kind = 'personal'")).toEqual([]);
+
+    // The coach's view shows the hint where the button would be
+    const detail = await api(`/teams/${wd}`, { cookie: coachDCookie });
+    const row = detail.body.players.find((p: any) => p.person.id === lina);
+    expect(row.adminCreatesLink).toBe(
+      "Lina is also part of wC. A new access for an existing account is created here by an admin, because other coaches are responsible for Lina too.",
+    );
+    expect(row.guardians[0].adminCreatesLink).toContain("Pia is also part of wC.");
+
+    // An admin creates it
+    const admin = await person("Anke", { admin: true });
+    expect((await api(`/persons/${lina}/personal-link`, { cookie: await loginAs(admin), body: {} })).status).toBe(201);
+    // A coach of both teams too
+    await member(coachD, wc, "coach");
+    expect((await api(`/persons/${lina}/personal-link`, { cookie: await loginAs(coachD), body: {} })).status).toBe(201);
+  });
+
+  it("everyday links stay as they are", async () => {
+    // Only in the coach's team, with an access: a new passkey after losing a device
+    const mara = await person("Mara", { lastName: "Moor" });
+    await member(mara, wd);
+    await loginAs(mara);
+    expect((await api(`/persons/${mara}/personal-link`, { cookie: coachDCookie, body: {} })).status).toBe(201);
+    // In two teams, but without an access yet: the link takes nothing away from anyone
+    const nele = await person("Nele", { lastName: "Nord" });
+    await member(nele, wd);
+    await member(nele, wc);
+    expect((await api(`/persons/${nele}/personal-link`, { cookie: coachDCookie, body: {} })).status).toBe(201);
+    const detail = await api(`/teams/${wd}`, { cookie: coachDCookie });
+    expect(detail.body.players.map((p: any) => p.adminCreatesLink)).toEqual([null, null]);
+  });
+});
+
+describe("22: mail and SMS settings", () => {
+  const smtp = { host: "smtp.example.org", port: 587, security: "starttls", user: "verein@example.org", password: "geheim" };
+
+  it("are changed by the owner only, with a protocol entry and a notice the previous way", async () => {
+    const owner = await person("Olga", { lastName: "Ober", admin: true });
+    const other = await person("Anke", { lastName: "Arm", admin: true });
+    await saveClub(env.DB, { ownerPersonId: owner, setupDone: true, modules: { ...DEFAULT_MODULES, sms: true } });
+    const ownerCookie = await loginAs(owner);
+    const otherCookie = await loginAs(other);
+    expect((await api("/admin/mail", { method: "PUT", cookie: ownerCookie, body: { mode: "smtp", from: "app@example.org", smtp } })).status).toBe(200);
+    await vi.waitFor(() => expect(mails).toHaveLength(1));
+
+    // Another admin sees the settings read-only and cannot send the codes elsewhere
+    expect((await api("/admin/mail", { cookie: otherCookie })).body.canEdit).toBe(false);
+    const mail = await api("/admin/mail", { method: "PUT", cookie: otherCookie, body: { mode: "smtp", from: "x@example.net", smtp: { ...smtp, host: "smtp.example.net" } } });
+    expect(mail.status).toBe(403);
+    expect(mail.body.error.code).toBe("owner_only");
+    expect((await api("/admin/sms", { cookie: otherCookie })).body.canEdit).toBe(false);
+    expect((await api("/admin/sms", { method: "PUT", cookie: otherCookie, body: { sender: "Fremd", apiKey: "sk-x" } })).status).toBe(403);
+    expect((await one<{ value: string }>("SELECT value FROM app_meta WHERE key = 'mail'")).value).toContain("smtp.example.org");
+    // The owner sees them editable
+    expect((await api("/admin/mail", { cookie: ownerCookie })).body.canEdit).toBe(true);
+
+    // The owner's change: in the protocol and as a notice sent with the settings from before the change
+    await exec("UPDATE accounts SET email = 'olga@example.org', email_verified_at = '2026-01-01T00:00:00Z' WHERE person_id = ?", owner);
+    mails = [];
+    mailVia = [];
+    expect((await api("/admin/mail", { method: "PUT", cookie: ownerCookie, body: { mode: "smtp", from: "app@example.org", smtp: { ...smtp, host: "mail.example.org" } } })).status).toBe(200);
+    await vi.waitFor(() => expect(mails).toHaveLength(1));
+    expect(mails[0]!.to).toBe("olga@example.org");
+    expect(mails[0]!.subject).toContain("e-mail settings changed");
+    expect(mailVia[0]?.smtp?.host).toBe("smtp.example.org");
+    expect((await api("/admin/sms", { method: "PUT", cookie: ownerCookie, body: { sender: "SVMuster", apiKey: "sk-123" } })).status).toBe(200);
+    await vi.waitFor(() => expect(mails).toHaveLength(2));
+    expect(mails[1]!.subject).toContain("SMS settings changed");
+    const log = await rows<{ action: string; detail: string }>("SELECT action, detail FROM audit_log ORDER BY id");
+    expect(log.map((r) => r.action)).toEqual(["mail_settings", "mail_settings", "sms.settings"]);
+    expect(log.map((r) => r.detail).join()).not.toContain("geheim");
+    expect(log.map((r) => r.detail).join()).not.toContain("sk-123");
+  });
+});

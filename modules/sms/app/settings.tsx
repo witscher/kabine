@@ -8,6 +8,8 @@ import { Button, ErrorBox, Notice, Spinner, TextField, toast, TopBar, useDocumen
 import { AdminOnly } from "../../../src/pages/admin";
 
 interface SmsView {
+  /** Only the owner changes the settings; other admins see them read-only */
+  canEdit: boolean;
   provider: "seven";
   sender: string;
   hasApiKey: boolean;
@@ -25,6 +27,12 @@ export function SmsSettingsForm() {
   if (!data) return <Spinner />;
   return (
     <div class="stack">
+      {!data.canEdit ? (
+        <Notice>
+          <Trans>Sign-in codes go out this way, so only the owner of the installation changes these settings.</Trans>
+        </Notice>
+      ) : null}
+      <fieldset class="plain-fieldset" disabled={!data.canEdit}>
       <section class="card card-pad stack">
         <p class="small muted">
           <Trans>
@@ -42,8 +50,10 @@ export function SmsSettingsForm() {
           hint={data.hasApiKey ? t`Stored encrypted. Leave empty to keep it.` : t`Stored encrypted.`}
         />
       </section>
+      </fieldset>
       {problem ? <Notice kind="warn">{problem}</Notice> : null}
       <div class="btn-row">
+        {data.canEdit ? (
         <Button
           variant="primary"
           onClick={async () => {
@@ -60,6 +70,7 @@ export function SmsSettingsForm() {
         >
           <Trans>Save</Trans>
         </Button>
+        ) : null}
         {data.hasApiKey ? (
           <Button
             icon="phone"

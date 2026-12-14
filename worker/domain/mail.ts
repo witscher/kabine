@@ -60,8 +60,9 @@ export const transports = {
   smtp: smtpSend,
 };
 
-export async function deliver(env: Env, msg: OutgoingMail): Promise<void> {
-  const settings = await loadMailSettings(env);
+/** via: send with these settings instead of the stored ones (the notice about changed settings goes the old way). */
+export async function deliver(env: Env, msg: OutgoingMail, via?: MailSettings): Promise<void> {
+  const settings = via ?? (await loadMailSettings(env));
   const from = settings.from || env.MAIL_FROM;
   if (settings.mode === "off" || !from) throw new MailNotConfigured("E-mail sending is not set up.");
   const club = await loadClub(env.DB);

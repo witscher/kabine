@@ -14,6 +14,8 @@ type Mode = "cloudflare" | "smtp" | "off";
 const SEND_EMAIL = `"send_email": [{ "name": "EMAIL" }]`;
 
 interface MailView {
+  /** Only the owner changes the settings; other admins see them read-only */
+  canEdit: boolean;
   mode: Mode;
   from: string;
   defaultFrom: string | null;
@@ -76,6 +78,13 @@ export function MailSettingsForm({ onSaved }: { onSaved?: () => void }) {
 
   return (
     <div class="stack">
+      {!data.canEdit ? (
+        <Notice>
+          <Trans>Sign-in codes go out this way, so only the owner of the installation changes these settings.</Trans>
+        </Notice>
+      ) : null}
+      {/* A disabled fieldset disables every field inside it */}
+      <fieldset class="stack plain-fieldset" disabled={!data.canEdit}>
       <section class="card card-pad stack">
         <Segmented<Mode>
           label={t`How the app sends e-mails`}
@@ -153,11 +162,14 @@ export function MailSettingsForm({ onSaved }: { onSaved?: () => void }) {
           />
         </section>
       ) : null}
+      </fieldset>
       {problem ? <Notice kind="warn">{problem}</Notice> : null}
       <div class="btn-row">
-        <Button variant="primary" onClick={save}>
-          <Trans>Save</Trans>
-        </Button>
+        {data.canEdit ? (
+          <Button variant="primary" onClick={save}>
+            <Trans>Save</Trans>
+          </Button>
+        ) : null}
         {data.mode !== "off" ? (
           <Button icon="mail" onClick={test}>
             <Trans>Send test mail</Trans>

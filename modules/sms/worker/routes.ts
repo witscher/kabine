@@ -5,6 +5,9 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { type AppEnv, requireActor } from "../../../worker/app";
 import { requireAdmin } from "../../../worker/auth/actor";
+import { isOwner, requireOwner } from "../../../worker/auth/owner";
+import { audit } from "../../../worker/domain/audit";
+import { tellOwnerSettingsChanged } from "../../../worker/domain/settings-notice";
 import { relyingParty } from "../../../worker/auth/webauthn";
 import { bookUnknownAddress, issueEmailCode } from "../../../worker/domain/email-login";
 import { loadSmsSettings, saveSmsSettings, sendSmsTo } from "./settings";
@@ -28,15 +31,19 @@ const phoneSchema = z
     return phone;
   });
 
-const view = (s: Awaited<ReturnType<typeof loadSmsSettings>>) => ({ provider: s.provider, sender: s.sender, hasApiKey: !!s.apiKeySealed });
+/** canEdit: only the owner changes them (worker/auth/owner.ts, requireOwner); other admins see them read-only */
+const view = (s: Awaited<ReturnType<typeof loadSmsSettings>>, canEdit: boolean) => ({ canEdit, provider: s.provider, sender: s.sender, hasApiKey: !!s.apiKeySealed });
 
 smsRoutes.get("/admin/sms", async (c) => {
-  requireAdmin(requireActor(c));
-  return c.json(view(await loadSmsSettings(c.env.DB)));
+  const actor = requireActor(c);
+  requireAdmin(actor);
+  return c.json(view(await loadSmsSettings(c.env.DB), await isOwner(c.env.DB, actor)));
 });
 
 smsRoutes.put("/admin/sms", async (c) => {
-  requireAdmin(requireActor(c));
+  const actor = requireActor(c);
+  // The provider account sends the sign-in codes by SMS, the owner's included
+  await requireOwner(c.env.DB, actor);
   const input = parse(
     z.object({
       sender: z.string().trim().refine(validSender, { error: () => t`Sender: at most 11 letters and digits, or a phone number.` }),
@@ -44,7 +51,11 @@ smsRoutes.put("/admin/sms", async (c) => {
     }),
     await readJson(c.req.raw),
   );
-  return c.json(view(await saveSmsSettings(c.env, input)));
+  const saved = await saveSmsSettings(c.env, input);
+  await audit(c.env.DB, actor, "sms.settings", { detail: { sender: saved.sender, apiKey: !!input.apiKey } });
+  const by = `${actor.firstName} ${actor.lastName ?? ""}`.trim();
+  c.executionCtx.waitUntil(tellOwnerSettingsChanged(c.env, "sms", by));
+  return c.json(view(saved, true));
 });
 
 smsRoutes.post("/admin/sms/test", async (c) => {
