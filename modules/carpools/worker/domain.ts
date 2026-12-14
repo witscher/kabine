@@ -11,7 +11,7 @@ import { currentLocale } from "../../../worker/i18n";
 import { postSystemMessage } from "../../../worker/domain/chat";
 import type { PersonRef } from "../../../shared/types";
 import { type EventContext, type EventRow, EVENT_SELECT, eventTeams, eventTitle, loadEventContext } from "../../../worker/domain/events";
-import { notifyPersons, shortDate, shortTime } from "../../../worker/domain/notify";
+import { claimOnce, notifyPersons, shortDate, shortTime } from "../../../worker/domain/notify";
 import { isModuleOn } from "../../../worker/domain/club";
 
 /** At most this many free seats per driver. */
@@ -456,8 +456,7 @@ export async function sendCarpoolChatReminders(env: Env, now = Date.now()): Prom
     if (!waiting.length) continue;
     const text = chatText(e, ctx, waiting);
     for (const teamId of ctx.eventTeams.get(e.id) ?? []) {
-      const claimed = await run(env.DB, "INSERT OR IGNORE INTO duty_notifications (kind, ref) VALUES (?, ?)", `carpool-chat-${slot}`, `${e.id}:${teamId}`);
-      if (!claimed.meta.changes) continue;
+      if (!(await claimOnce(env.DB, `carpool-chat-${slot}`, `${e.id}:${teamId}`, { table: "events", id: e.id }))) continue;
       await postSystemMessage(env, [teamId], text);
       posted++;
     }

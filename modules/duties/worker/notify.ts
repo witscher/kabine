@@ -25,7 +25,7 @@ import {
 } from "../../../worker/domain/duties";
 import { postSystemMessage } from "../../../worker/domain/chat";
 import { mailer } from "../../../worker/domain/email-login";
-import { enqueuePush, shortDate, shortTime } from "../../../worker/domain/notify";
+import { claimOnce, enqueuePush, shortDate, shortTime } from "../../../worker/domain/notify";
 import { all, first, list, run } from "../../../worker/lib/db";
 import { isModuleOn, ownClubAbbr, ownClubShortName } from "../../../worker/domain/club";
 import { withLocale } from "../../../worker/i18n";
@@ -67,11 +67,8 @@ interface FreeBlock {
   viaWho: boolean;
 }
 
-/** Only once: true if this notification had not been sent yet. */
-async function claim(db: D1Database, kind: string, ref: string): Promise<boolean> {
-  const res = await run(db, "INSERT OR IGNORE INTO duty_notifications (kind, ref) VALUES (?, ?)", kind, ref);
-  return (res.meta.changes ?? 0) > 0;
-}
+/** Only once: true if this notification about a game had not been sent yet. */
+const claim = (db: D1Database, kind: string, ref: string, eventId: number) => claimOnce(db, kind, ref, { table: "events", id: eventId });
 
 interface Message {
   title: string;
@@ -255,7 +252,7 @@ async function qualifiedWanted(env: Env, today: string, types: Map<number, DutyT
     for (const c of candidates) {
       if (busy.has(c.person_id)) continue;
       // The youth referee type keeps its earlier key, so nobody gets the same hint twice after the update
-      if (!(await claim(env.DB, "refopen", type.code === REFEREE_CODE ? `${g.id}:${c.account_id}` : `${g.id}:${c.account_id}:${type.id}`))) continue;
+      if (!(await claim(env.DB, "refopen", type.code === REFEREE_CODE ? `${g.id}:${c.account_id}` : `${g.id}:${c.account_id}:${type.id}`, g.id))) continue;
       const team = g.team_name;
       const duty = type.name;
       const link = appLink(env, path);
@@ -312,7 +309,7 @@ async function remind(env: Env, today: string, days: 3 | 1): Promise<number> {
       g.id,
     );
     for (const e of entries) {
-      if (!(await claim(env.DB, `remind${days}`, e.via_parent ? `${e.id}:${e.account_id}` : String(e.id)))) continue;
+      if (!(await claimOnce(env.DB, `remind${days}`, e.via_parent ? `${e.id}:${e.account_id}` : String(e.id), { table: "duties", id: e.id }))) continue;
       const label = e.label;
       const child = e.child;
       const link = appLink(env, "/helfer");
@@ -425,7 +422,7 @@ async function helpWanted(env: Env, today: string, types: Map<number, DutyType>)
         );
       });
       if (!possible.length) continue;
-      if (!(await claim(env.DB, "open", `${g.id}:${accountId}`))) continue;
+      if (!(await claim(env.DB, "open", `${g.id}:${accountId}`, g.id))) continue;
       const team = g.team_name;
       const open = freeText(possible);
       const link = appLink(env, "/helfer");
@@ -487,7 +484,7 @@ async function openSlotsToCoaches(env: Env, today: string, days: 5 | 2, types: M
       if (!teams.length || teams.includes(g.team_id)) targets.add(a.account_id);
     }
     for (const accountId of targets) {
-      if (!(await claim(env.DB, `coach${days}`, `${g.id}:${accountId}`))) continue;
+      if (!(await claim(env.DB, `coach${days}`, `${g.id}:${accountId}`, g.id))) continue;
       const team = g.team_name;
       const open = freeText(free);
       const link = appLink(env, "/helfer");

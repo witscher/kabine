@@ -33,7 +33,7 @@ import { elsewhereFor } from "../domain/elsewhere";
 import { loadLeagueTable } from "../domain/league-table";
 import { absenceChangeable, leaderAccounts, leaderEntries, loadLeaders } from "../domain/leaders";
 import { ensureGenerated } from "../domain/generate";
-import { areYouComing, eventLabel, guardianAccounts, notifyCoaches, notifyPersons, pushForm, recipientsForPersons, enqueuePush, shortDate, shortTime, staffOf, whoNames } from "../domain/notify";
+import { areYouComing, claimOnce, eventLabel, guardianAccounts, notifyCoaches, notifyPersons, pushForm, recipientsForPersons, enqueuePush, shortDate, shortTime, staffOf, whoNames } from "../domain/notify";
 import { all, first, list, run, stmt } from "../lib/db";
 import { moduleEventChanged, moduleEventDetail, moduleEventSummaries, moduleParticipantsLeft } from "../modules";
 import type { EventChange } from "../module-api";
@@ -593,8 +593,7 @@ async function setAttendance(env: Env, actor: Actor, eventId: number, personId: 
 async function notifyParentsUnexcused(env: Env, actor: Actor, event: EventRow, teams: TeamRef[], part: Participant): Promise<void> {
   const accounts = await guardianAccounts(env.DB, part.person.id, teams.map((tm) => tm.id));
   if (!accounts.length) return;
-  const claimed = await run(env.DB, "INSERT OR IGNORE INTO duty_notifications (kind, ref) VALUES ('unexcused_parents', ?)", `${event.id}:${part.person.id}`);
-  if (!(claimed.meta.changes ?? 0)) return;
+  if (!(await claimOnce(env.DB, "unexcused_parents", `${event.id}:${part.person.id}`, { table: "events", id: event.id }))) return;
   const name = part.person.firstName;
   const coach = actor.firstName;
   const team = teams.find((tm) => tm.id === part.teamId) ?? teams[0];
