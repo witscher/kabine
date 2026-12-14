@@ -7,22 +7,22 @@ const workers = import.meta.glob<string>(["../worker/**/*.ts", "../modules/*/wor
 const moduleApps = import.meta.glob<string>("../modules/*/app/index.tsx", { eager: true, query: "?raw", import: "default" });
 
 const routes = [
-  ...[...appSource.matchAll(/<Route path="([^"]+)"/g)].map((m) => m[1]),
-  ...Object.values(moduleApps).flatMap((src) => [...src.matchAll(/\{ path: "([^"]+)"/g)].map((m) => m[1])),
+  ...[...appSource.matchAll(/<Route path="([^"]+)"/g)].map((m) => m[1]!),
+  ...Object.values(moduleApps).flatMap((src) => [...src.matchAll(/\{ path: "([^"]+)"/g)].map((m) => m[1]!)),
 ];
 
 /** Push urls: `url: "/…"` or `url: \`/…\`` (absolute urls with an origin, such as the calendar feed, are not pushes). */
 const urls = Object.entries(workers).flatMap(([file, src]) =>
-  [...src.matchAll(/\burl: (?:"(\/[^"]*)"|`(\/[^`]*)`)/g)].map((m) => ({ file, url: m[1] ?? m[2] })),
+  [...src.matchAll(/\burl: (?:"(\/[^"]*)"|`(\/[^`]*)`)/g)].map((m) => ({ file, url: (m[1] ?? m[2])! })),
 );
 
 function matches(route: string, url: string): boolean {
-  const path = url.split(/[?#]/)[0];
+  const path = url.split(/[?#]/)[0]!;
   const a = route.split("/");
   const b = path.split("/");
   if (a.length !== b.length) return false;
   // A ${…} placeholder stands for one path segment, like :id in a route
-  return a.every((seg, i) => seg === b[i] || (seg.startsWith(":") && b[i] !== "") || (b[i].includes("${") && seg.startsWith(":")));
+  return a.every((seg, i) => seg === b[i] || (seg.startsWith(":") && b[i] !== ""));
 }
 
 describe("Push urls", () => {

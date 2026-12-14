@@ -392,7 +392,8 @@ export async function respond(
   const teamIds = ctx.eventTeams.get(event.id) ?? [];
   // Coaches of the teams involved and admins may respond for participants,
   // e.g. for families without the app. Parental permissions do not apply then.
-  const asCoach = personId !== actor.personId && !actor.children.some((ch) => ch.id === personId) && (event.club_wide === 1 ? actor.isAdmin : isCoachOfAny(actor, teamIds));
+  // Also for their own children, when parents are not involved in the team.
+  const asCoach = personId !== actor.personId && (event.club_wide === 1 ? actor.isAdmin : isCoachOfAny(actor, teamIds));
   if (!asCoach) requireActFor(actor, personId, status === "yes" ? "may_accept" : "may_decline", teamIds);
   if (event.cancelled_at) throw conflict(t`The event is not taking place.`);
   if (localToInstant(event.starts_at) <= now) throw conflict(t`The event has already started.`);
@@ -412,14 +413,17 @@ export async function respond(
   if (status === "no" && !reason && !participant.optional) throw badRequest(t`Please give a short reason for declining.`, "reason_required");
 
   const teams = eventTeams(event, ctx);
-  const isLate = status === "no" && !participant.optional && now > deadlineInstant(event, teams);
+  // A decline saved again (e.g. a new reason) keeps when it was given: on time stays on time
+  const declinedBefore = status === "no" && participant.response?.status === "no";
+  const isLate = status === "no" && !participant.optional && !declinedBefore && now > deadlineInstant(event, teams);
   await run(
     env.DB,
     `INSERT INTO responses (event_id, person_id, status, reason, is_late, by_account, by_person, responded_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(event_id, person_id) DO UPDATE SET status = excluded.status, reason = excluded.reason,
-       is_late = excluded.is_late, by_account = excluded.by_account, by_person = excluded.by_person,
-       responded_at = excluded.responded_at`,
+       is_late = CASE WHEN responses.status = 'no' AND excluded.status = 'no' THEN responses.is_late ELSE excluded.is_late END,
+       by_account = excluded.by_account, by_person = excluded.by_person,
+       responded_at = CASE WHEN responses.status = 'no' AND excluded.status = 'no' THEN responses.responded_at ELSE excluded.responded_at END`,
     event.id,
     personId,
     status,
