@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cellText,
+  draftSheet,
   guessMapping,
   mergeRows,
   mergeTwo,
@@ -20,6 +21,25 @@ import { api, freshDb, loginAs, person, rows, season, team } from "./helpers";
 const now = new Date(2026, 9, 21);
 
 describe("Listen lesen", () => {
+  it("der Entwurf im Browser behält nur, was übernommen wird (security.md 26)", () => {
+    const sheet = sheetFromRows("s1", "kader.xlsx", "wD1", [
+      ["Name", "Geburtsdatum", "Telefon", "Straße"],
+      ["Muster, Kim", "03.05.2014", "0151 2345678", "Hauptstraße 1"],
+      ["Lang, Lea", "14", "0151 8765432", "Am Bach 2"],
+      ["Berg, Ben", "unbekannt", "", ""],
+    ]);
+    expect(sheet.mapping).toEqual(["name", "birthYear", "ignore", "ignore"]);
+    const kept = draftSheet(sheet, now);
+    expect(kept.rows).toEqual([
+      ["Muster, Kim", "2014", "", ""],
+      ["Lang, Lea", "14", "", ""],
+      ["Berg, Ben", "?", "", ""],
+    ]);
+    expect(JSON.stringify(kept)).not.toContain("0151");
+    // Read again, the draft gives the same people, hints included
+    expect(rowsOfSheet(kept)).toEqual(rowsOfSheet(sheet));
+  });
+
   it("eingefügte Tabellen und CSV mit Anführungszeichen", () => {
     expect(parseDelimited("Name\tJg.\nKim Muster\t2014\n\n")).toEqual([
       ["Name", "Jg."],

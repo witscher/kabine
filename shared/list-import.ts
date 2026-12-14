@@ -170,6 +170,26 @@ export function sheetFromRows(id: string, file: string, sheet: string, raw: stri
   return { id, file, sheet, header, rows, headerRow: headerIndex + 1, mapping, team, role };
 }
 
+/**
+ * A sheet as the draft in the browser keeps it (src/list-import.tsx): only the cells of columns that are imported.
+ * Ignored columns (phone, address, remarks) are emptied, a date of birth keeps only its year. Column positions stay,
+ * so the mapping still fits; a column switched from "ignore" to a field later starts empty.
+ */
+export function draftSheet(sheet: ImportSheet, now = new Date()): ImportSheet {
+  const rows = sheet.rows.map((cells) =>
+    cells.map((cell, i) => {
+      const field = sheet.mapping[i] ?? "ignore";
+      if (field === "ignore") return "";
+      if (field !== "birthYear" || !cell.trim()) return cell;
+      // Two digits stay as they are: they are no date and keep their hint "check the year"
+      if (/^\D*\d{2}\D*$/.test(cell.trim())) return cell;
+      // Unreadable: a placeholder that stays unreadable, so the hint stays too
+      return String(parseYear(cell, now) ?? "?");
+    }),
+  );
+  return { ...sheet, rows };
+}
+
 // Normalising ------------------------------------------------------------------------------------------------
 
 const PARTICLES = new Set(["van", "von", "de", "der", "den", "da", "di", "del", "zu", "zur", "ten", "ter", "le", "la", "du", "mc"]);
