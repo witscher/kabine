@@ -3,6 +3,7 @@ import { appOrigin, enterClubContext, updateInProgress } from "./domain/club";
 import { gameOpponent, MEETING_REMINDER_DAYS } from "./domain/coach-hints";
 import { ensureInstanceSecrets } from "./lib/instance-secrets";
 import { recordAttendance } from "./domain/attendance";
+import { GAME_REMINDER_DAYS, REMIND_BEFORE_DEADLINE_MS } from "./domain/reminders";
 import { syncAutoSquads } from "./domain/auto-squad";
 import { deadlineInstant, type EventRow, EVENT_SELECT, eventTeams, eventTitle, loadEventContext } from "./domain/events";
 import { ensureGenerated } from "./domain/generate";
@@ -17,9 +18,7 @@ import { addDays, addMinutesLocal, localToInstant, nowLocal, todayLocal, toLocal
 
 /** Reasons for declines are deleted 60 days after the event. */
 export const REASON_RETENTION_DAYS = 60;
-const REMIND_BEFORE_DEADLINE_MS = 24 * 3_600_000;
-/** This many days before a game the nominees are reminded. */
-export const GAME_REMINDER_DAYS = 3;
+export { GAME_REMINDER_DAYS } from "./domain/reminders";
 
 /** Hourly run. What is due depends on the Berlin time. */
 export async function handleScheduled(baseEnv: Env, scheduledTime: number): Promise<void> {

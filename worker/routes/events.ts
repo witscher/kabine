@@ -23,6 +23,7 @@ import {
   toDetail,
   toSummary,
 } from "../domain/events";
+import { afterMoveStatements } from "../domain/reminders";
 import { ATTENDANCE_MARKS, type AttendanceMark, defaultMark, unexcusedAllowed } from "../../shared/attendance";
 import { attendanceSync } from "../domain/attendance";
 import { dutyManagers, loadDutyTypes, loadHelpersNeeded, loadMyDuties, mayManageDuties, SHORT_NAME_SQL } from "../domain/duties";
@@ -835,6 +836,11 @@ eventRoutes.patch("/events/:id", async (c) => {
     modes.familyAttendance ? 1 : 0,
     event.id,
   );
+  if (startsAt !== event.starts_at) {
+    // The reminders before the new date come again (not after a small move)
+    const after = afterMoveStatements(c.env.DB, (await loadEvent(c.env.DB, event.id))!, eventTeams(event, ctx));
+    if (after.length) await c.env.DB.batch(after);
+  }
 
   if (moved || input.meetingPoint !== undefined || input.meetingTime !== undefined) {
     const fresh = (await loadEvent(c.env.DB, event.id))!;

@@ -11,6 +11,8 @@ import { addMinutesLocal, nowLocal, utcIso } from "../lib/time";
 import type { FixtureConnector, FixtureGame, FixtureSource } from "../module-api";
 import { moduleEventChanged, WORKER_MODULES } from "../modules";
 import { syncAutoSquads } from "./auto-squad";
+import { type EventRow, EVENT_SELECT, eventTeams, loadEventContext } from "./events";
+import { afterMoveStatements } from "./reminders";
 import { isModuleOn, ownVenue } from "./club";
 import { notifyCoaches, notifyPersons, shortDate, shortTime } from "./notify";
 import type { FixtureTable, LeagueTableRow } from "../../shared/types";
@@ -480,6 +482,14 @@ export async function importGames(
   }
   statements.push(stmt(db, "UPDATE teams SET fixture_synced_at = ?, fixture_error = NULL, fixture_claimed_at = NULL WHERE id = ?", utcIso(now), team.id));
   for (let i = 0; i < statements.length; i += 80) await db.batch(statements.slice(i, i + 80));
+  // Moved games still ahead: the record of an old date goes, reminders for the new date come again
+  const restarted = movedEvents.filter((m) => m.before !== m.startsAt);
+  if (restarted.length) {
+    const rows = await all<EventRow>(db, `${EVENT_SELECT} WHERE e.id IN (SELECT value FROM json_each(?))`, list(restarted.map((m) => m.id)));
+    const ctx = await loadEventContext(db, rows);
+    const after = rows.flatMap((e) => afterMoveStatements(db, e, eventTeams(e, ctx), now));
+    if (after.length) await db.batch(after);
+  }
   // With an automatic squad, new games get the core squad right away (without push)
   await syncAutoSquads(db, [team.id], now);
 
