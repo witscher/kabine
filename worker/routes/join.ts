@@ -468,8 +468,16 @@ async function createJoinAccount(env: Env, request: Request, context: JoinContex
         stmt(db, "DELETE FROM passkeys WHERE account_id = ?", accountId),
         stmt(db, "DELETE FROM sessions WHERE account_id = ?", accountId),
         stmt(db, "DELETE FROM push_subscriptions WHERE account_id = ?", accountId),
-        // The admin had the link remove the address too (after the notice above went to it)
-        ...(invite.clear_email === 1 ? [stmt(db, "UPDATE accounts SET email = NULL, email_verified_at = NULL WHERE id = ?", accountId)] : []),
+        // The calendar address is a way in too: it is subscribed again from the new device
+        stmt(db, "DELETE FROM calendar_tokens WHERE account_id = ?", accountId),
+        // The admin had the link remove the address too (after the notice above went to it), and with it the mobile
+        // number, which also receives sign-in codes
+        ...(invite.clear_email === 1
+          ? [
+              stmt(db, "UPDATE accounts SET email = NULL, email_verified_at = NULL, phone = NULL, phone_verified_at = NULL WHERE id = ?", accountId),
+              stmt(db, "UPDATE notification_channels SET sms = 0 WHERE account_id = ?", accountId),
+            ]
+          : []),
       ]);
       // Chats still open on the old devices close
       await revalidateChatAccess(env, { personIds: [context.personId] });

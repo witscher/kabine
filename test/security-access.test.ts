@@ -1,6 +1,6 @@
 // Security rules 21 and later (docs/dev/security.md): each case recreates the misuse and checks that it fails, and
 // that the everyday use next to it keeps working. Invented names.
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_MODULES } from "../shared/modules";
 import { saveClub } from "../worker/domain/club";
@@ -125,5 +125,55 @@ describe("22: mail and SMS settings", () => {
     expect(log.map((r) => r.action)).toEqual(["mail_settings", "mail_settings", "sms.settings"]);
     expect(log.map((r) => r.detail).join()).not.toContain("geheim");
     expect(log.map((r) => r.detail).join()).not.toContain("sk-123");
+  });
+});
+
+describe("3 (extended): a personal link on an existing access", () => {
+  const redeem = async (token: string, email: string) => {
+    const start = await api("/join/email", { body: { token, email } });
+    expect(start.status).toBe(200);
+    const res = await exports.default.fetch(
+      new Request("http://localhost:5173/api/auth/email/verify", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ requestId: start.body.requestId, code: mails.at(-1)!.subject.match(/\d{6}/)![0] }),
+      }),
+    );
+    expect(res.status).toBe(200);
+  };
+
+  it("ends the calendar subscription; with the address it also removes the mobile number", async () => {
+    const lina = await person("Lina", { lastName: "Lauf" });
+    await member(lina, wd);
+    await loginAs(lina);
+    const account = (await one<{ id: number }>("SELECT id FROM accounts WHERE person_id = ?", lina)).id;
+    const setUp = async () => {
+      await exec(
+        "UPDATE accounts SET email = 'lina@example.org', email_verified_at = '2026-01-01T00:00:00Z', phone = '+4915123456789', phone_verified_at = '2026-01-01T00:00:00Z' WHERE id = ?",
+        account,
+      );
+      await exec("INSERT OR REPLACE INTO calendar_tokens (account_id, token_hash) VALUES (?, ?)", account, `hash-${Math.random()}`);
+      await exec("INSERT OR REPLACE INTO notification_channels (account_id, topic, push, mail, sms) VALUES (?, 'duty_remind_1d', 1, 0, 1)", account);
+    };
+    const state = () =>
+      one(
+        `SELECT a.phone, a.phone_verified_at IS NOT NULL AS verified, (SELECT count(*) FROM calendar_tokens c WHERE c.account_id = a.id) AS calendars,
+                (SELECT max(sms) FROM notification_channels n WHERE n.account_id = a.id) AS sms
+           FROM accounts a WHERE a.id = ?`,
+        account,
+      );
+
+    // The coach's link for a new passkey: the calendar address stops working, the number stays
+    await setUp();
+    const link = await api(`/persons/${lina}/personal-link`, { cookie: coachDCookie, body: {} });
+    await redeem(String(link.body.url).split("#")[1]!, "lina@example.org");
+    expect(await state()).toEqual({ phone: "+4915123456789", verified: 1, calendars: 0, sms: 1 });
+
+    // An admin's link that removes the address: the number and the SMS channel go as well
+    await setUp();
+    const admin = await loginAs(await person("Ada", { admin: true }));
+    const cleared = await api(`/persons/${lina}/personal-link`, { cookie: admin, body: { clearEmail: true } });
+    await redeem(String(cleared.body.url).split("#")[1]!, "lina.neu@example.org");
+    expect(await state()).toEqual({ phone: null, verified: 0, calendars: 0, sms: 0 });
   });
 });
