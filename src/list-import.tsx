@@ -1,12 +1,14 @@
 // List import in the setup wizard: the club's spreadsheets (several files, several sheets) or pasted tables become
 // teams, coaches and players. Everything is read and checked in this browser (shared/list-import.ts); only the
 // confirmed names, birth years, teams and roles go to the server, in one step at the end. Until then the draft is
-// kept in this browser so that a reload loses nothing; it is deleted after the import or when discarded.
+// kept in this browser so that a reload loses nothing, without the columns that are not imported; it is deleted after
+// the import, when discarded, or after 7 days.
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useEffect, useState } from "preact/hooks";
 import {
   cellText,
+  draftSheet,
   IMPORT_FIELDS,
   mergeRows,
   parseDelimited,
@@ -27,6 +29,8 @@ import { api, errorMessage } from "./api";
 import { Button, Field, Notice, toast } from "./ui";
 
 const DRAFT_KEY = "kabine.listImport";
+/** A draft older than this is dropped unseen: the lists hold names of children */
+const DRAFT_DAYS = 7;
 
 interface Draft {
   stage: "sources" | "review";
@@ -42,7 +46,12 @@ function loadDraft(): Draft | null {
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
     if (!raw) return null;
-    const draft = JSON.parse(raw) as Draft;
+    const { savedAt, ...draft } = JSON.parse(raw) as Draft & { savedAt?: number };
+    // Drafts from before 1.0.2 have no date: from now on they count like a new one, without the extra columns
+    if (savedAt != null && Date.now() - savedAt > DRAFT_DAYS * 86_400_000) {
+      localStorage.removeItem(DRAFT_KEY);
+      return null;
+    }
     // Drafts from before "birthDate" became part of "birthYear"
     for (const s of draft.sheets) s.mapping = s.mapping.map((f) => ((f as string) === "birthDate" ? "birthYear" : f));
     return draft;
@@ -51,10 +60,15 @@ function loadDraft(): Draft | null {
   }
 }
 
+/**
+ * Keeps the draft in this browser so a reload loses nothing: only what is imported (names, birth years, teams, roles
+ * and the column mapping), not the other columns of the lists (draftSheet), for at most DRAFT_DAYS days.
+ */
 function saveDraft(draft: Draft | null): void {
   try {
-    if (draft && (draft.sheets.length || draft.persons.length)) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-    else localStorage.removeItem(DRAFT_KEY);
+    if (draft && (draft.sheets.length || draft.persons.length)) {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...draft, sheets: draft.sheets.map((s) => draftSheet(s)), savedAt: Date.now() }));
+    } else localStorage.removeItem(DRAFT_KEY);
   } catch {
     // Private window or full storage: the import works, a reload starts over
   }

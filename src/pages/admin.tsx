@@ -1325,7 +1325,7 @@ function PersonAdminSheet({ p, all, selfId, onClose, onChanged }: { p: AdminPers
         {p.hasEmail ? (
           <SwitchRow
             label={t`Also remove the e-mail address for sign-in`}
-            sub={t`For example when it may not be the person's own. A new one can be entered when the link is opened.`}
+            sub={t`For example when it may not be the person's own. A mobile number for sign-in codes is removed too. A new address can be entered when the link is opened.`}
             checked={clearEmail}
             onChange={(on) => {
               setClearEmail(on);

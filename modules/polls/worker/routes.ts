@@ -7,7 +7,7 @@ import { requireAdmin, requireCoach } from "../../../worker/auth/actor";
 import { postSystemMessage } from "../../../worker/domain/chat";
 import { enqueuePush } from "../../../worker/domain/notify";
 import { batch, first, run, stmt } from "../../../worker/lib/db";
-import { ApiError, badRequest, conflict, forbidden, notFound, parse, readJson } from "../../../worker/lib/http";
+import { ApiError, badRequest, conflict, forbidden, lineText, notFound, parse, readJson } from "../../../worker/lib/http";
 import { isDate, isLocalDateTime, nowLocal, utcIso } from "../../../worker/lib/time";
 import { detectMime } from "../../../worker/routes/avatars";
 import { CURRENCIES, normalizeIban, paypalName, type PollTeamInfo } from "../types";
@@ -106,7 +106,7 @@ const optionSchema = z.object({
 const pollSchema = z.object({
   teamId: z.number().int().positive().nullable(),
   kind: z.enum(["choice", "schedule", "order"]),
-  title: z.string().trim().min(1).max(120),
+  title: lineText().min(1).max(120),
   description: z.string().trim().max(1000).nullish(),
   multiple: z.boolean().default(false),
   anonymous: z.boolean().default(false),
@@ -304,7 +304,7 @@ routes.put("/polls/:id", async (c) => {
 });
 
 const editSchema = z.object({
-  title: z.string().trim().min(1).max(120).optional(),
+  title: lineText().min(1).max(120).optional(),
   description: z.string().trim().max(1000).nullish(),
   endsAt: z.string().optional(),
 });

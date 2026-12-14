@@ -66,7 +66,7 @@ export interface TeamDetail {
   trainingGroup: boolean;
   coaches: { person: PersonRef; hasAccount: boolean }[];
   /** Team staff (physio, manager): see everything of the team, take no part */
-  staff: { person: PersonRef; hasAccount: boolean; hasPush: boolean }[];
+  staff: { person: PersonRef; hasAccount: boolean; hasPush: boolean; adminCreatesLink: string | null }[];
   players: {
     person: PersonRef;
     birthYear: number | null;
@@ -74,11 +74,16 @@ export interface TeamDetail {
     hasAccount: boolean;
     /** Push on at least one device */
     hasPush: boolean;
+    /**
+     * Set when the person has an access and is also part of teams other coaches lead: the hint shown instead of the
+     * personal link, which an admin creates then (worker/auth/access-links.ts)
+     */
+    adminCreatesLink: string | null;
     isCore: boolean;
     /** How often absent without excuse this season */
     unexcused: number;
     ageWarning: string | null;
-    guardians: { id: number; firstName: string; lastName: string | null; hasAccount: boolean; hasPush: boolean }[];
+    guardians: { id: number; firstName: string; lastName: string | null; hasAccount: boolean; hasPush: boolean; adminCreatesLink: string | null }[];
   }[];
   helpers: { person: PersonRef; homeTeam: string | null; trainings: boolean; isActive: boolean; isCore: boolean; unexcused: number }[];
   invites: { player: InviteView | null; parent: InviteView | null };
@@ -579,6 +584,8 @@ function StaffSection({ team, onChanged }: { team: TeamDetail; onChanged: () => 
                 </Button>
               </div>
             </>
+          ) : open.adminCreatesLink ? (
+            <p class="small muted">{open.adminCreatesLink}</p>
           ) : (
             <Button
               variant="primary"
@@ -1370,12 +1377,14 @@ export function PersonPage({ id, personId }: { id: string; personId: string }) {
               <Trans>Access</Trans>
             </h2>
             <p>{player.hasAccount ? t`${firstName} has their own access.` : t`${firstName} does not have their own access yet.`}</p>
-            {player.hasAccount ? (
+            {player.hasAccount && !player.adminCreatesLink ? (
               <p class="small muted">
                 <Trans>The link signs out the previous devices, for example after losing a device.</Trans>
               </p>
             ) : null}
-            {!team.childLimits.account && !player.hasAccount ? (
+            {player.adminCreatesLink ? (
+              <p class="small muted">{player.adminCreatesLink}</p>
+            ) : !team.childLimits.account && !player.hasAccount ? (
               <p class="small muted">
                 <Trans>Children in this team have no own access. The parents use the app for {firstName}.</Trans>
               </p>
@@ -1430,13 +1439,16 @@ export function PersonPage({ id, personId }: { id: string; personId: string }) {
                   <strong>{personName(g)}</strong>
                   <span class="small muted">{g.hasAccount ? t`with access` : t`without access`}</span>
                 </div>
+                {g.adminCreatesLink ? <p class="small muted">{g.adminCreatesLink}</p> : null}
                 <div class="btn-row">
                   <Button size="sm" icon="edit" onClick={() => setRenaming(g)}>
                     <Trans>Change name</Trans>
                   </Button>
-                  <Button size="sm" icon="link" onClick={() => createLink(g.id, g.firstName)}>
-                    <Trans>Link for new passkey</Trans>
-                  </Button>
+                  {g.adminCreatesLink ? null : (
+                    <Button size="sm" icon="link" onClick={() => createLink(g.id, g.firstName)}>
+                      <Trans>Link for new passkey</Trans>
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     variant="danger"

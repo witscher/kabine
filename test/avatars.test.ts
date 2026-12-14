@@ -98,6 +98,9 @@ describe("Profilbilder", () => {
     expect((await image(`/persons/${kid}/avatar?pending=1`, strangerCookie)).status).toBe(404);
     expect((await image(`/persons/${kid}/avatar?pending=1`, mumCookie)).status).toBe(200);
     expect((await api(`/persons/${kid}/avatar/info`, { cookie: mumCookie })).body).toMatchObject({ canApprove: true, needsConsent: true });
+    // Admins neither (security.md 27); removing it stays possible
+    const adminCookie = await loginAs(await person("Ada", { admin: true }));
+    expect((await image(`/persons/${kid}/avatar?pending=1`, adminCookie)).status).toBe(404);
 
     // Nur Eltern geben frei
     expect((await api(`/persons/${kid}/avatar/approve`, { cookie: kidCookie, body: {} })).status).toBe(403);
@@ -111,6 +114,10 @@ describe("Profilbilder", () => {
     // Ablehnen
     expect((await api(`/persons/${kid}/avatar?pending=1`, { cookie: mumCookie, method: "DELETE" })).status).toBe(200);
     expect(await one<{ n: number }>("SELECT COUNT(*) AS n FROM avatars WHERE person_id = ?", kid)).toEqual({ n: 1 });
+
+    await upload(kid, kidCookie, WEBP);
+    expect((await api(`/persons/${kid}/avatar?pending=1`, { cookie: adminCookie, method: "DELETE" })).status).toBe(200);
+    expect(await one<{ n: number }>("SELECT COUNT(*) AS n FROM avatars WHERE person_id = ? AND status = 'pending'", kid)).toEqual({ n: 0 });
 
     // Lädt ein Elternteil hoch, gilt das Bild sofort
     expect((await upload(kid, mumCookie, WEBP)).body.status).toBe("approved");

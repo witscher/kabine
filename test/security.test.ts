@@ -272,7 +272,7 @@ describe("Sicherheitsfunde", () => {
   });
 
   it("12: ein Push-Abo lässt sich nicht ohne seine Schlüssel auf ein anderes Konto umhängen", async () => {
-    const sub = (p256dh: string) => ({ endpoint: "https://push.example.org/abc", keys: { p256dh, auth: "a".repeat(22) } });
+    const sub = (p256dh: string) => ({ endpoint: "https://fcm.googleapis.com/fcm/send/abc", keys: { p256dh, auth: "a".repeat(22) } });
     const keyA = "A".repeat(87);
     const keyB = "B".repeat(87);
     expect((await api("/push/subscriptions", { cookie: coachDCookie, body: sub(keyA) })).status).toBe(201);

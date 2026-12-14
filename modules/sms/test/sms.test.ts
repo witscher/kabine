@@ -26,7 +26,7 @@ describe("SMS-Modul", () => {
   it("Anbieter einrichten: Schlüssel verschlüsselt, Absender geprüft", async () => {
     expect((await api("/admin/sms", { method: "PUT", cookie: adminCookie, body: { sender: "SV Musterstadt", apiKey: "k" } })).status).toBe(400);
     const res = await api("/admin/sms", { method: "PUT", cookie: adminCookie, body: { sender: "SVMuster", apiKey: "sk-123" } });
-    expect(res.body).toEqual({ provider: "seven", sender: "SVMuster", hasApiKey: true });
+    expect(res.body).toEqual({ canEdit: true, provider: "seven", sender: "SVMuster", hasApiKey: true });
     expect((await env.DB.prepare("SELECT value FROM app_meta WHERE key = 'sms'").first<{ value: string }>())!.value).not.toContain("sk-123");
   });
 

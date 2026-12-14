@@ -311,6 +311,14 @@ svg {
   gap: 10px;
 }
 
+/* A fieldset only to disable the fields inside it (read-only settings), without a frame of its own */
+.plain-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
 .stack-sm {
   display: flex;
   flex-direction: column;

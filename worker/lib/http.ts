@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import type { z } from "zod";
+import { z } from "zod";
 
 /** Errors that go to the client as JSON, with a message in the language of the request. */
 export class ApiError extends Error {
@@ -52,3 +52,12 @@ export function upgradeHeaders(request: Request): Headers {
   }
   return out;
 }
+
+/** Control characters, line and paragraph separators included. */
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g;
+
+/**
+ * A one-line text (names, titles): control characters, line breaks and CR included, become a space, then it is
+ * trimmed. A line break in a name would break the headers of a mail or a line of the calendar.
+ */
+export const lineText = () => z.string().overwrite((v) => v.replace(CONTROL, " ")).trim();

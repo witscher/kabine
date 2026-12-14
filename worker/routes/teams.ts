@@ -16,14 +16,15 @@ import { helpCandidates, teamCandidates } from "./squad";
 import { notifyCoaches } from "../domain/notify";
 import { ageWarning } from "./squad";
 import { all, first, list, run, stmt } from "../lib/db";
-import { badRequest, conflict, notFound, parse, readJson } from "../lib/http";
+import { badRequest, conflict, lineText, notFound, parse, readJson } from "../lib/http";
 import { addDays, nowLocal, todayLocal, utcIso } from "../lib/time";
 import { relyingParty } from "../auth/webauthn";
+import { adminCreatesLinkText, otherResponsibleTeams } from "../auth/access-links";
 import { audit, auditStmt } from "../domain/audit";
 
 export const teamRoutes = new Hono<AppEnv>();
 
-const nameField = z.string().trim().min(1, { error: () => t`Please enter a name.` }).max(50, { error: () => t`The name is too long.` });
+const nameField = lineText().min(1, { error: () => t`Please enter a name.` }).max(50, { error: () => t`The name is too long.` });
 const birthYearField = z.number().int().min(1930).max(2100).nullable();
 
 teamRoutes.get("/teams", async (c) => {
@@ -71,7 +72,7 @@ teamRoutes.get("/teams", async (c) => {
 });
 
 const createTeamSchema = z.object({
-  name: z.string().trim().min(1).max(30),
+  name: lineText().min(1).max(30),
   ageClassCode: z.string().trim().min(1).max(10),
   /** f female, m male, x mixed */
   gender: z.enum(["f", "m", "x"]).default("x"),
@@ -108,7 +109,7 @@ teamRoutes.post("/teams", async (c) => {
 });
 
 const createGroupSchema = z.object({
-  name: z.string().trim().min(1).max(30),
+  name: lineText().min(1).max(30),
   /** Members are everyone approved for this duty type (e.g. all youth referees); admins assign the leads. */
   autoSkill: z.number().int().positive().nullable().default(null),
 });
@@ -256,7 +257,16 @@ teamRoutes.get("/teams/:id", async (c) => {
   ]);
 
   const origin = relyingParty(c.env, c.req.raw).origin;
-  const [limits, classLimits] = await Promise.all([teamLimits(db, teamId), ageClassChildLimits(db, team)]);
+  const [limits, classLimits, foreign] = await Promise.all([
+    teamLimits(db, teamId),
+    ageClassChildLimits(db, team),
+    otherResponsibleTeams(db, actor, [...members.filter((m) => m.role !== "coach").map((m) => m.person_id), ...guardians.map((g) => g.guardian_id)]),
+  ]);
+  /** Where a coach's personal link would replace an access other coaches are responsible for too: the hint instead (auth/access-links.ts) */
+  const adminCreatesLink = (personId: number, firstName: string) => {
+    const teams = foreign.get(personId);
+    return teams?.length ? adminCreatesLinkText(firstName, teams) : null;
+  };
   const inviteView = async (kind: "player" | "parent") => {
     if (kind === "parent" && team.parents_enabled !== 1) return null;
     if (kind === "player" && !limits.account) return null;
@@ -301,19 +311,32 @@ teamRoutes.get("/teams/:id", async (c) => {
       .map((m) => ({ person: { id: m.person_id, firstName: m.first_name, lastName: m.last_name }, hasAccount: m.has_account === 1 })),
     staff: members
       .filter((m) => m.role === "staff")
-      .map((m) => ({ person: { id: m.person_id, firstName: m.first_name, lastName: m.last_name }, hasAccount: m.has_account === 1, hasPush: m.has_push === 1 })),
+      .map((m) => ({
+        person: { id: m.person_id, firstName: m.first_name, lastName: m.last_name },
+        hasAccount: m.has_account === 1,
+        hasPush: m.has_push === 1,
+        adminCreatesLink: adminCreatesLink(m.person_id, m.first_name),
+      })),
     players: players.map((m) => ({
       person: { id: m.person_id, firstName: m.first_name, lastName: m.last_name },
       birthYear: m.birth_year,
       isActive: m.is_active === 1,
       hasAccount: m.has_account === 1,
       hasPush: m.has_push === 1,
+      adminCreatesLink: adminCreatesLink(m.person_id, m.first_name),
       isCore: coreIds.has(m.person_id),
       unexcused: unexcused.get(m.person_id) ?? 0,
       ageWarning: ageWarning(m.birth_year, ac),
       guardians: guardians
         .filter((g) => g.child_id === m.person_id)
-        .map((g) => ({ id: g.guardian_id, firstName: g.first_name, lastName: g.last_name, hasAccount: g.has_account === 1, hasPush: g.has_push === 1 })),
+        .map((g) => ({
+          id: g.guardian_id,
+          firstName: g.first_name,
+          lastName: g.last_name,
+          hasAccount: g.has_account === 1,
+          hasPush: g.has_push === 1,
+          adminCreatesLink: adminCreatesLink(g.guardian_id, g.first_name),
+        })),
     })),
     helpers: members
       .filter((m) => m.role === "helper")
@@ -343,7 +366,7 @@ teamRoutes.get("/teams/:id", async (c) => {
 });
 
 const updateTeamSchema = z.object({
-  name: z.string().trim().min(1).max(30).optional(),
+  name: lineText().min(1).max(30).optional(),
   ageClassCode: z.string().trim().min(1).max(10).optional(),
   gender: z.enum(["f", "m", "x"]).optional(),
   level: z.number().int().min(1).max(9).optional(),

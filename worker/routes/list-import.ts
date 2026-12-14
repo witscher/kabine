@@ -9,22 +9,22 @@ import { requireAdmin } from "../auth/actor";
 import { syncAutoSquads } from "../domain/auto-squad";
 import { clubMemberStmt } from "../domain/duties";
 import { all, batch, stmt } from "../lib/db";
-import { badRequest, parse, readJson } from "../lib/http";
+import { badRequest, lineText, parse, readJson } from "../lib/http";
 import { nameKey } from "../../shared/list-import";
 
 export const listImportRoutes = new Hono<AppEnv>();
 
 const commitSchema = z.object({
   teams: z
-    .array(z.object({ name: z.string().trim().min(1).max(30), ageClassCode: z.string().min(1).max(20), gender: z.enum(["f", "m", "x"]) }))
+    .array(z.object({ name: lineText().min(1).max(30), ageClassCode: z.string().min(1).max(20), gender: z.enum(["f", "m", "x"]) }))
     .max(200),
   persons: z
     .array(
       z.object({
-        firstName: z.string().trim().min(1).max(50),
-        lastName: z.string().trim().max(50),
+        firstName: lineText().min(1).max(50),
+        lastName: lineText().max(50),
         birthYear: z.number().int().min(1930).max(2100).nullable(),
-        memberships: z.array(z.object({ team: z.string().trim().min(1).max(30), role: z.enum(["player", "coach", "staff"]) })).max(20),
+        memberships: z.array(z.object({ team: lineText().min(1).max(30), role: z.enum(["player", "coach", "staff"]) })).max(20),
       }),
     )
     .max(3000),

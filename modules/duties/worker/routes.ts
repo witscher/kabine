@@ -22,6 +22,7 @@ import {
   type HelperSource,
   helperTeams,
   helperTeamsOf,
+  CREATOR_IN_CHARGE_SQL,
   type HelperRole,
   type HelperTeam,
   itemSource,
@@ -269,8 +270,10 @@ async function teamDutyGames(
   team: HelperTeam,
   ctx: { skills: Skills; from: string; now: string },
 ) {
-  const helperPlan = (await first<{ helper_plan: number }>(db, "SELECT helper_plan FROM teams WHERE id = ?", team.teamId))?.helper_plan === 1;
-  const events = await all<EventRow>(
+  // Someone who is in the list only as organiser sees the special events they organise, not the team's plan
+  const helperPlan =
+    !team.organizedOnly && (await first<{ helper_plan: number }>(db, "SELECT helper_plan FROM teams WHERE id = ?", team.teamId))?.helper_plan === 1;
+  const listed = await all<EventRow>(
     db,
     `SELECT ${EVENT_COLUMNS}
        FROM events e JOIN event_teams et ON et.event_id = e.id AND et.team_id = ?1
@@ -284,14 +287,11 @@ async function teamDutyGames(
     team.canManage ? 1 : 0,
     helperPlan ? 1 : 0,
   );
+  const managers = await dutyManagers(db, listed.map((e) => e.id));
+  const events = team.organizedOnly ? listed.filter((e) => managers.get(e.id)?.has(actor.personId)) : listed;
   await ensureEventDuties(db, events.filter((e) => e.kind === "game").map((e) => e.id), ctx.from);
   const eventIds = events.map((e) => e.id);
-  const [{ blocks, entries }, allTypes, managers, names] = await Promise.all([
-    loadBlocksAndEntries(db, eventIds),
-    loadDutyTypes(db, eventIds),
-    dutyManagers(db, eventIds),
-    teamNames(db),
-  ]);
+  const [{ blocks, entries }, allTypes, names] = await Promise.all([loadBlocksAndEntries(db, eventIds), loadDutyTypes(db, eventIds), teamNames(db)]);
   // Hints on taking turns only for managers (one query per such block)
   const conflicts = team.canManage ? await rotationConflicts(db, blocks.filter((b) => b.starts_at >= ctx.now), names) : new Map<number, string>();
   return events.map((e) => {
@@ -387,7 +387,8 @@ dutyRoutes.get("/duties/team-options", async (c) => {
   const actor = requireActor(c);
   // Organisers of special events choose too; they are not necessarily coaches
   const organizer = async () =>
-    !!(await first(c.env.DB, "SELECT 1 AS ok FROM event_organizers WHERE person_id = ?1 UNION ALL SELECT 1 FROM events WHERE created_by = ?1 AND kind = 'special' LIMIT 1", actor.personId));
+    !!(await first(c.env.DB, `SELECT 1 AS ok FROM event_organizers WHERE person_id = ?1
+       UNION ALL SELECT 1 FROM events e WHERE e.created_by = ?1 AND e.kind = 'special' AND ${CREATOR_IN_CHARGE_SQL("e")} LIMIT 1`, actor.personId));
   if (!actor.isAdmin && !actor.coachTeamIds.length && !(await organizer())) throw forbidden();
   return c.json({ teams: await all<{ id: number; name: string }>(c.env.DB, "SELECT id, name FROM teams WHERE kind = 'team' ORDER BY name") });
 });
@@ -1067,7 +1068,8 @@ dutyRoutes.get("/duties/events/:id/people", async (c) => {
 dutyRoutes.get("/duties/teams/:id/top", async (c) => {
   const actor = requireActor(c);
   const teamId = intParam(c, "id");
-  if (!(await helperTeams(c.env.DB, actor)).some((t) => t.teamId === teamId)) throw forbidden();
+  // Organisers of a special event only: the team's helpers are none of their business
+  if (!(await helperTeams(c.env.DB, actor)).some((t) => t.teamId === teamId && !t.organizedOnly)) throw forbidden();
   const rows = await all<{ name: string; n: number }>(
     c.env.DB,
     `SELECT coalesce(d.manual_name, ${SHORT_NAME_SQL("p")}) AS name, count(*) AS n

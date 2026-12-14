@@ -926,6 +926,11 @@ msgstr "Aus dem Plan „{planName}“ der {ownerTeam}."
 msgid "Away long-term"
 msgstr "Dauerhaft abwesend"
 
+# ai
+#: worker/domain/settings-notice.ts
+msgid "{by} has just changed the SMS provider settings of the {name} app. Sign-in codes by SMS go out this way."
+msgstr "{by} hat gerade die Einstellungen des SMS-Anbieters der App von {name} geändert. Auf diesem Weg gehen die Anmeldecodes per SMS hinaus."
+
 #: src/pages/chat.tsx
 msgid "Chat {roomTeam}"
 msgstr "Chat {roomTeam}"
@@ -2714,6 +2719,11 @@ msgstr "Links und Kontakt speichern"
 #: src/pages/event.tsx
 msgid "Only this one event changes, the training schedule stays the same. Everyone involved will be notified."
 msgstr "Nur dieser eine Termin ändert sich, der Trainingsplan bleibt gleich. Alle Beteiligten werden benachrichtigt."
+
+# ai
+#: src/pages/audit.tsx
+msgid "{who} changed the e-mail settings: Cloudflare"
+msgstr "{who} hat die E-Mail-Einstellungen geändert: Cloudflare"
 
 #: worker/routes/season.ts
 msgid "Format e.g. 2027/28"
@@ -4685,6 +4695,11 @@ msgstr "Diese Bestellung gibt es nicht."
 msgid "by name"
 msgstr "nach Name"
 
+# ai
+#: worker/routes/push.ts
+msgid "Several test notifications have just been sent. Please wait a few minutes."
+msgstr "Gerade wurden mehrere Test-Benachrichtigungen verschickt. Bitte warte ein paar Minuten."
+
 #: src/pages/team.tsx
 msgid "Already in the app, e.g. for a sibling in another team or as a coach? Then open the link on the phone where the app is installed and sign in first. Otherwise a second access is created."
 msgstr "Ihr seid schon in der App, z. B. für ein Geschwisterkind in einer anderen Mannschaft oder als Trainer? Dann öffnet den Link auf dem Handy, auf dem die App installiert ist, und meldet euch zuerst an. Sonst entsteht ein zweiter Zugang."
@@ -5298,6 +5313,11 @@ msgstr "Die Standardvorlage lässt sich nicht löschen."
 #: src/pages/admin.tsx
 msgid "{count, plural, one {The announcement appears in one team chat.} other {The announcement appears in # team chats.}}"
 msgstr "{count, plural, one {Die Ankündigung erscheint in einem Mannschaftschat.} other {Die Ankündigung erscheint in # Mannschaftschats.}}"
+
+# ai
+#: worker/domain/settings-notice.ts
+msgid "If that was not you, someone else is using your access: sign in, check the settings under Administration, and sign out the devices you do not know in your profile."
+msgstr "Warst du das nicht, nutzt jemand anderes deinen Zugang: Melde dich an, prüfe die Einstellungen unter Verwaltung und melde in deinem Profil die Geräte ab, die du nicht kennst."
 
 #: src/howto.tsx
 #: src/howto.tsx
@@ -6206,11 +6226,6 @@ msgid "Saved. Trainings have been adjusted."
 msgstr "Gespeichert. Trainings sind angepasst."
 
 # ai
-#: src/pages/join.tsx
-msgid "Your previous passkeys and sessions will be signed out, and the e-mail address of your access is removed. You can enter a new one here."
-msgstr "Deine bisherigen Passkeys und Anmeldungen werden dabei abgemeldet, und die E-Mail-Adresse deines Zugangs wird entfernt. Du kannst hier eine neue eintragen."
-
-# ai
 #: src/pages/event.tsx
 msgid "Manage helper duties"
 msgstr "Helferdienste verwalten"
@@ -6895,6 +6910,16 @@ msgstr "Für {names} sind schon zwei Elternteile eingetragen. Wende dich bitte a
 #: modules/duties/worker/notify.ts
 msgid "{by} assigned you to {label}: {what}."
 msgstr "{by} hat dich für {label} eingeteilt: {what}."
+
+# ai
+#: worker/domain/settings-notice.ts
+msgid "{name}: e-mail settings changed"
+msgstr "{name}: E-Mail-Einstellungen geändert"
+
+# ai
+#: modules/sms/app/index.tsx
+msgid "{who} changed the SMS settings (sender {sender})"
+msgstr "{who} hat die SMS-Einstellungen geändert (Absender {sender})"
 
 #: src/pages/group.tsx
 msgid "Admins only"
@@ -8232,6 +8257,11 @@ msgid "Notifications"
 msgstr "Benachrichtigungen"
 
 # ai
+#: worker/routes/push.ts
+msgid "Notifications through this browser's push service are not supported. Please use another browser for them."
+msgstr "Benachrichtigungen über den Push-Dienst dieses Browsers werden nicht unterstützt. Bitte nutze dafür einen anderen Browser."
+
+# ai
 #: src/pages/updates.tsx
 msgid "On since {since}. Only admins can use the app; reminders and other automatic messages pause."
 msgstr "An seit {since}. Nur Admins können die App nutzen, Erinnerungen und andere automatische Nachrichten pausieren."
@@ -8725,6 +8755,11 @@ msgstr "{days, plural, one {Die App gleicht jeden Tag selbst ab, auf dem Gerät 
 #: src/pages/fixture-sync.tsx
 msgid "Game schedules"
 msgstr "Spielpläne"
+
+# ai
+#: src/pages/join.tsx
+msgid "Your previous passkeys and sessions will be signed out. If you subscribed to the calendar, subscribe to it again in your profile afterwards."
+msgstr "Deine bisherigen Passkeys und Anmeldungen werden dabei abgemeldet. Hast du den Kalender abonniert, abonniere ihn danach in deinem Profil neu."
 
 #: src/pages/home.tsx
 msgid "Coming up"
@@ -9791,6 +9826,11 @@ msgstr "Vorlage hinzufügen"
 msgid "There are votes already: “One vote per family” stays as it is."
 msgstr "Es gibt schon Stimmen: „Eine Stimme je Familie“ bleibt, wie es ist."
 
+# ai
+#: src/pages/admin.tsx
+msgid "For example when it may not be the person's own. A mobile number for sign-in codes is removed too. A new address can be entered when the link is opened."
+msgstr "Zum Beispiel, wenn sie nicht die eigene der Person sein könnte. Eine Handynummer für Anmeldecodes wird ebenfalls entfernt. Beim Öffnen des Links lässt sich eine neue Adresse eingeben."
+
 #: src/pages/team.tsx
 msgid "Parents enter their name, select their child (or several) and set up a passkey. The link takes effect immediately."
 msgstr "Eltern geben ihren Namen ein, wählen ihr Kind (oder mehrere) und richten einen Passkey ein. Die Verknüpfung gilt sofort."
@@ -10735,6 +10775,11 @@ msgid "Valid for 7 days, can be used once."
 msgstr "7 Tage gültig, nur einmal nutzbar."
 
 # ai
+#: modules/sms/app/index.tsx
+msgid "{who} changed the SMS settings (sender {sender}, new API key)"
+msgstr "{who} hat die SMS-Einstellungen geändert (Absender {sender}, neuer API-Schlüssel)"
+
+# ai
 #: src/pages/club-settings.tsx
 msgid "Time zone"
 msgstr "Zeitzone"
@@ -10918,6 +10963,11 @@ msgstr "von {byName}"
 #: modules/duties/app/helpers.tsx
 msgid "As soon as a team of your child or your own team uses the helper plan, you can sign up here for duties at games and events."
 msgstr "Sobald eine Mannschaft deines Kindes oder deine Mannschaft den Helferplan nutzt, kannst du dich hier für Dienste bei Spielen und Terminen eintragen."
+
+# ai
+#: worker/auth/owner.ts
+msgid "Only the owner of the installation changes this."
+msgstr "Das ändert nur der Inhaber der Installation."
 
 #: worker/domain/calendar.ts
 msgid "Task {label} · {game} · for {child}"
@@ -11409,6 +11459,11 @@ msgstr "Schreib die erste Nachricht an die {teamName}."
 msgid "Current season: <0>{seasonName}</0>, {seasonFrom} to {seasonTo}"
 msgstr "Aktuelle Saison: <0>{seasonName}</0>, {seasonFrom} bis {seasonTo}"
 
+# ai
+#: worker/domain/settings-notice.ts
+msgid "{name}: SMS settings changed"
+msgstr "{name}: SMS-Einstellungen geändert"
+
 #: src/pages/club-settings.tsx
 msgid "Remove logo"
 msgstr "Logo entfernen"
@@ -11586,6 +11641,11 @@ msgstr "Elternlink für ein Kind: Trainer erstellen ihn beim Spieler (Admins auc
 #: modules/carpools/worker/routes.ts
 msgid "Looking for a lift for {name}: {game} (entered by {coach})."
 msgstr "Für {name} wird eine Mitfahrgelegenheit gesucht: {game} (eingetragen von {coach})."
+
+# ai
+#: src/pages/audit.tsx
+msgid "{who} switched off sending e-mails"
+msgstr "{who} hat den E-Mail-Versand ausgeschaltet"
 
 # ai
 #: src/player-import.tsx
@@ -12120,6 +12180,11 @@ msgstr "Aushilfe-Anfragen beantworten {name}"
 msgid "Your language"
 msgstr "Deine Sprache"
 
+# ai
+#: worker/domain/settings-notice.ts
+msgid "{by} has just changed how the {name} app sends e-mails. Sign-in codes go out this way."
+msgstr "{by} hat gerade geändert, wie die App von {name} E-Mails verschickt. Auf diesem Weg gehen die Anmeldecodes hinaus."
+
 #: modules/duties/app/admin.tsx
 #: modules/duties/app/help.ts
 msgid "Needs prior knowledge"
@@ -12144,6 +12209,11 @@ msgstr "Benachrichtigungen für {firstName}"
 #: worker/domain/email-login.ts
 msgid "{code} is your sign-in code for {app}"
 msgstr "{code} ist dein Anmeldecode für {app}"
+
+# ai
+#: src/pages/join.tsx
+msgid "Your previous passkeys and sessions will be signed out, and the e-mail address and mobile number of your access are removed. You can enter a new address here. If you subscribed to the calendar, subscribe to it again in your profile afterwards."
+msgstr "Deine bisherigen Passkeys und Anmeldungen werden dabei abgemeldet, und die E-Mail-Adresse und Handynummer deines Zugangs werden entfernt. Du kannst hier eine neue Adresse eingeben. Hast du den Kalender abonniert, abonniere ihn danach in deinem Profil neu."
 
 #: worker/routes/teams.ts
 msgid "A team or group with this name already exists."
@@ -12939,11 +13009,6 @@ msgid "{who} deleted {label}"
 msgstr "{who} hat {label} gelöscht"
 
 # ai
-#: src/pages/admin.tsx
-msgid "For example when it may not be the person's own. A new one can be entered when the link is opened."
-msgstr "Zum Beispiel, wenn sie vielleicht nicht die eigene der Person ist. Beim Öffnen des Links kann eine neue eingetragen werden."
-
-# ai
 #: modules/polls/app/pages.tsx
 msgid "Vote saved."
 msgstr "Stimme gespeichert."
@@ -13322,6 +13387,11 @@ msgstr "Falls du noch keinen Zugang hast oder dein Gerät gewechselt hast, bekom
 #: modules/polls/module.ts
 msgid "Polls (new poll, reminder before the end)"
 msgstr "Umfragen (neue Umfrage, Erinnerung vor dem Ende)"
+
+# ai
+#: src/pages/audit.tsx
+msgid "{who} changed the e-mail settings: own server {server}"
+msgstr "{who} hat die E-Mail-Einstellungen geändert: eigener Server {server}"
 
 #: src/pages/squad.tsx
 msgid "Publish an empty squad?"
@@ -14682,10 +14752,6 @@ msgstr "Aushilfe-Anfrage der {team}: angenommen"
 #: src/pages/event.tsx
 msgid "Pending"
 msgstr "Offen"
-
-#: src/pages/join.tsx
-msgid "Your previous passkeys and sessions will be signed out."
-msgstr "Deine bisherigen Passkeys und Anmeldungen werden dabei abgemeldet."
 
 #: src/pages/season.tsx
 msgid "Season created, age classes taken over."
@@ -16407,6 +16473,8 @@ msgstr "Absagen und informieren"
 
 #: modules/duties/worker/notify.ts
 #: worker/domain/email-login.ts
+#: worker/domain/settings-notice.ts
+#: worker/domain/settings-notice.ts
 #: worker/routes/join.ts
 msgid "Hello,"
 msgstr "Hallo,"
@@ -16512,6 +16580,12 @@ msgstr "Im Kader auf <0>Hinzufügen → Aus anderer Mannschaft</0> und die Perso
 #: src/pages/plans.tsx
 msgid "Regular"
 msgstr "Regulär"
+
+# ai
+#: modules/sms/app/settings.tsx
+#: src/pages/mail-settings.tsx
+msgid "Sign-in codes go out this way, so only the owner of the installation changes these settings."
+msgstr "Auf diesem Weg gehen die Anmeldecodes hinaus, deshalb ändert nur der Inhaber der Installation diese Einstellungen."
 
 #: src/respond.tsx
 msgid "Help request from {team}: turned down"
@@ -17480,6 +17554,11 @@ msgstr "Spielplan als Tabelle"
 #: worker/routes/games.ts
 msgid "The schedule could not be processed."
 msgstr "Der Spielplan konnte nicht verarbeitet werden."
+
+# ai
+#: worker/auth/access-links.ts
+msgid "{firstName} is also part of {names}. A new access for an existing account is created here by an admin, because other coaches are responsible for {firstName} too."
+msgstr "{firstName} ist auch in {names}. Einen neuen Zugang für ein bestehendes Konto richtet hier ein Admin ein, weil auch andere Trainer für {firstName} zuständig sind."
 
 # ai
 #: modules/polls/worker/routes.ts

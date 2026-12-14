@@ -226,9 +226,12 @@ export function JoinPage() {
             {info.revokeExisting ? (
               <Notice kind="yellow">
                 {info.clearEmail ? (
-                  <Trans>Your previous passkeys and sessions will be signed out, and the e-mail address of your access is removed. You can enter a new one here.</Trans>
+                  <Trans>
+                    Your previous passkeys and sessions will be signed out, and the e-mail address and mobile number of your access are removed. You can enter a
+                    new address here. If you subscribed to the calendar, subscribe to it again in your profile afterwards.
+                  </Trans>
                 ) : (
-                  <Trans>Your previous passkeys and sessions will be signed out.</Trans>
+                  <Trans>Your previous passkeys and sessions will be signed out. If you subscribed to the calendar, subscribe to it again in your profile afterwards.</Trans>
                 )}
               </Notice>
             ) : null}

@@ -31,7 +31,7 @@ describe("Betreuer", () => {
     expect((await api(`/teams/${wd}/staff`, { cookie: await loginAs(kim), body: { firstName: "X" } })).status).toBe(403);
     const pia = await addStaff();
     const detail = (await api(`/teams/${wd}`, { cookie: coachCookie })).body;
-    expect(detail.staff).toEqual([{ person: { id: pia, firstName: "Pia", lastName: "Physio" }, hasAccount: false, hasPush: false }]);
+    expect(detail.staff).toEqual([{ person: { id: pia, firstName: "Pia", lastName: "Physio" }, hasAccount: false, hasPush: false, adminCreatesLink: null }]);
     expect(detail.players.map((p: { person: { id: number } }) => p.person.id)).toEqual([kim]);
     expect((await api(`/teams/${wd}/members/${pia}?role=staff`, { method: "DELETE", cookie: coachCookie })).status).toBe(200);
     expect((await api(`/teams/${wd}`, { cookie: coachCookie })).body.staff).toEqual([]);

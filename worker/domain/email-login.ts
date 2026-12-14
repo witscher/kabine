@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 // Sign-in by e-mail: one-time code and link. The passkey remains the most secure
 // option; e-mail is the way for devices without a passkey and for recovery.
 import { loadClub } from "./club";
-import { deliver, MailNotConfigured } from "./mail";
+import { deliver, MailNotConfigured, type MailSettings } from "./mail";
 import { sendText } from "./texts";
 import { z } from "zod";
 import { hmacB64url, randomToken, safeEqual, sha256Hex } from "../lib/crypto";
@@ -40,9 +40,9 @@ export interface MailMessage {
 
 /** Sending through the club's mail settings (domain/mail.ts). An object so tests can replace it. */
 export const mailer = {
-  async send(env: Env, msg: MailMessage): Promise<void> {
+  async send(env: Env, msg: MailMessage, via?: MailSettings): Promise<void> {
     try {
-      await deliver(env, msg);
+      await deliver(env, msg, via);
     } catch (err) {
       // Test installations may run without mail. Logs are kept, so they get neither the text (codes, feedback,
       // names) nor the address, only the subject and a short hash of the recipient.

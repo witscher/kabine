@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { type AppEnv, intParam, requireActor } from "../app";
 import { type Actor, parentsInCharge, requireAdmin } from "../auth/actor";
+import { assertMayReplaceAccess } from "../auth/access-links";
 import { assertNotProtected, assertNotStaffUnlessAdmin } from "../auth/owner";
 import { relyingParty } from "../auth/webauthn";
 import { syncAutoSquads } from "../domain/auto-squad";
@@ -11,13 +12,13 @@ import { childAccountAllowed } from "../domain/child-limits";
 import { createInvite, inviteUrl } from "../domain/invites";
 import { syncAutoGroups } from "../domain/groups";
 import { all, first, list, run, stmt } from "../lib/db";
-import { badRequest, conflict, forbidden, notFound, parse, readJson } from "../lib/http";
+import { badRequest, conflict, forbidden, lineText, notFound, parse, readJson } from "../lib/http";
 import { utcIso } from "../lib/time";
 import { audit, auditStmt, personName } from "../domain/audit";
 
 export const personRoutes = new Hono<AppEnv>();
 
-const nameField = z.string().trim().min(1, { error: () => t`Please enter a name.` }).max(50, { error: () => t`The name is too long.` });
+const nameField = lineText().min(1, { error: () => t`Please enter a name.` }).max(50, { error: () => t`The name is too long.` });
 
 /**
  * Coaches manage players, stand-ins and staff of their teams and the players' parents.
@@ -187,9 +188,9 @@ personRoutes.post("/persons/:id/personal-link", async (c) => {
   const { clearEmail } = parse(z.object({ clearEmail: z.boolean().optional() }), await readJson(c.req.raw).catch(() => ({})));
   // The address is the person's own way in: only an admin has a link remove it (e.g. when it may be someone else's)
   if (clearEmail && !actor.isAdmin) throw forbidden(t`Only an admin removes the e-mail address of an access.`);
-  const target = await first<{ is_admin: number; coach: number }>(
+  const target = await first<{ first_name: string; is_admin: number; coach: number }>(
     c.env.DB,
-    `SELECT is_admin, EXISTS (SELECT 1 FROM team_memberships WHERE person_id = persons.id AND role = 'coach') AS coach
+    `SELECT first_name, is_admin, EXISTS (SELECT 1 FROM team_memberships WHERE person_id = persons.id AND role = 'coach') AS coach
        FROM persons WHERE id = ? AND is_former = 0`,
     personId,
   );
@@ -199,7 +200,11 @@ personRoutes.post("/persons/:id/personal-link", async (c) => {
   if ((target.is_admin || target.coach) && !actor.isAdmin) throw forbidden(t`Access of coaches and admins is managed by an admin.`);
   // Parents set up their child's access themselves if they are involved in the child's team
   const asParent = !target.is_admin && !target.coach && actor.children.some((ch) => ch.id === personId) && parentsInCharge(actor, personId);
-  if (!target.is_admin && !target.coach && !asParent) await requireManagePerson(c.env.DB, actor, personId);
+  if (!target.is_admin && !target.coach && !asParent) {
+    await requireManagePerson(c.env.DB, actor, personId);
+    // An existing access only from a coach who is responsible for the person alone, otherwise from an admin
+    await assertMayReplaceAccess(c.env.DB, actor, { id: personId, firstName: target.first_name });
+  }
   // No access for children whose teams allow none (children in the app); an admin can still restore one
   if (!actor.isAdmin && !(await childAccountAllowed(c.env.DB, personId))) {
     throw conflict(t`Children in this team have no own access. The parents use the app for their child.`, "no_child_account");

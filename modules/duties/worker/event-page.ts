@@ -34,7 +34,9 @@ export async function dutyEventDetail(db: D1Database, actor: Actor, event: Event
   const childIds = new Set(actor.children.map((ch) => ch.id));
   const own = entries.some((x) => x.person_id === actor.personId || (x.child_id != null && childIds.has(x.child_id)));
   const visible =
-    canManage || own || (row.duty_hidden !== 1 && (club || (await helperTeams(db, actor, types)).some((ht) => teamIds.includes(ht.teamId))));
+    canManage ||
+    own ||
+    (row.duty_hidden !== 1 && (club || (await helperTeams(db, actor, types)).some((ht) => !ht.organizedOnly && teamIds.includes(ht.teamId))));
   if (!visible) return null;
   if (!past) return { helperNotes: notes, past: null };
   const skills = await loadSkills(db, actor);

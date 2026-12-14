@@ -25,7 +25,7 @@ import {
 } from "../domain/events";
 import { ATTENDANCE_MARKS, type AttendanceMark, defaultMark, unexcusedAllowed } from "../../shared/attendance";
 import { attendanceSync } from "../domain/attendance";
-import { dutyManagers, loadDutyTypes, loadHelpersNeeded, loadMyDuties, mayManageDuties, SHORT_NAME_SQL } from "../domain/duties";
+import { CREATOR_IN_CHARGE_SQL, dutyManagers, loadDutyTypes, loadHelpersNeeded, loadMyDuties, mayManageDuties, SHORT_NAME_SQL } from "../domain/duties";
 import { notifyDutyHubs } from "../duties/hub";
 import { loadCoachHints } from "../domain/coach-hints";
 import { loadEventPage } from "../domain/event-page";
@@ -37,7 +37,7 @@ import { areYouComing, eventLabel, guardianAccounts, notifyCoaches, notifyPerson
 import { all, first, list, run, stmt } from "../lib/db";
 import { moduleEventChanged, moduleEventDetail, moduleEventSummaries, moduleParticipantsLeft } from "../modules";
 import type { EventChange } from "../module-api";
-import { badRequest, conflict, forbidden, notFound, parse, readJson } from "../lib/http";
+import { badRequest, conflict, forbidden, lineText, notFound, parse, readJson } from "../lib/http";
 import { addDays, isDate, isLocalDateTime, isTime, localToInstant, nowLocal, todayLocal, utcIso } from "../lib/time";
 import { audit, auditEvent, auditStmt } from "../domain/audit";
 
@@ -155,7 +155,8 @@ eventRoutes.get("/events/:id", async (c) => {
     event.kind === "game" ? loadLeagueTable(c.env.DB, detail.teams.map((t) => t.id)) : null,
     elsewhereSameDay(c.env.DB, event, ctx, detail.canManage),
   ]);
-  const organizing = !!info.organizers && (info.organizers.creator?.id === actor.personId || info.organizers.people.some((p) => p.id === actor.personId));
+  const { creatorInCharge, ...infoView } = info;
+  const organizing = !!info.organizers && (creatorInCharge === actor.personId || info.organizers.people.some((p) => p.id === actor.personId));
   // Organisers without coach rights see who comes: with optional attendance who said yes, with registration per family the
   // families with their number (docs/dev/decisions.md, Special events: attendance modes). Never reasons.
   const forOrganizer = organizing && !detail.canManage;
@@ -163,7 +164,7 @@ eventRoutes.get("/events/:id", async (c) => {
   const optionalYes = forOrganizer && detail.optionalAttendance ? optionalYesNames(event, ctx) : null;
   // Outcome word at the result only where the league has a table
   const game = detail.game ? { ...detail.game, inTable: !!standings } : null;
-  return c.json({ ...detail, game, families, optionalYes, ...info, organizing, modules, leaders: leaderEntries(leaders, event, ctx, actor, detail.canManage, now), standings, elsewhere });
+  return c.json({ ...detail, game, families, optionalYes, ...infoView, organizing, modules, leaders: leaderEntries(leaders, event, ctx, actor, detail.canManage, now), standings, elsewhere });
 });
 
 /** Coaches and admins: where the event's players take part the same day in other teams and groups (without reasons). */
@@ -187,14 +188,24 @@ async function organizerInfo(db: D1Database, actor: Actor, eventId: number, kind
   const dutyManage = (teamIds.length > 0 || (clubWide && kind === "special")) && (kind === "game" || kind === "special") && mayManageDuties(actor, teamIds, managers);
   if (kind !== "special") return { dutyManage, organizers: null };
   const [creator, people] = await Promise.all([
-    first<{ id: number; name: string }>(db, `SELECT p.id, ${SHORT_NAME_SQL("p")} AS name FROM events e JOIN persons p ON p.id = e.created_by WHERE e.id = ?`, eventId),
+    first<{ id: number; name: string; in_charge: number }>(
+      db,
+      `SELECT p.id, ${SHORT_NAME_SQL("p")} AS name, ${CREATOR_IN_CHARGE_SQL("e")} AS in_charge FROM events e JOIN persons p ON p.id = e.created_by WHERE e.id = ?`,
+      eventId,
+    ),
     all<{ id: number; name: string }>(
       db,
       `SELECT p.id, ${SHORT_NAME_SQL("p")} AS name FROM event_organizers o JOIN persons p ON p.id = o.person_id WHERE o.event_id = ? ORDER BY p.first_name, p.last_name`,
       eventId,
     ),
   ]);
-  return { dutyManage, organizers: { creator: creator ?? null, people, editable: mayEditOrganizers(actor, teamIds, creator?.id ?? null) } };
+  // The creator stays named; the rights end with the role (CREATOR_IN_CHARGE_SQL)
+  const creatorInCharge = creator?.in_charge === 1 ? creator.id : null;
+  return {
+    dutyManage,
+    organizers: { creator: creator ? { id: creator.id, name: creator.name } : null, people, editable: mayEditOrganizers(actor, teamIds, creatorInCharge) },
+    creatorInCharge,
+  };
 }
 
 /** Who changes organisers: coaches of the teams, admins and the creator. */
@@ -203,16 +214,16 @@ function mayEditOrganizers(actor: Actor, teamIds: number[], creatorId: number | 
 }
 
 async function organizerEvent(db: D1Database, actor: Actor, eventId: number) {
-  const e = await first<{ id: number; kind: string; title: string | null; created_by: number | null; team_ids: string }>(
+  const e = await first<{ id: number; kind: string; title: string | null; created_by: number | null; in_charge: number; team_ids: string }>(
     db,
-    `SELECT e.id, e.kind, e.title, e.created_by,
+    `SELECT e.id, e.kind, e.title, e.created_by, ${CREATOR_IN_CHARGE_SQL("e")} AS in_charge,
             (SELECT json_group_array(team_id) FROM (SELECT et.team_id FROM event_teams et WHERE et.event_id = e.id ORDER BY et.team_id)) AS team_ids
        FROM events e WHERE e.id = ?`,
     eventId,
   );
   if (!e || e.kind !== "special") throw notFound(t`Only special events have organisers.`);
   const teamIds = JSON.parse(e.team_ids) as number[];
-  if (!mayEditOrganizers(actor, teamIds, e.created_by)) throw forbidden(t`Organisers are changed by coaches, admins and whoever created the event.`);
+  if (!mayEditOrganizers(actor, teamIds, e.in_charge === 1 ? e.created_by : null)) throw forbidden(t`Organisers are changed by coaches, admins and whoever created the event.`);
   return { ...e, teamIds };
 }
 
@@ -713,7 +724,7 @@ eventRoutes.post("/events/:id/uncancel", async (c) => {
 });
 
 const updateSchema = z.object({
-  title: z.string().trim().min(1).max(80).optional(),
+  title: lineText().min(1).max(80).optional(),
   startsAt: z.string().refine(isLocalDateTime, { error: () => t`Invalid time` }).optional(),
   endsAt: z.string().refine(isLocalDateTime, { error: () => t`Invalid time` }).nullable().optional(),
   locationId: z.number().int().positive().nullable().optional(),
@@ -928,7 +939,7 @@ eventRoutes.post("/events/:id/remind", async (c) => {
 // Special events -----------------------------------------------------------------
 
 const specialSchema = z.object({
-  title: z.string().trim().min(1, { error: () => t`Please enter a title.` }).max(80),
+  title: lineText().min(1, { error: () => t`Please enter a title.` }).max(80),
   startsAt: z.string().refine(isLocalDateTime, { error: () => t`Invalid start` }),
   endsAt: z.string().refine(isLocalDateTime, { error: () => t`Invalid end` }).nullable().optional(),
   locationId: z.number().int().positive().nullable().optional(),
