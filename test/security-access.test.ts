@@ -6,7 +6,8 @@ import { DEFAULT_MODULES } from "../shared/modules";
 import { saveClub } from "../worker/domain/club";
 import { type MailMessage, mailer } from "../worker/domain/email-login";
 import type { MailSettings } from "../worker/domain/mail";
-import { api, exec, freshDb, guardian, loginAs, member, one, person, rows, season, team } from "./helpers";
+import { addDays, todayLocal } from "../worker/lib/time";
+import { api, eventIn, exec, freshDb, guardian, loginAs, member, one, person, rows, season, team } from "./helpers";
 
 let wd: number;
 let wc: number;
@@ -175,5 +176,87 @@ describe("3 (extended): a personal link on an existing access", () => {
     const cleared = await api(`/persons/${lina}/personal-link`, { cookie: admin, body: { clearEmail: true } });
     await redeem(String(cleared.body.url).split("#")[1]!, "lina.neu@example.org");
     expect(await state()).toEqual({ phone: null, verified: 0, calendars: 0, sms: 0 });
+  });
+});
+
+describe("24: creator rights end with the role", () => {
+  const day = addDays(todayLocal(), 30);
+  const special = (teamIds: number[]) => ({
+    title: "Saisonabschluss",
+    startsAt: `${day}T15:00`,
+    endsAt: `${day}T19:00`,
+    teamIds,
+    duties: [{ newTypeName: "Grill", startsAt: `${day}T15:00`, endsAt: `${day}T17:00`, slots: 2 }],
+  });
+
+  it("special events: the former coach no longer manages duties or organisers", async () => {
+    const created = await api("/events", { cookie: coachDCookie, body: special([wd]) });
+    expect(created.status).toBe(201);
+    const eventId = created.body.id;
+    const before = await api(`/events/${eventId}`, { cookie: coachDCookie });
+    expect(before.body).toMatchObject({ dutyManage: true, organizing: true });
+    expect(before.body.organizers.editable).toBe(true);
+
+    // Doris hands the team over and stays in the club as a mother of a player
+    const kid = await person("Kira", { lastName: "Dach" });
+    await member(kid, wd);
+    await guardian(coachD, kid);
+    await exec("DELETE FROM team_memberships WHERE person_id = ? AND role = 'coach'", coachD);
+    const cookie = await loginAs(coachD);
+    const after = await api(`/events/${eventId}`, { cookie });
+    expect(after.status).toBe(200);
+    expect(after.body).toMatchObject({ dutyManage: false, organizing: false, canManage: false });
+    expect(after.body.organizers).toMatchObject({ creator: { id: coachD, name: "Doris D." }, editable: false });
+    expect(after.body.creatorInCharge).toBeUndefined();
+    const blockId = (await one<{ id: number }>("SELECT id FROM event_duties WHERE event_id = ?", eventId)).id;
+    expect((await api(`/duties/blocks/${blockId}`, { method: "PATCH", cookie, body: { slots: 3 } })).status).toBe(403);
+    expect((await api("/duties", { cookie, body: { blockId, manualName: "Opa Otto" } })).status).toBe(403);
+    expect((await api(`/events/${eventId}/organizers`, { cookie, body: { personId: coachC } })).status).toBe(403);
+    expect((await api("/duties/team-options", { cookie })).status).toBe(403);
+  });
+
+  it("polls: the former coach no longer manages or edits them", async () => {
+    await saveClub(env.DB, { modules: { ...DEFAULT_MODULES, polls: true } });
+    const body = { teamId: wd, kind: "choice", title: "Wohin?", whoPlayers: true, endsAt: `${day}T20:00`, options: [{ label: "A" }, { label: "B" }] };
+    const id = (await api("/polls", { cookie: coachDCookie, body })).body.id;
+    expect((await api(`/polls/${id}`, { cookie: coachDCookie })).body).toMatchObject({ canManage: true, canEdit: true });
+    await exec("DELETE FROM team_memberships WHERE person_id = ? AND role = 'coach'", coachD);
+    const cookie = await loginAs(coachD);
+    expect((await api(`/polls/${id}`, { cookie })).status).toBe(404);
+    expect((await api(`/polls/${id}`, { method: "PATCH", cookie, body })).status).not.toBe(200);
+    expect((await api(`/polls/${id}/close`, { cookie, body: {} })).status).not.toBe(200);
+    expect((await api("/polls", { cookie })).body.polls).toEqual([]);
+  });
+});
+
+describe("25: organisers of a special event see that event, not the team's helper plan", () => {
+  it("only the events they organise, no game duties, no top helpers", async () => {
+    await exec("UPDATE teams SET helper_plan = 1 WHERE id = ?", wd);
+    const day = addDays(todayLocal(), 30);
+    const special = (title: string) => ({
+      title,
+      startsAt: `${day}T15:00`,
+      teamIds: [wd],
+      duties: [{ newTypeName: "Grill", startsAt: `${day}T15:00`, endsAt: `${day}T17:00`, slots: 2 }],
+    });
+    const party = (await api("/events", { cookie: coachDCookie, body: special("Sommerfest") })).body.id;
+    const other = (await api("/events", { cookie: coachDCookie, body: special("Weihnachtsfeier") })).body.id;
+    const game = await eventIn(wd, 5, { kind: "game", time: "14:00" });
+    await exec("UPDATE events SET external_ref = 'h4a:g1', is_home = 1, home_team = 'SV Musterstadt', guest_team = 'SG Gegner' WHERE id = ?", game);
+
+    // Olga is a full member from another team and organises the summer party
+    const olga = await person("Olga", { lastName: "Orga" });
+    await member(olga, wc);
+    await exec("INSERT INTO club_members (person_id) VALUES (?)", olga);
+    const olgaCookie = await loginAs(olga);
+    expect((await api(`/events/${party}/organizers`, { cookie: coachDCookie, body: { personId: olga } })).status).toBe(201);
+
+    const list = await api(`/duties?teamId=${wd}`, { cookie: olgaCookie });
+    expect(list.status).toBe(200);
+    expect(list.body.games.map((g: any) => g.id)).toEqual([party]);
+    expect((await api(`/duties/teams/${wd}/top`, { cookie: olgaCookie })).status).toBe(403);
+    // The coach sees the whole plan as before
+    const coachList = await api(`/duties?teamId=${wd}`, { cookie: coachDCookie });
+    expect(coachList.body.games.map((g: any) => g.id).sort()).toEqual([party, other, game].sort());
   });
 });

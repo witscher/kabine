@@ -63,14 +63,17 @@ export function isOpen(p: Pick<PollRow, "closed_at" | "ends_at">, now = nowLocal
   return !p.closed_at && p.ends_at > now;
 }
 
-/** Creator, coaches of the team or group and admins manage a poll and always see the result. */
+/**
+ * Coaches of the team or group and admins manage a poll and always see the result. The creator is one of them: a
+ * coach of the team, or an admin for a club poll. Creator rights end with that role.
+ */
 export function canManagePoll(actor: Actor, p: Pick<PollRow, "team_id" | "created_by">): boolean {
-  return actor.isAdmin || p.created_by === actor.personId || (p.team_id != null && actor.coachTeamIds.includes(p.team_id));
+  return actor.isAdmin || (p.team_id != null && actor.coachTeamIds.includes(p.team_id));
 }
 
-/** Editing everything, product photos and "paid": the creator, admins as fallback. */
-export function canEditPoll(actor: Actor, p: Pick<PollRow, "created_by">): boolean {
-  return actor.isAdmin || p.created_by === actor.personId;
+/** Editing everything, product photos and "paid": the creator while still coach of the team, admins as fallback. */
+export function canEditPoll(actor: Actor, p: Pick<PollRow, "team_id" | "created_by">): boolean {
+  return actor.isAdmin || (p.created_by === actor.personId && p.team_id != null && actor.coachTeamIds.includes(p.team_id));
 }
 
 export async function loadPoll(db: D1Database, id: number): Promise<PollRow | null> {
@@ -510,12 +513,12 @@ export async function listPolls(db: D1Database, actor: Actor, filter: { teamId?:
               WHERE pv.poll_id = p.id AND pv.person_id = ?1 AND pv.can_vote = 1
                 AND NOT EXISTS (SELECT 1 FROM poll_ballots b WHERE b.poll_id = p.id AND b.unit_id = pv.unit_id)) AS open_units,
             -- The counts read every voter of the poll: only for managers, only they see them in the list
-            CASE WHEN ?2 = 1 OR p.created_by = ?1 OR p.team_id IN (SELECT value FROM json_each(?3)) THEN
+            CASE WHEN ?2 = 1 OR p.team_id IN (SELECT value FROM json_each(?3)) THEN
               (SELECT COUNT(*) FROM poll_ballots b WHERE b.poll_id = p.id AND b.unit_id IN (SELECT unit_id FROM poll_voters WHERE poll_id = p.id)) END AS voted,
-            CASE WHEN ?2 = 1 OR p.created_by = ?1 OR p.team_id IN (SELECT value FROM json_each(?3)) THEN
+            CASE WHEN ?2 = 1 OR p.team_id IN (SELECT value FROM json_each(?3)) THEN
               (SELECT COUNT(DISTINCT unit_id) FROM poll_voters WHERE poll_id = p.id) END AS total
        FROM polls p LEFT JOIN teams t ON t.id = p.team_id
-      WHERE (?2 = 1 OR p.created_by = ?1
+      WHERE (?2 = 1
              OR p.team_id IN (SELECT value FROM json_each(?3))
              OR p.id IN (SELECT poll_id FROM poll_voters WHERE person_id = ?1 AND can_vote = 1))
         AND (?4 = 0 OR p.team_id IS ?5)

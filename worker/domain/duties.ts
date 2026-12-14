@@ -282,7 +282,7 @@ export async function helperTeams(db: D1Database, actor: Actor, types?: Map<numb
       `SELECT DISTINCT et.team_id FROM events e JOIN event_teams et ON et.event_id = e.id
         WHERE e.kind = 'special' AND e.starts_at >= date('now', '-1 day')
           AND EXISTS (SELECT 1 FROM event_duties ed WHERE ed.event_id = e.id)
-          AND (e.created_by = ?1 OR EXISTS (SELECT 1 FROM event_organizers o WHERE o.event_id = e.id AND o.person_id = ?1))`,
+          AND ((e.created_by = ?1 AND ${CREATOR_IN_CHARGE_SQL("e")}) OR EXISTS (SELECT 1 FROM event_organizers o WHERE o.event_id = e.id AND o.person_id = ?1))`,
       actor.personId,
     ),
   ]);
@@ -341,14 +341,24 @@ export async function isClubMember(db: D1Database, personId: number): Promise<bo
   return !!(await first(db, "SELECT 1 AS ok FROM club_members WHERE person_id = ?", personId));
 }
 
-/** Creator and organisers per special event (they manage the helper duties). */
+/**
+ * SQL: the creator of event e (alias) still holds creator rights: as coach or lead of one of its teams, or as admin
+ * (club events). They end with the role; organisers are named one by one and keep theirs.
+ */
+export const CREATOR_IN_CHARGE_SQL = (e: string) =>
+  `(EXISTS (SELECT 1 FROM persons cp WHERE cp.id = ${e}.created_by AND cp.is_admin = 1 AND cp.is_former = 0)
+    OR EXISTS (SELECT 1 FROM event_teams cet JOIN team_memberships ctm ON ctm.team_id = cet.team_id AND ctm.person_id = ${e}.created_by AND ctm.role = 'coach'
+                WHERE cet.event_id = ${e}.id))`;
+
+/** Creator (while in charge) and organisers per special event (they manage the helper duties). */
 export async function dutyManagers(db: D1Database, eventIds: number[]): Promise<Map<number, Set<number>>> {
   const out = new Map<number, Set<number>>();
   if (!eventIds.length) return out;
   const ids = JSON.stringify(eventIds);
   const rows = await all<{ event_id: number; person_id: number }>(
     db,
-    `SELECT id AS event_id, created_by AS person_id FROM events WHERE id IN (SELECT value FROM json_each(?1)) AND created_by IS NOT NULL
+    `SELECT e.id AS event_id, e.created_by AS person_id FROM events e
+      WHERE e.id IN (SELECT value FROM json_each(?1)) AND e.created_by IS NOT NULL AND ${CREATOR_IN_CHARGE_SQL("e")}
      UNION SELECT event_id, person_id FROM event_organizers WHERE event_id IN (SELECT value FROM json_each(?1))`,
     ids,
   );

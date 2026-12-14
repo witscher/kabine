@@ -13,6 +13,7 @@
 import { plural, t } from "@lingui/core/macro";
 import {
   adultBirthYearMax,
+  CREATOR_IN_CHARGE_SQL,
   type DutyType,
   ensureEventDuties,
   HELPER_COLUMNS,
@@ -473,12 +474,13 @@ async function openSlotsToCoaches(env: Env, today: string, days: 5 | 2, types: M
         WHERE tm.team_id = ? AND tm.role = 'coach'`,
       g.team_id,
     );
-    // For special events also the creator and organisers
+    // For special events also the creator (while in charge) and organisers
     const organizers = await all<{ account_id: number }>(
       env.DB,
       `SELECT a.id AS account_id FROM accounts a
         WHERE a.disabled_at IS NULL
-          AND a.person_id IN (SELECT created_by FROM events WHERE id = ?1 AND kind = 'special' UNION SELECT person_id FROM event_organizers WHERE event_id = ?1)`,
+          AND a.person_id IN (SELECT e.created_by FROM events e WHERE e.id = ?1 AND e.kind = 'special' AND ${CREATOR_IN_CHARGE_SQL("e")}
+                              UNION SELECT person_id FROM event_organizers WHERE event_id = ?1)`,
       g.id,
     );
     const targets = new Set([...coaches, ...organizers].map((c) => c.account_id));

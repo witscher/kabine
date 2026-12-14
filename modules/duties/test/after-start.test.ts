@@ -74,7 +74,8 @@ describe("adding helpers after the start", () => {
     const olga = await person("Olga", { lastName: "Ort" });
     await member(olga, ma);
     const event = await eventIn(ma, -20, { kind: "special", title: "Club party" });
-    await exec("UPDATE events SET created_by = ? WHERE id = ?", olga, event);
+    // An organiser (creators are coaches or admins, whose rights end with the role: docs/dev/security.md)
+    await exec("INSERT INTO event_organizers (event_id, person_id) VALUES (?, ?)", event, olga);
     const olgaCookie = await loginAs(olga);
     const day = (await one<{ d: string }>("SELECT substr(starts_at, 1, 10) AS d FROM events WHERE id = ?", event)).d;
     const block = await api(`/duties/events/${event}/blocks`, { cookie: olgaCookie, body: { newTypeName: "Setup", startsAt: `${day}T10:00`, endsAt: `${day}T12:00`, slots: 2 } });
