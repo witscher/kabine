@@ -447,3 +447,14 @@ Ported from the original club app (upstream 2026-12-09). A forgotten team could 
 
 Ported from the original club app (upstream 2026-12-07, replacing 2026-11-28, which Kabine had not ported). The event list always shows every game of the followed teams, away ones too; the switch, now "Notifications and calendar only for home games", filters the push and the calendar feed. Fans see the games only after switching on the star anyway, and an away game that appears only at kick-off felt inconsistent. The stored setting (`fan_home_only`) keeps its meaning for push and calendar, so nothing migrates.
 
+
+## Bug hunt fixes in the backend (December 2026)
+
+Fixes from an internal bug hunt that users only notice because the bug is gone. Where the fix had a choice:
+
+- **One-time notifications stay keyed as before** (`duty_notifications`, kind and ref with event, duty or account ids). Instead of putting the event's start into the key, which would send every reminder again once after the update and again after every move, a claim (`claimOnce` in `worker/domain/notify.ts`) counts only if it is younger than the event or duty it is about: an older mark with the same id belongs to a deleted one. Carpool offers and requests use `AUTOINCREMENT`, so `carpool-match` needs no check. The season change empties the marks (except the daily `stats_remind`), the daily cleanup deletes them after 90 days (no reminder looks further ahead than a few days) and qualification links 30 days after they expired or were withdrawn (until then the link still says "expired" or "withdrawn").
+- **Reminders after a move** (`afterMoveStatements` in `worker/domain/reminders.ts`): a reminder sent before the reminder window of the new start opened goes again in that window; one sent within it (a move by half an hour after the reminder) is not repeated. A game moved by the schedule after its date also loses the attendance record of the old date while the new date is ahead.
+- **Push retries per device:** a failed device no longer retries the whole queue message; the retry is a new message with `subscriptionIds` and `attempt` (at most three attempts, as before).
+- **Chat authors with a reused person id:** connecting resets `is_former`. If the author row belonged to a deleted person ("Gelöschte Person"), that person's messages first move to an author of their own with the negative id, so they never show the new person's name.
+- **Restore:** one person of the installation stands for one person of the export; namesakes of the export are never merged, also not across chunks.
+- **Uncancelled trainings** follow their plan again only if the plan still wants exactly that training (time, hall, teams); a training moved by hand before it was cancelled stays detached.
