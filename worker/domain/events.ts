@@ -651,7 +651,7 @@ export function shortGameTitle(e: EventRow, teams: (TeamRef & { level?: number |
   return e.is_home === 1 ? `${own} – ${e.guest_team ?? t`Opponent`}` : `${e.home_team ?? t`Opponent`} – ${own}`;
 }
 
-export function eventTitle(e: EventRow, teams: TeamRef[]): string {
+export function eventTitle(e: Pick<EventRow, "kind" | "title" | "is_home" | "home_team" | "guest_team">, teams: TeamRef[]): string {
   if (e.kind === "game") {
     const own = `${ownClubAbbr()} ${teams[0]?.name ?? ""}`.trim();
     const host = matchdayHost({ home: e.home_team ?? "", guest: e.guest_team ?? "" });

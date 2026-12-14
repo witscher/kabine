@@ -3,6 +3,7 @@
 import { t } from "@lingui/core/macro";
 import type { EventSummary, MyParticipation } from "../../shared/types";
 import { timeZone } from "../lib/time";
+import { isMatchdayName } from "./fixtures";
 
 export interface CalendarItem {
   uid: string;
@@ -77,6 +78,11 @@ function localStamp(local: string): string {
   return `${local.slice(0, 4)}${local.slice(5, 7)}${local.slice(8, 10)}T${local.slice(11, 13)}${local.slice(14, 16)}00`;
 }
 
+/** Local wall-clock time plus minutes: the end of an entry as the app shows it, also across the clock change. */
+function wallClockPlus(local: string, minutes: number): string {
+  return new Date(Date.parse(`${local}:00Z`) + minutes * 60_000).toISOString().slice(0, 16);
+}
+
 export function buildCalendar(name: string, items: CalendarItem[], nowUtcIso: string, zone = timeZone()): string {
   const stamp = nowUtcIso.replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
   const lines = [
@@ -96,7 +102,8 @@ export function buildCalendar(name: string, items: CalendarItem[], nowUtcIso: st
       `UID:${it.uid}`,
       `DTSTAMP:${stamp}`,
       `DTSTART;TZID=${zone}:${localStamp(it.start)}`,
-      `DURATION:PT${it.durationMinutes}M`,
+      // A local end instead of DURATION, which counts real time and is an hour off across the clock change
+      `DTEND;TZID=${zone}:${localStamp(wallClockPlus(it.start, it.durationMinutes))}`,
       `SUMMARY:${escapeText(it.summary)}`,
     );
     if (it.location) lines.push(`LOCATION:${escapeText(it.location)}`);
@@ -130,6 +137,8 @@ export interface CalendarDuty {
   homeTeam: string | null;
   guestTeam: string | null;
   title: string | null;
+  /** Title of the event as in the app (eventTitle), used for matchdays */
+  eventTitle: string;
 }
 
 
@@ -186,6 +195,11 @@ function personsSuffix(e: EventSummary, selfId: number): string {
     .join(", ");
 }
 
+/** Matchday ("Spieltag …" as opponent): the title of the app, "Home matchday …" or "Matchday at …". */
+function isMatchday(g: { homeTeam: string | null; guestTeam: string | null } | null): boolean {
+  return !!g && (isMatchdayName(g.homeTeam) || isMatchdayName(g.guestTeam));
+}
+
 /** Opponent of a game: "vs X", "at X" or "· Tournament Y" (without home/away). */
 function gameVs(e: EventSummary): string {
   const g = e.game;
@@ -196,6 +210,7 @@ function gameVs(e: EventSummary): string {
 function eventTitle(e: EventSummary): string {
   const teams = teamLabel(e);
   if (e.kind === "training") return teams ? t`Training ${teams}` : t`Training`;
+  if (e.kind === "game" && isMatchday(e.game)) return e.title;
   const vs = gameVs(e);
   if (e.kind === "game") return teams ? t`Game ${teams} ${vs}` : t`Game ${vs}`;
   return teams ? `${e.title} · ${teams}` : e.title;
@@ -213,7 +228,7 @@ function noteText(note: string | null): string | null {
 function meetingSummary(e: EventSummary): string {
   const teams = teamLabel(e);
   const vs = gameVs(e);
-  const what = e.game?.isHome == null ? e.title : t`Game ${vs}`;
+  const what = e.game?.isHome == null || isMatchday(e.game) ? e.title : t`Game ${vs}`;
   return t`Meeting point ${teams} · ${what}`;
 }
 
@@ -282,7 +297,7 @@ export function calendarItems(
   }
   if (prefs.duties) {
     for (const d of duties) {
-      const game = `${d.teamName ? `${d.teamName} ` : ""}${opponentText(d.isHome, d.homeTeam, d.guestTeam, d.title)}`;
+      const game = isMatchday(d) ? d.eventTitle : `${d.teamName ? `${d.teamName} ` : ""}${opponentText(d.isHome, d.homeTeam, d.guestTeam, d.title)}`;
       const label = d.label;
       const child = d.childName;
       const summary = d.task
