@@ -254,6 +254,37 @@ describe("Erwähnungen und Zahl am App-Icon", () => {
   });
 });
 
+describe("Erwähnungen nur mit Leserecht (security.md 23)", () => {
+  it("wer die Mannschaft verlassen hat oder nicht mitlesen darf, ist nicht mehr erwähnbar und bekommt keinen Push", async () => {
+    const coachCookie = await loginAs(coach);
+    const almaCookie = await loginAs(alma);
+    const kidCookie = await loginAs(kid);
+    await loginAs(mum);
+    await exec("INSERT INTO child_permissions (child_id, may_read_chat, may_write_chat) VALUES (?, 1, 1)", kid);
+    for (const cookie of [almaCookie, kidCookie]) {
+      const s = (await connect(wd, cookie)) as any;
+      await s.next("hello");
+      s.ws.send(JSON.stringify({ type: "send", text: "Hallo zusammen" }));
+      await s.next("message");
+      s.ws.close();
+    }
+    const before = (await connect(wd, coachCookie)) as any;
+    expect((await before.next("hello")).mentionable.map((m: any) => m.personId).sort()).toEqual([coach, alma, kid].sort());
+    before.ws.close();
+
+    // Alma wechselt die Mannschaft, Kiras Eltern nehmen das Mitlesen zurück
+    await exec("DELETE FROM team_memberships WHERE person_id = ? AND team_id = ?", alma, wd);
+    await exec("UPDATE child_permissions SET may_read_chat = 0 WHERE child_id = ?", kid);
+    const c = (await connect(wd, coachCookie)) as any;
+    expect((await c.next("hello")).mentionable.map((m: any) => m.personId)).toEqual([coach]);
+    c.ws.send(JSON.stringify({ type: "send", text: "@Alma M. @Kira M. Aufstellung für Samstag", mentions: [alma, kid] }));
+    expect((await c.next("message")).message.mentions).toEqual([]);
+    expect(await rows("SELECT person_id FROM chat_mentions")).toEqual([]);
+    expect((await api("/badge", { cookie: almaCookie })).body.mentions).toBe(0);
+    c.ws.close();
+  });
+});
+
 describe("@alle", () => {
   it("nur Trainer und Admins, zählt bei allen im Chat außer dem Absender", async () => {
     const coachCookie = await loginAs(coach);

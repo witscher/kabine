@@ -174,8 +174,12 @@ export class ChatRoom extends DurableObject<Env> {
   /**
    * Who can be mentioned with @. Teams: whoever has written already, and the coaches
    * (protection of the children). Groups: all members and leads (docs/dev/design.md, Groups).
+   * In both only people who can read the chat now (chatReaders): not who left the team, nor a child whose
+   * parents have not allowed reading.
    */
   private async mentionable(): Promise<Mentionable[]> {
+    const teamId = this.teamId();
+    if (!teamId) return [];
     const local = this.sql
       .exec<{ person_id: number; name: string }>(
         `SELECT a.person_id, a.name FROM authors a
@@ -185,20 +189,20 @@ export class ChatRoom extends DurableObject<Env> {
       )
       .toArray()
       .map((r) => ({ personId: r.person_id, name: r.name }));
-    const teamId = this.teamId();
-    if (!teamId) return local;
-    const members = await all<{ id: number; first_name: string; last_name: string | null }>(
-      this.env.DB,
-      `SELECT DISTINCT p.id, p.first_name, p.last_name FROM team_memberships tm
-         JOIN teams t ON t.id = tm.team_id AND t.kind = 'group'
-         JOIN persons p ON p.id = tm.person_id AND p.is_former = 0
-        WHERE tm.team_id = ?`,
-      teamId,
-    );
-    if (!members.length) return local;
-    const byId = new Map(local.map((m) => [m.personId, m]));
+    const [readers, members] = await Promise.all([
+      chatReaders(this.env.DB, teamId),
+      all<{ id: number; first_name: string; last_name: string | null }>(
+        this.env.DB,
+        `SELECT DISTINCT p.id, p.first_name, p.last_name FROM team_memberships tm
+           JOIN teams t ON t.id = tm.team_id AND t.kind = 'group'
+           JOIN persons p ON p.id = tm.person_id AND p.is_former = 0
+          WHERE tm.team_id = ?`,
+        teamId,
+      ),
+    ]);
+    const byId = new Map(local.filter((m) => readers.has(m.personId)).map((m) => [m.personId, m]));
     for (const p of members) {
-      if (!byId.has(p.id)) byId.set(p.id, { personId: p.id, name: p.last_name ? `${p.first_name} ${p.last_name.charAt(0)}.` : p.first_name });
+      if (!byId.has(p.id) && readers.has(p.id)) byId.set(p.id, { personId: p.id, name: p.last_name ? `${p.first_name} ${p.last_name.charAt(0)}.` : p.first_name });
     }
     return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, "de"));
   }
@@ -515,7 +519,9 @@ export class ChatRoom extends DurableObject<Env> {
       await ensureInstanceSecrets(this.env);
       await enterClubContext(this.env.DB);
       const all_ = mentions.includes(ALL);
-      const persons = mentions.filter((id) => id !== ALL);
+      // Checked again here: the push carries the text, so only to people who can read the chat now
+      const readers = await chatReaders(this.env.DB, teamId);
+      const persons = mentions.filter((id) => id !== ALL && readers.has(id));
       const statements = persons.map((personId) =>
         this.env.DB.prepare("INSERT OR IGNORE INTO chat_mentions (team_id, message_id, person_id) VALUES (?, ?, ?)").bind(teamId, messageId, personId),
       );
@@ -740,6 +746,34 @@ export class ChatRoom extends DurableObject<Env> {
       };
     });
   }
+}
+
+/**
+ * Persons who can read a team's chat now, by the rules of chatAccess (worker/routes/chat.ts) and chatPushRecipients:
+ * members, unless they are children whose parents have not allowed reading or players of a team without children in
+ * the chat; parents of the players where parents take part and who have not opted out; admins.
+ */
+export async function chatReaders(db: D1Database, teamId: number): Promise<Set<number>> {
+  const rows = await all<{ person_id: number }>(
+    db,
+    `SELECT tm.person_id FROM team_memberships tm JOIN persons p ON p.id = tm.person_id AND p.is_former = 0
+      WHERE tm.team_id = ?1
+        AND NOT (EXISTS (SELECT 1 FROM teams t WHERE t.id = ?1 AND t.parents_enabled = 1)
+                 AND EXISTS (SELECT 1 FROM guardianships g WHERE g.child_id = tm.person_id)
+                 AND EXISTS (SELECT 1 FROM child_permissions cp WHERE cp.child_id = tm.person_id AND cp.may_read_chat = 0)
+                 AND tm.role IN ('player', 'helper'))
+        AND NOT (tm.role IN ('player', 'helper') AND ${CHILD_CHAT_OFF_SQL("?1")})
+     UNION
+     SELECT g.guardian_id FROM guardianships g
+       JOIN team_memberships tm ON tm.person_id = g.child_id AND tm.team_id = ?1 AND tm.role IN ('player', 'helper')
+       JOIN teams t ON t.id = tm.team_id AND t.parents_enabled = 1
+       JOIN persons gp ON gp.id = g.guardian_id AND gp.is_former = 0
+      WHERE NOT EXISTS (SELECT 1 FROM accounts a JOIN chat_optouts o ON o.account_id = a.id AND o.team_id = ?1 WHERE a.person_id = g.guardian_id)
+     UNION
+     SELECT id FROM persons WHERE is_admin = 1 AND is_former = 0`,
+    teamId,
+  );
+  return new Set(rows.map((r) => r.person_id));
 }
 
 /**
