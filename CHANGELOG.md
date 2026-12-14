@@ -6,6 +6,12 @@ Changes that are merged but not released yet go under *Unreleased*, one line eac
 
 ## Unreleased
 
+- Fixes for events and squads: pushes about a changed training time, imported games and a withdrawn help request open the start page instead of "page not found"; helper duty blocks of a game are no longer created twice when two people open the helper plan at the same time; with *whole team at games* a player taken out of the squad keeps the decline; a derby of two own teams with the automatic squad keeps both squads; saving an on-time decline again (e.g. a new reason) after the deadline no longer turns it late or tells the coaches again; a special event whose time block is refused is no longer created half; a coach who is also a parent can respond for the own child when parents are not involved.
+- Fixes for the personal calendar: home matchdays have the title of the app ("Home matchday …" instead of "Game wD vs Spieltag …"), entries end at the right time across the clock change (DTEND instead of DURATION), and no duties are listed while the helper duties module is off.
+- Fixes for push and chat: when one device fails, only that device gets the push again, not everyone; reminders of duties, meeting points and carpools are no longer held back after the season change or when an event gets the number of a deleted one, and their marks are deleted after 90 days (approval links 30 days after they expired; privacy texts updated); a chat member whose person number belonged to someone deleted writes under the own name.
+- Fixes for events and time: a game moved by the schedule after its date loses the attendance record of the old date, and reminders come again for a moved event (not after a small move); restoring an export keeps namesakes apart; a training cancelled and then going ahead follows its plan again; a team made optional by hand for one training stays so when the plan's teams change; the plan preview leaves out public holidays; impossible dates such as 30 February are refused; handball.net imports games of teams with a dash in the name and with start times in UTC.
+- Polls: a poll only for coaches is no longer announced in the team chat.
+
 ## v1.0.1
 
 - Update notices work: in 1.0.0 the daily check for new versions always failed (the Workers runtime refused one of the request's options), so no admin saw a hint for this release. From 1.0.1 on the check works; this update itself arrives as before, as a pull request in the club's copy.
