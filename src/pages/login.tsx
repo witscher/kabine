@@ -9,6 +9,7 @@ import { Icon } from "../icons";
 import { LanguageSwitch } from "../language-switch";
 import { isIos, isStandalone, loginWithPasskey, passkeyErrorDetail, passkeyErrorMessage, passkeysSupported, prepareLogin, useSession } from "../session";
 import { useSignInMethods } from "../sign-in-methods";
+import { clearCache } from "../store";
 import { Button, Notice, TextField, useDocumentTitle } from "../ui";
 
 export function InstallHint() {
@@ -103,6 +104,7 @@ export function LoginPage() {
               setError(null);
               try {
                 await loginWithPasskey();
+                clearCache();
                 await refresh();
               } catch (err) {
                 setError(passkeyErrorMessage(err, "login"));
@@ -168,6 +170,7 @@ export function LoginPage() {
                 requestId={requestId}
                 email={email.trim()}
                 onDone={async () => {
+                  clearCache();
                   await refresh();
                 }}
                 onResend={sendCode}

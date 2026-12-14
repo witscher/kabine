@@ -81,11 +81,15 @@ export function SeasonChangePage() {
   const [done, setDone] = useState<{ assigned: number; deletedPersons: number; deletedParents: number } | null>(null);
   const [editing, setEditing] = useState(false);
 
+  // A refetch of the preview (e.g. on returning to the app) keeps the choices made so far; new players get the suggestion
   useEffect(() => {
     if (!preview.data) return;
-    const next: Record<number, Choice> = {};
-    for (const p of preview.data.players) next[p.person.id] = { teamIds: p.suggestedTeamIds, former: false };
-    setChoices(next);
+    const players = preview.data.players;
+    setChoices((prev) => {
+      const next: Record<number, Choice> = {};
+      for (const p of players) next[p.person.id] = prev[p.person.id] ?? { teamIds: p.suggestedTeamIds, former: false };
+      return next;
+    });
   }, [preview.data]);
 
   if (!me.isAdmin)

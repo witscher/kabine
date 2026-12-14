@@ -21,6 +21,7 @@ import { useMe, useSession } from "../session";
 import { PlayerListImport } from "../player-import";
 import { GameImport } from "../game-import";
 import { invalidate, useQuery } from "../store";
+import { sessionGet, sessionSet } from "../storage";
 import {
   Button,
   confirmDialog,
@@ -145,10 +146,10 @@ type Tab = "kader" | "einladungen" | "einstellungen";
 export function TeamPage({ id }: { id: string }) {
   const me = useMe();
   const { data: team, error, loading, reload } = useQuery<TeamDetail>(`/teams/${id}`);
-  const [tab, setTab] = useState<Tab>(() => (sessionStorage.getItem(`team-tab-${id}`) as Tab) || "kader");
+  const [tab, setTab] = useState<Tab>(() => (sessionGet(`team-tab-${id}`) as Tab) || "kader");
   const teamName = team?.name ?? "";
   useDocumentTitle(team ? t`Team ${teamName}` : t`Team`);
-  useEffect(() => sessionStorage.setItem(`team-tab-${id}`, tab), [tab]);
+  useEffect(() => sessionSet(`team-tab-${id}`, tab), [tab]);
   const dutiesOn = useModule("duties");
 
   if (loading) return <Spinner />;

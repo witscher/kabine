@@ -2300,6 +2300,11 @@ test("Verwaltung → Import: eigener Export zurück, alles ist schon da", async 
   const before = ((await (await page.request.get("/api/teams")).json()) as { teams: unknown[] }).teams.length;
   await page.goto("/verwaltung/import");
   await page.getByRole("button", { name: "Export-Datei wählen" }).click();
+  // The export link in the notice opens the export with its privacy notice, not a page of the app
+  await page.getByRole("link", { name: "die aktuellen Daten exportieren" }).click();
+  await expect(page.getByText(/nach spätestens 30 Tagen von deinem Rechner/)).toBeVisible();
+  await page.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(page).toHaveURL(/\/verwaltung\/import$/);
   await page.getByLabel("Export-Datei (.json)").setInputFiles({ name: "kabine-export.json", mimeType: "application/json", buffer: await exported.body() });
   const what = page.getByRole("region", { name: "Was übernommen wird" });
   await expect(what.getByRole("checkbox")).toHaveCount(8);

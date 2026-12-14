@@ -13,6 +13,8 @@ export interface PushPayload {
   url: string;
   /** Equal tags replace each other on the device (e.g. a chat room). */
   tag?: string;
+  /** Language of the texts, the recipient's (set in enqueueEach); the service worker passes it to the notification. */
+  lang?: string;
 }
 
 /**
@@ -212,7 +214,7 @@ async function enqueueEach(
     const locale = isLocale(r.locale) ? r.locale : "";
     let payload = cache?.get(locale);
     if (!payload) {
-      payload = withLocale(locale || null, () => build(r.account_id));
+      payload = withLocale(locale || null, () => ({ ...build(r.account_id), lang: currentLocale() }));
       cache?.set(locale, payload);
     }
     const key = JSON.stringify(payload);

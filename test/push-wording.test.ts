@@ -87,6 +87,8 @@ describe("notifyPersons with a text per recipient", () => {
     expect(await titlesFor(mia)).toEqual(["Is Anna coming?"]);
     expect(await titlesFor(tom)).toEqual(["Ist Anna dabei?"]);
     expect(pushes).toHaveLength(2);
+    // The notification on the device names the language of its text (public/sw.js)
+    expect(pushes.map((p) => p.payload.lang).sort()).toEqual(["de", "en"]);
   });
 
   it("nominating children: the parents get the children's names", async () => {

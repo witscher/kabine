@@ -16,6 +16,7 @@ import {
   withNeeds,
 } from "../shared/restore";
 import { api, errorMessage } from "./api";
+import { downloadExport, EXPORT_URL } from "./export";
 import { fullDate, isoToLocalDate } from "./format";
 import { Button, Field, Notice, toast } from "./ui";
 
@@ -155,7 +156,17 @@ export function RestoreFromExport({ onDone, onCancel, cancelLabel }: { onDone: (
       <Notice>
         <Trans>
           Nothing is deleted or overwritten: what exists here already stays and is skipped. Passkeys, sign-ins and invitation links are not part of an
-          export; everyone signs in again afterwards. To be safe, <a href="/api/admin/export">export the current data</a> first.
+          export; everyone signs in again afterwards. To be safe, <a
+            href={EXPORT_URL}
+            onClick={(e) => {
+              // The router would open it as a page of the app ("page not found")
+              e.preventDefault();
+              e.stopPropagation();
+              void downloadExport();
+            }}
+          >
+            export the current data
+          </a> first.
         </Trans>
       </Notice>
       <section class="card card-pad stack" aria-label={t`Export file`}>

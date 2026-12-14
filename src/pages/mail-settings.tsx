@@ -2,7 +2,7 @@
 // Also a step of the setup wizard.
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { api, errorMessage } from "../api";
 import { useQuery } from "../store";
 import { Button, ErrorBox, Field, Notice, Segmented, Spinner, TextField, toast, TopBar, useDocumentTitle } from "../ui";
@@ -32,8 +32,11 @@ export function MailSettingsForm({ onSaved }: { onSaved?: () => void }) {
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
 
+  // Taken once and after saving: a refetch (e.g. on returning to the app) must not undo unsaved edits
+  const filled = useRef(false);
   useEffect(() => {
-    if (!data) return;
+    if (!data || filled.current) return;
+    filled.current = true;
     setMode(data.mode);
     setFrom(data.from);
     if (data.smtp) {
@@ -57,6 +60,7 @@ export function MailSettingsForm({ onSaved }: { onSaved?: () => void }) {
       });
       setPassword("");
       toast(t`Saved`);
+      filled.current = false;
       await reload();
       onSaved?.();
     } catch (err) {

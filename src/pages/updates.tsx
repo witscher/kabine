@@ -13,6 +13,7 @@ import { copyText, DocsLink, ErrorBox, Notice, Spinner, SwitchRow, toast, TopBar
 import { AdminOnly } from "./admin";
 import { type AvailableUpdate, updateGuideUrl } from "../../shared/releases";
 import { useSession } from "../session";
+import { intlTag } from "../../shared/dates";
 
 interface UpdatesView {
   version: string;
@@ -32,14 +33,14 @@ export function AdminUpdatesPage() {
   useDocumentTitle(t`Updates and maintenance`);
   const club = useClub();
   const { data, error, reload } = useQuery<UpdatesView>("/admin/updates");
-  const when = (iso: string) => new Date(iso).toLocaleString(currentLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: club.timeZone });
+  const when = (iso: string) => new Date(iso).toLocaleString(intlTag(currentLocale()), { dateStyle: "medium", timeStyle: "short", timeZone: club.timeZone });
   const last = data?.lastUpdate ?? null;
   const restore = last?.bookmark ? `npx wrangler d1 time-travel restore DB --bookmark=${last.bookmark}` : null;
   const lastAt = last ? when(last.at) : "";
   const lastVersion = last?.version ?? "";
   const migrationCount = last?.migrations.length ?? 0;
   const since = data?.maintenance ? when(data.maintenance.since) : "";
-  const day = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(currentLocale(), { dateStyle: "medium", timeZone: "UTC" });
+  const day = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(intlTag(currentLocale()), { dateStyle: "medium", timeZone: "UTC" });
   const guide = updateGuideUrl(currentLocale());
   return (
     <AdminOnly>

@@ -152,6 +152,9 @@ export function HelpersPage() {
     if (teams.some((ht) => ht.id === target.team)) return target.team;
     // Nothing of one's own teams: the first list there is
     if (!helperTeams.length && !me.qualifiedLists.some((l) => l.mine)) return me.clubDuties ? "club" : me.helpOut ? "help" : null;
+    // Only lists of approved people of one's own: the overall view would be empty, so the first of them
+    const ownList = me.qualifiedLists.find((l) => l.mine);
+    if (!helperTeams.length && !me.clubDuties && ownList) return listChip(ownList.id);
     return null;
   });
   const isReferee = typeof selected === "number" && selected < 0;
@@ -180,6 +183,8 @@ export function HelpersPage() {
     void list.reload();
     if (withClub) void clubList.reload();
   };
+  // Without teams or club duties the unfiltered view has nothing to load: a chip then stays selected
+  const nothingUnfiltered = !allIds.length && !me.clubDuties;
   const liveKeys: ListKey[] = selected != null ? [selected] : withClub ? [...allIds, "club"] : allIds;
   const livePaths = liveKeys.map(livePath).filter((p): p is string => p != null);
   const [signup, setSignup] = useState<{ game: Game; block: Block } | null>(null);
@@ -261,7 +266,7 @@ export function HelpersPage() {
               // Without a filter all teams are on (not the lists of approved people, those are lists of their own)
               const on = selected == null ? tm.id === "club" || (typeof tm.id === "number" && tm.id > 0) : selected === tm.id;
               return (
-                <button type="button" class={`chip ${on ? "selected" : ""}`} aria-pressed={on ? "true" : "false"} onClick={() => setSelected(selected === tm.id ? null : tm.id)}>
+                <button type="button" class={`chip ${on ? "selected" : ""}`} aria-pressed={on ? "true" : "false"} onClick={() => setSelected(selected === tm.id && !nothingUnfiltered ? null : tm.id)}>
                   {tm.name}
                 </button>
               );
@@ -269,7 +274,7 @@ export function HelpersPage() {
           </div>
         ) : null}
         {listError ? <ErrorBox error={listError} onRetry={reload} /> : null}
-        {!data && !listError ? <Spinner /> : null}
+        {!data && !listError && (listPath || withClub) ? <Spinner /> : null}
 
         {data ? (
           <section class="duty-mine" aria-label={t`My duties`}>

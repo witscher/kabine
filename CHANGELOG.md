@@ -6,6 +6,8 @@ Changes that are merged but not released yet go under *Unreleased*, one line eac
 
 ## Unreleased
 
+- App fixes from an internal bug hunt: forms (season change, age groups, training plan, e-mail and SMS settings) no longer lose unsaved edits when the data is reloaded in the background; *Save plan* cannot be tapped twice and shows errors; data reloaded after a change no longer shows the state from before it; a failed background reload keeps the data on screen, and the next opening tries again; the unread dot on the *Chat* tab updates every minute as intended. After maintenance the app comes back without asking to sign in again; the data of the previous account is dropped on sign-in and when the session ends. In the chat, removing a message without connection says so instead of "Message removed", and someone with a single chat can leave a chat opened from a push. The *Helpers* tab no longer spins for someone who only belongs to a list of approved people (e.g. youth referees), the profile shows the role "Staff", English dates in the protocol and under *Updates* use the day-month order, the export link on the restore page downloads the export, and notifications carry the recipient's language instead of always German. The app no longer fails when the browser blocks its storage.
+
 ## v1.0.1
 
 - Update notices work: in 1.0.0 the daily check for new versions always failed (the Workers runtime refused one of the request's options), so no admin saw a hint for this release. From 1.0.1 on the check works; this update itself arrives as before, as a pull request in the club's copy.

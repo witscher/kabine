@@ -12,6 +12,7 @@ import { APP_MODULES } from "../modules";
 import { useQuery } from "../store";
 import { Button, ErrorBox, Spinner, toast, TopBar, useDocumentTitle } from "../ui";
 import { AdminOnly } from "./admin";
+import { intlTag } from "../../shared/dates";
 
 interface AuditPage {
   entries: AuditEntry[];
@@ -157,8 +158,8 @@ export function AdminAuditPage() {
   const canLoad = hasMore ?? first.data?.hasMore ?? false;
 
   const dayOf = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: club.timeZone });
-  const dayTitle = (iso: string) => new Date(iso).toLocaleDateString(currentLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: club.timeZone });
-  const timeOf = (iso: string) => new Date(iso).toLocaleTimeString(currentLocale(), { hour: "2-digit", minute: "2-digit", timeZone: club.timeZone });
+  const dayTitle = (iso: string) => new Date(iso).toLocaleDateString(intlTag(currentLocale()), { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: club.timeZone });
+  const timeOf = (iso: string) => new Date(iso).toLocaleTimeString(intlTag(currentLocale()), { hour: "2-digit", minute: "2-digit", timeZone: club.timeZone });
   const days: { key: string; title: string; entries: AuditEntry[] }[] = [];
   for (const e of entries) {
     const key = dayOf(e.at);

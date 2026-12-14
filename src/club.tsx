@@ -10,6 +10,8 @@ const CACHE_KEY = "kabine-club";
 
 function readCached(): ClubProfile | null {
   try {
+    // Even looking at localStorage can throw (blocked cookies, private mode)
+    if (typeof localStorage === "undefined") return null;
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return null;
     const stored = JSON.parse(raw) as Partial<ClubProfile>;
@@ -19,7 +21,7 @@ function readCached(): ClubProfile | null {
   }
 }
 
-const cached = typeof localStorage !== "undefined" ? readCached() : null;
+const cached = readCached();
 let current: ClubProfile = cached ?? DEFAULT_CLUB;
 
 /** Profile from the last visit, if any (language before the first request). */

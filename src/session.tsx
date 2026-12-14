@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser";
 import { createContext, type ComponentChildren } from "preact";
-import { useCallback, useContext, useEffect, useState } from "preact/hooks";
+import { useCallback, useContext, useEffect, useRef, useState } from "preact/hooks";
 import type { Me, SessionResponse } from "../shared/types";
 import { api, errorMessage } from "./api";
 import { adoptAccountLocale } from "./i18n";
@@ -27,6 +27,8 @@ const SessionContext = createContext<SessionState>({
 export function SessionProvider({ children }: { children: ComponentChildren }) {
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
+  const meRef = useRef(me);
+  meRef.current = me;
 
   const refresh = useCallback(async () => {
     try {
@@ -56,12 +58,21 @@ export function SessionProvider({ children }: { children: ComponentChildren }) {
   useEffect(() => {
     void refresh();
     const onUnauthorized = () => {
+      // The session ended: nothing of this account stays for the next one (public pages without a session keep theirs)
+      if (meRef.current) clearCache();
       setMe(null);
       void clearOfflineData();
     };
     const onOnline = () => void refresh();
+    // Maintenance over (src/maintenance.tsx): whoever opened the app during it has no session yet.
+    // Loading instead of the sign-in page until the session is read.
+    const onMaintenanceOver = () => {
+      if (!meRef.current) setLoading(true);
+      void refresh();
+    };
     window.addEventListener("kabine:online", onOnline);
     window.addEventListener("kabine:unauthorized", onUnauthorized);
+    window.addEventListener("kabine:maintenance-over", onMaintenanceOver);
     // Check the session when returning to the app (sliding extension).
     const onVisible = () => {
       if (document.visibilityState === "visible") void refresh();
@@ -70,6 +81,7 @@ export function SessionProvider({ children }: { children: ComponentChildren }) {
     return () => {
       window.removeEventListener("kabine:unauthorized", onUnauthorized);
       window.removeEventListener("kabine:online", onOnline);
+      window.removeEventListener("kabine:maintenance-over", onMaintenanceOver);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [refresh]);

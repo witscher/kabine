@@ -10,6 +10,7 @@ import { api, errorMessage } from "../api";
 import { useClub } from "../club";
 import { ago } from "../format";
 import { invalidate, useQuery } from "../store";
+import { sessionSet } from "../storage";
 import { Button, ErrorBox, InfoButton, Segmented, Spinner, toast, TopBar, useDocumentTitle } from "../ui";
 import { AdminOnly } from "./admin";
 import { syncGames } from "./games";
@@ -133,7 +134,7 @@ export function AdminFixtureSyncPage() {
                           {syncing === team.id ? t`Syncing …` : t`Sync now`}
                         </Button>
                       ) : null}
-                      <a class="btn btn-sm btn-ghost" href={`/team/${team.id}`} onClick={() => sessionStorage.setItem(`team-tab-${team.id}`, "einstellungen")}>
+                      <a class="btn btn-sm btn-ghost" href={`/team/${team.id}`} onClick={() => sessionSet(`team-tab-${team.id}`, "einstellungen")}>
                         {team.source || team.paused ? <Trans>Change link</Trans> : <Trans>Add link</Trans>}
                       </a>
                     </div>

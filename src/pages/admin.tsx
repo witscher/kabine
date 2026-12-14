@@ -1,7 +1,7 @@
 import { plural, select, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useLocation } from "preact-iso";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ChildLimits, LocationRef, PersonRef } from "../../shared/types";
 import { ChildLimitControls, FULL_LIMITS } from "../child-limits";
 import { api } from "../api";
@@ -1529,9 +1529,13 @@ export function AdminAgeClassesPage() {
   const dutiesOn = useModule("duties");
   const dutyTypes = useQuery<{ types: { id: number; name: string; whoQualified: boolean; archived: boolean }[] }>(dutiesOn ? "/duty-types" : null);
   const requiredChoices = (dutyTypes.data?.types ?? []).filter((dt) => dt.whoQualified && !dt.archived);
+  // Take the saved rows once per page and after saving: a refetch (e.g. on returning to the app) must not undo unsaved edits
+  const seededFor = useRef<string | null>(null);
   useEffect(() => {
-    if (data) setRows(data.ageClasses);
-  }, [data]);
+    if (!data || seededFor.current === path) return;
+    seededFor.current = path;
+    setRows(data.ageClasses);
+  }, [data, path]);
 
   const update = (i: number, patch: Partial<AgeClass>) => setRows((r) => r!.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const num = (v: string) => (v.trim() === "" ? null : Number(v));
@@ -1695,6 +1699,7 @@ export function AdminAgeClassesPage() {
                   toast(t`Age groups saved.`);
                   const teams = res?.teamsWithoutParents?.join(", ");
                   if (teams) toast(t`No own access for children, but parents are not involved in: ${teams}. Only coaches can respond there.`, "error");
+                  seededFor.current = null;
                   invalidate(path, "/teams");
                 }}
               >

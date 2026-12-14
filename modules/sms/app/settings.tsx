@@ -1,7 +1,7 @@
 // SMS module: provider (seven.io), API key and sender name, with a test message to the admin's own number.
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { api, errorMessage } from "../../../src/api";
 import { useQuery } from "../../../src/store";
 import { Button, ErrorBox, Notice, Spinner, TextField, toast, TopBar, useDocumentTitle } from "../../../src/ui";
@@ -18,8 +18,12 @@ export function SmsSettingsForm() {
   const [sender, setSender] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  // Taken once and after saving: a refetch (e.g. on returning to the app) must not undo an unsaved edit
+  const filled = useRef(false);
   useEffect(() => {
-    if (data) setSender(data.sender);
+    if (!data || filled.current) return;
+    filled.current = true;
+    setSender(data.sender);
   }, [data]);
   if (error) return <ErrorBox error={error} onRetry={reload} />;
   if (!data) return <Spinner />;
@@ -52,6 +56,7 @@ export function SmsSettingsForm() {
               await api.put("/admin/sms", { sender: sender.trim(), apiKey: apiKey.trim() || undefined });
               setApiKey("");
               toast(t`Saved`);
+              filled.current = false;
               await reload();
             } catch (err) {
               setProblem(errorMessage(err));

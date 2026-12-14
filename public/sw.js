@@ -187,7 +187,8 @@ self.addEventListener("push", (event) => {
         tag: data.tag || undefined,
         renotify: Boolean(data.tag),
         data: { url: data.url || "/", shownAt: Date.now() },
-        lang: "de",
+        // The recipient's language, from the server (worker/domain/notify.ts); older pushes have none
+        lang: data.lang || undefined,
       })
       .then(closeOldNotifications),
   );

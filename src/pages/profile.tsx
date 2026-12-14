@@ -25,6 +25,7 @@ const roleLabels = (): Record<string, string> => ({
   player: t({ message: "Player", context: "role" }),
   coach: t({ message: "Coach", context: "role" }),
   helper: t({ message: "Stand-in", context: "role" }),
+  staff: t({ message: "Staff", context: "team role" }),
 });
 
 type PushState = "loading" | "unsupported" | "needs-install" | "denied" | "off" | "on";
