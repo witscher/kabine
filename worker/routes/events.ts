@@ -37,7 +37,7 @@ import { areYouComing, eventLabel, guardianAccounts, notifyCoaches, notifyPerson
 import { all, first, list, run, stmt } from "../lib/db";
 import { moduleEventChanged, moduleEventDetail, moduleEventSummaries, moduleParticipantsLeft } from "../modules";
 import type { EventChange } from "../module-api";
-import { badRequest, conflict, forbidden, notFound, parse, readJson } from "../lib/http";
+import { badRequest, conflict, forbidden, lineText, notFound, parse, readJson } from "../lib/http";
 import { addDays, isDate, isLocalDateTime, isTime, localToInstant, nowLocal, todayLocal, utcIso } from "../lib/time";
 import { audit, auditEvent, auditStmt } from "../domain/audit";
 
@@ -724,7 +724,7 @@ eventRoutes.post("/events/:id/uncancel", async (c) => {
 });
 
 const updateSchema = z.object({
-  title: z.string().trim().min(1).max(80).optional(),
+  title: lineText().min(1).max(80).optional(),
   startsAt: z.string().refine(isLocalDateTime, { error: () => t`Invalid time` }).optional(),
   endsAt: z.string().refine(isLocalDateTime, { error: () => t`Invalid time` }).nullable().optional(),
   locationId: z.number().int().positive().nullable().optional(),
@@ -939,7 +939,7 @@ eventRoutes.post("/events/:id/remind", async (c) => {
 // Special events -----------------------------------------------------------------
 
 const specialSchema = z.object({
-  title: z.string().trim().min(1, { error: () => t`Please enter a title.` }).max(80),
+  title: lineText().min(1, { error: () => t`Please enter a title.` }).max(80),
   startsAt: z.string().refine(isLocalDateTime, { error: () => t`Invalid start` }),
   endsAt: z.string().refine(isLocalDateTime, { error: () => t`Invalid end` }).nullable().optional(),
   locationId: z.number().int().positive().nullable().optional(),

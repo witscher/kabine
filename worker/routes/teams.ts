@@ -16,7 +16,7 @@ import { helpCandidates, teamCandidates } from "./squad";
 import { notifyCoaches } from "../domain/notify";
 import { ageWarning } from "./squad";
 import { all, first, list, run, stmt } from "../lib/db";
-import { badRequest, conflict, notFound, parse, readJson } from "../lib/http";
+import { badRequest, conflict, lineText, notFound, parse, readJson } from "../lib/http";
 import { addDays, nowLocal, todayLocal, utcIso } from "../lib/time";
 import { relyingParty } from "../auth/webauthn";
 import { adminCreatesLinkText, otherResponsibleTeams } from "../auth/access-links";
@@ -24,7 +24,7 @@ import { audit, auditStmt } from "../domain/audit";
 
 export const teamRoutes = new Hono<AppEnv>();
 
-const nameField = z.string().trim().min(1, { error: () => t`Please enter a name.` }).max(50, { error: () => t`The name is too long.` });
+const nameField = lineText().min(1, { error: () => t`Please enter a name.` }).max(50, { error: () => t`The name is too long.` });
 const birthYearField = z.number().int().min(1930).max(2100).nullable();
 
 teamRoutes.get("/teams", async (c) => {
@@ -72,7 +72,7 @@ teamRoutes.get("/teams", async (c) => {
 });
 
 const createTeamSchema = z.object({
-  name: z.string().trim().min(1).max(30),
+  name: lineText().min(1).max(30),
   ageClassCode: z.string().trim().min(1).max(10),
   /** f female, m male, x mixed */
   gender: z.enum(["f", "m", "x"]).default("x"),
@@ -109,7 +109,7 @@ teamRoutes.post("/teams", async (c) => {
 });
 
 const createGroupSchema = z.object({
-  name: z.string().trim().min(1).max(30),
+  name: lineText().min(1).max(30),
   /** Members are everyone approved for this duty type (e.g. all youth referees); admins assign the leads. */
   autoSkill: z.number().int().positive().nullable().default(null),
 });
@@ -366,7 +366,7 @@ teamRoutes.get("/teams/:id", async (c) => {
 });
 
 const updateTeamSchema = z.object({
-  name: z.string().trim().min(1).max(30).optional(),
+  name: lineText().min(1).max(30).optional(),
   ageClassCode: z.string().trim().min(1).max(10).optional(),
   gender: z.enum(["f", "m", "x"]).optional(),
   level: z.number().int().min(1).max(9).optional(),

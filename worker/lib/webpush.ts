@@ -112,6 +112,30 @@ export async function vapidAuthorization(endpoint: string, vapid: Vapid, now = D
   return `vapid t=${header}.${claims}.${b64url(signature)}, k=${vapid.publicKey}`;
 }
 
+/**
+ * The push services of the browsers, the only hosts (and their subdomains) a subscription may point to: the server
+ * sends every push to that address, so another one would make it post to anywhere. Checked when a device subscribes
+ * (worker/routes/push.ts) and again before sending (worker/queue.ts). Add a service here when a browser brings a new
+ * one.
+ * - fcm.googleapis.com, android.googleapis.com: Chrome, Edge on Android, Samsung Internet, Opera, Brave (Firebase)
+ * - push.services.mozilla.com: Firefox (Mozilla autopush)
+ * - push.apple.com: Safari on macOS and iOS/iPadOS 16.4 or newer
+ * - notify.windows.com: Edge on Windows (Windows Push Notification Services)
+ */
+export const PUSH_SERVICES = ["fcm.googleapis.com", "android.googleapis.com", "push.services.mozilla.com", "push.apple.com", "notify.windows.com"] as const;
+
+export function isPushService(endpoint: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" || url.port || url.username || url.password) return false;
+  const host = url.hostname.toLowerCase();
+  return PUSH_SERVICES.some((service) => host === service || host.endsWith(`.${service}`));
+}
+
 export interface PushSubscriptionRow {
   id: number;
   endpoint: string;

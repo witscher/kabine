@@ -48,8 +48,15 @@ function vtimezone(zone: string): string[] {
   ];
 }
 
-function escapeText(s: string): string {
-  return s.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
+/** TEXT value (RFC 5545): line breaks of any kind as \n, no other control characters, which would end the line. */
+export function escapeText(s: string): string {
+  return s
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\n/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;");
 }
 
 /** Wraps lines longer than 75 octets (folding). */

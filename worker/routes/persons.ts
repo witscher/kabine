@@ -12,13 +12,13 @@ import { childAccountAllowed } from "../domain/child-limits";
 import { createInvite, inviteUrl } from "../domain/invites";
 import { syncAutoGroups } from "../domain/groups";
 import { all, first, list, run, stmt } from "../lib/db";
-import { badRequest, conflict, forbidden, notFound, parse, readJson } from "../lib/http";
+import { badRequest, conflict, forbidden, lineText, notFound, parse, readJson } from "../lib/http";
 import { utcIso } from "../lib/time";
 import { audit, auditStmt, personName } from "../domain/audit";
 
 export const personRoutes = new Hono<AppEnv>();
 
-const nameField = z.string().trim().min(1, { error: () => t`Please enter a name.` }).max(50, { error: () => t`The name is too long.` });
+const nameField = lineText().min(1, { error: () => t`Please enter a name.` }).max(50, { error: () => t`The name is too long.` });
 
 /**
  * Coaches manage players, stand-ins and staff of their teams and the players' parents.

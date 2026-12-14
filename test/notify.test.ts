@@ -124,7 +124,7 @@ describe("Push-Anmeldung", () => {
     const cookie = await loginAs(await person("Gerät"));
     const res = await api("/push/subscriptions", {
       cookie,
-      body: { endpoint: "https://push.example.org/abc", keys: { p256dh: "B".repeat(87), auth: "A".repeat(22) } },
+      body: { endpoint: "https://fcm.googleapis.com/fcm/send/abc", keys: { p256dh: "B".repeat(87), auth: "A".repeat(22) } },
     });
     expect(res.status).toBe(201);
     expect(await vapidSubject(withoutOrigin)).toBe("http://localhost:5173");

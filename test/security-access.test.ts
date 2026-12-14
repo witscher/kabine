@@ -7,6 +7,8 @@ import { saveClub } from "../worker/domain/club";
 import { type MailMessage, mailer } from "../worker/domain/email-login";
 import type { MailSettings } from "../worker/domain/mail";
 import { addDays, todayLocal } from "../worker/lib/time";
+import { handleQueue } from "../worker/queue";
+import { escapeText } from "../worker/domain/calendar";
 import { api, eventIn, exec, freshDb, guardian, loginAs, member, one, person, rows, season, team } from "./helpers";
 
 let wd: number;
@@ -258,5 +260,62 @@ describe("25: organisers of a special event see that event, not the team's helpe
     // The coach sees the whole plan as before
     const coachList = await api(`/duties?teamId=${wd}`, { cookie: coachDCookie });
     expect(coachList.body.games.map((g: any) => g.id).sort()).toEqual([party, other, game].sort());
+  });
+});
+
+describe("28: push subscriptions", () => {
+  const keys = (n: number) => ({ p256dh: String.fromCharCode(65 + n).repeat(87), auth: "a".repeat(22) });
+
+  it("only the browsers' push services, at most five devices per access, few test pushes", async () => {
+    for (const endpoint of ["https://push.example.org/abc", "https://fcm.googleapis.com.example.org/x", "http://fcm.googleapis.com/x", "https://fcm.googleapis.com:8443/x"]) {
+      expect((await api("/push/subscriptions", { cookie: coachDCookie, body: { endpoint, keys: keys(0) } })).status).toBe(400);
+    }
+    const endpoints = [
+      "https://fcm.googleapis.com/fcm/send/d1",
+      "https://updates.push.services.mozilla.com/wpush/v2/d2",
+      "https://web.push.apple.com/d3",
+      "https://wns2-am3p.notify.windows.com/w/?token=d4",
+      "https://fcm.googleapis.com/fcm/send/d5",
+      "https://fcm.googleapis.com/fcm/send/d6",
+    ];
+    for (const [i, endpoint] of endpoints.entries()) {
+      expect((await api("/push/subscriptions", { cookie: coachDCookie, body: { endpoint, keys: keys(i) } })).status).toBe(201);
+    }
+    // The sixth device replaced the oldest
+    const kept = await rows<{ endpoint: string }>("SELECT endpoint FROM push_subscriptions ORDER BY id");
+    expect(kept.map((r) => r.endpoint)).toEqual(endpoints.slice(1));
+    // Signing up a known device again changes nothing
+    expect((await api("/push/subscriptions", { cookie: coachDCookie, body: { endpoint: endpoints[1], keys: keys(1) } })).status).toBe(201);
+    expect((await rows("SELECT id FROM push_subscriptions")).length).toBe(5);
+
+    // A subscription stored before the check is dropped when sending, nothing goes to its address
+    const account = (await one<{ id: number }>("SELECT id FROM accounts WHERE person_id = ?", coachD)).id;
+    await exec("INSERT INTO push_subscriptions (account_id, endpoint, p256dh, auth) VALUES (?, 'https://push.example.org/old', 'k', 'a')", account);
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 201 }));
+    const message = { body: { accountIds: [account], payload: { title: "T", body: "B" } }, attempts: 1, ack: vi.fn(), retry: vi.fn() };
+    await handleQueue({ messages: [message] } as never, env);
+    expect(fetchSpy.mock.calls.map((call) => String(call[0])).some((u) => u.includes("push.example.org"))).toBe(false);
+    expect(await rows("SELECT id FROM push_subscriptions WHERE endpoint LIKE '%push.example.org%'")).toEqual([]);
+    fetchSpy.mockRestore();
+
+    for (let i = 0; i < 5; i++) expect((await api("/push/test", { cookie: coachDCookie, body: {} })).status).toBe(200);
+    const sixth = await api("/push/test", { cookie: coachDCookie, body: {} });
+    expect(sixth.status).toBe(409);
+    expect(sixth.body.error.code).toBe("rate_limited");
+  });
+});
+
+describe("29: names and titles are one line", () => {
+  it("control characters become a space, the calendar escapes every line break", async () => {
+    const res = await api(`/teams/${wd}/players`, { cookie: coachDCookie, body: { firstName: "Lina\r\nBcc: x@example.org", lastName: "Lauf\u0000" } });
+    expect(res.status).toBe(201);
+    expect(await one("SELECT first_name, last_name FROM persons WHERE id = ?", res.body.id)).toEqual({ first_name: "Lina Bcc: x@example.org", last_name: "Lauf" });
+    // Nothing but control characters is no name
+    expect((await api(`/teams/${wd}/players`, { cookie: coachDCookie, body: { firstName: "\r\n" } })).status).toBe(400);
+    const day = addDays(todayLocal(), 30);
+    const event = await api("/events", { cookie: coachDCookie, body: { title: "Sommer\rfest", startsAt: `${day}T15:00`, teamIds: [wd] } });
+    expect(event.status).toBe(201);
+    expect(await one("SELECT title FROM events WHERE id = ?", event.body.id)).toEqual({ title: "Sommer fest" });
+    expect(escapeText("a\rb\r\nc\nd\u0007e")).toBe("a\\nb\\nc\\nde");
   });
 });

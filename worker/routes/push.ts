@@ -6,6 +6,7 @@ import { deviceLabel } from "../auth/session";
 import { badgeCount } from "../domain/badge";
 import { enqueuePush, pushConfigured } from "../domain/notify";
 import { run, stmt } from "../lib/db";
+import { isPushService } from "../lib/webpush";
 import { conflict, parse, readJson } from "../lib/http";
 
 export const pushRoutes = new Hono<AppEnv>();
@@ -21,11 +22,19 @@ pushRoutes.get("/push/config", (c) => {
   return c.json({ publicKey: c.env.VAPID_PUBLIC_KEY || null, enabled: pushConfigured(c.env) });
 });
 
+/** Devices with push per access: a new one replaces the oldest */
+export const MAX_PUSH_DEVICES = 5;
+/** Test notifications per access within TEST_WINDOW seconds */
+const TESTS_PER_WINDOW = 5;
+const TEST_WINDOW = 600;
+
 const subscriptionSchema = z.object({
   endpoint: z
     .string()
     .max(1000)
-    .refine((u) => /^https:\/\/[^\s]+$/.test(u), { error: () => t`Invalid push endpoint` }),
+    .refine((u) => /^https:\/\/[^\s]+$/.test(u), { error: () => t`Invalid push endpoint` })
+    // Only the browsers' push services (lib/webpush.ts, PUSH_SERVICES)
+    .refine(isPushService, { error: () => t`Notifications through this browser's push service are not supported. Please use another browser for them.` }),
   keys: z.object({
     p256dh: z.string().regex(/^[A-Za-z0-9_-]{80,100}={0,2}$/, { error: () => t`Invalid key` }),
     auth: z.string().regex(/^[A-Za-z0-9_-]{16,32}={0,2}$/, { error: () => t`Invalid key` }),
@@ -61,6 +70,15 @@ pushRoutes.post("/push/subscriptions", async (c) => {
     ),
   ]);
   if (!saved?.results.length) throw conflict(t`This device is registered for another account. Please turn notifications off and on again.`, "endpoint_taken");
+  // At most MAX_PUSH_DEVICES per access: this device and the newest others stay
+  await run(
+    db,
+    `DELETE FROM push_subscriptions WHERE account_id = ?1 AND endpoint <> ?2
+        AND id NOT IN (SELECT id FROM push_subscriptions WHERE account_id = ?1 AND endpoint <> ?2 ORDER BY id DESC LIMIT ?3)`,
+    actor.accountId,
+    input.endpoint,
+    MAX_PUSH_DEVICES - 1,
+  );
   return c.json({ ok: true }, 201);
 });
 
@@ -74,6 +92,11 @@ pushRoutes.delete("/push/subscriptions", async (c) => {
 pushRoutes.post("/push/test", async (c) => {
   const actor = requireActor(c);
   if (!pushConfigured(c.env)) throw conflict(t`Push is not set up on the server yet (VAPID keys missing).`);
+  // Each test is a push to every device of the access: a handful per ten minutes is plenty
+  const key = `push-test:${actor.accountId}`;
+  const count = Number((await c.env.KV.get(key)) ?? 0);
+  if (count >= TESTS_PER_WINDOW) throw conflict(t`Several test notifications have just been sent. Please wait a few minutes.`, "rate_limited");
+  await c.env.KV.put(key, String(count + 1), { expirationTtl: TEST_WINDOW });
   const sent = await enqueuePush(c.env, [actor.accountId], () => ({
     title: t`Test notification`,
     body: t`Push works. This is how you hear about new events and cancellations.`,

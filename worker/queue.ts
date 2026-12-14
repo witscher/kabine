@@ -4,7 +4,7 @@ import { ensureInstanceSecrets } from "./lib/instance-secrets";
 import { type PushJob, pushConfigured } from "./domain/notify";
 import { all, first, list, run } from "./lib/db";
 import { recordServerError } from "./lib/server-errors";
-import { loadVapid, type PushSubscriptionRow, sendWebPush } from "./lib/webpush";
+import { isPushService, loadVapid, type PushSubscriptionRow, sendWebPush } from "./lib/webpush";
 import { utcIso } from "./lib/time";
 
 /**
@@ -31,11 +31,15 @@ export async function handleQueue(batch: MessageBatch<PushJob>, env: Env): Promi
   for (const message of batch.messages) {
     const job = message.body;
     try {
-      const subs = await all<PushSubscriptionRow & { account_id: number }>(
+      const rows = await all<PushSubscriptionRow & { account_id: number }>(
         env.DB,
         "SELECT id, account_id, endpoint, p256dh, auth FROM push_subscriptions WHERE account_id IN (SELECT value FROM json_each(?))",
         list(job.accountIds),
       );
+      // Subscriptions from before the check of the push service: nothing goes to other addresses, they are dropped
+      const foreign = rows.filter((s) => !isPushService(s.endpoint)).map((s) => s.id);
+      if (foreign.length) await run(env.DB, "DELETE FROM push_subscriptions WHERE id IN (SELECT value FROM json_each(?))", list(foreign));
+      const subs = rows.filter((s) => isPushService(s.endpoint));
       // Every push carries the current count for the app icon (different per account)
       const payloads = new Map<number, string>();
       for (const accountId of new Set(subs.map((s) => s.account_id))) {

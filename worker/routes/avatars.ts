@@ -110,7 +110,8 @@ avatarRoutes.get("/persons/:id/avatar", async (c) => {
   const actor = requireActor(c);
   const personId = intParam(c, "id");
   const status: Status = c.req.query("pending") === "1" ? "pending" : "approved";
-  if (status === "pending" && personId !== actor.personId && !actor.isAdmin) {
+  // A picture waiting for the parents' approval is seen by the child and the parents only, not by admins
+  if (status === "pending" && personId !== actor.personId) {
     const s = await loadSubject(c.env.DB, personId);
     if (!isGuardian(actor, s)) throw notFound();
   }
