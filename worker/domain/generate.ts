@@ -172,8 +172,9 @@ export async function generateTrainings(db: D1Database, now = Date.now()): Promi
         result.changedEventIds.push(ex.id);
       }
       if ((ex.team_ids ?? "") !== want.teamIds.join(",")) {
-        statements.push(stmt(db, "DELETE FROM event_teams WHERE event_id = ?", ex.id));
-        for (const t of want.teamIds) statements.push(stmt(db, "INSERT INTO event_teams (event_id, team_id) VALUES (?, ?)", ex.id, t));
+        // Only the teams that changed: the others keep what was set for them by hand (optional or not)
+        statements.push(stmt(db, "DELETE FROM event_teams WHERE event_id = ? AND team_id NOT IN (SELECT value FROM json_each(?))", ex.id, list(want.teamIds)));
+        for (const t of want.teamIds) statements.push(stmt(db, "INSERT OR IGNORE INTO event_teams (event_id, team_id) VALUES (?, ?)", ex.id, t));
       }
     } else {
       // Manually moved events stay; cancelled and regular ones are dropped.
@@ -235,6 +236,23 @@ export async function generateTrainings(db: D1Database, now = Date.now()): Promi
   );
   await batch(db, statements);
   return result;
+}
+
+/** The training a rule wants on a date, as the generator creates it; null if the rule wants none (any more). */
+export async function plannedOccurrence(db: D1Database, ruleId: number, date: string, now = Date.now()): Promise<Occurrence | null> {
+  const rule = await first<RuleRow>(db, "SELECT id, plan_id, weekday, starts_at, ends_at, location_id FROM training_rules WHERE id = ?", ruleId);
+  if (!rule) return null;
+  // The team's plans of that day, holiday plans included (they take precedence over the regular plan)
+  const plans = await all<PlanRow>(
+    db,
+    `SELECT id, team_id, kind, valid_from, valid_to FROM training_plans
+      WHERE valid_from <= ?1 AND valid_to >= ?1 AND team_id = (SELECT team_id FROM training_plans WHERE id = ?2)`,
+    date,
+    rule.plan_id,
+  );
+  const teams = await all<{ team_id: number }>(db, "SELECT team_id FROM rule_teams WHERE rule_id = ?", ruleId);
+  const occ = plannedOccurrences(plans, [rule], new Map([[ruleId, teams.map((r) => r.team_id)]]), date, date, nowLocal(now), await publicHolidayDays(db, date, date));
+  return occ.get(`${ruleId}|${date}`) ?? null;
 }
 
 /** Generates events if that has not happened yet today. */

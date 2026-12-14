@@ -33,7 +33,7 @@ import { loadEventPage } from "../domain/event-page";
 import { elsewhereFor } from "../domain/elsewhere";
 import { loadLeagueTable } from "../domain/league-table";
 import { absenceChangeable, leaderAccounts, leaderEntries, loadLeaders } from "../domain/leaders";
-import { ensureGenerated } from "../domain/generate";
+import { ensureGenerated, plannedOccurrence } from "../domain/generate";
 import { areYouComing, claimOnce, eventLabel, guardianAccounts, notifyCoaches, notifyPersons, pushForm, recipientsForPersons, enqueuePush, shortDate, shortTime, staffOf, whoNames } from "../domain/notify";
 import { all, first, list, run, stmt } from "../lib/db";
 import { moduleEventChanged, moduleEventDetail, moduleEventSummaries, moduleParticipantsLeft } from "../modules";
@@ -681,10 +681,19 @@ eventRoutes.post("/events/:id/uncancel", async (c) => {
   const { event, ctx, teams } = await managedEvent(c.env.DB, actor, intParam(c, "id"));
   if (!event.cancelled_at) throw conflict(t`The event is not cancelled.`);
   if (localToInstant(event.starts_at) <= Date.now()) throw conflict(t`The event is in the past.`);
+  // Cancelling detached a training from its plan; it follows the plan again if it is still what the plan wants
+  const occ = event.rule_id != null && event.rule_date && event.is_detached === 1 ? await plannedOccurrence(c.env.DB, event.rule_id, event.rule_date) : null;
+  const reattach =
+    occ != null &&
+    occ.startsAt === event.starts_at &&
+    occ.endsAt === event.ends_at &&
+    occ.locationId === event.location_id &&
+    [...(ctx.eventTeams.get(event.id) ?? [])].sort((a, b) => a - b).join(",") === occ.teamIds.join(",");
   await run(
     c.env.DB,
-    `UPDATE events SET cancelled_at = NULL, cancelled_by = NULL, cancel_reason = NULL,
+    `UPDATE events SET cancelled_at = NULL, cancelled_by = NULL, cancel_reason = NULL, is_detached = CASE WHEN ? = 1 THEN 0 ELSE is_detached END,
        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`,
+    reattach ? 1 : 0,
     event.id,
   );
   await audit(c.env.DB, actor, "event_uncancelled", { teamId: teams[0]?.id, eventId: event.id, detail: auditEvent(event) });
