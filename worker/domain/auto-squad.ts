@@ -21,11 +21,25 @@ const AUTO = `
       FROM core_squad cs JOIN persons p ON p.id = cs.person_id
      WHERE p.is_active = 1 AND p.is_former = 0
   ),
+  -- Per game over all its teams with an automatic squad, also those not synced now: a derby of two own teams keeps
+  -- the other team's nominations
   stale(event_id, person_id) AS (
-    SELECT n.event_id, n.person_id FROM nominations n JOIN auto_games g ON g.event_id = n.event_id
-     WHERE NOT EXISTS (SELECT 1 FROM target t WHERE t.team_id = g.team_id AND t.person_id = n.person_id)
+    SELECT n.event_id, n.person_id FROM nominations n
+     WHERE n.event_id IN (SELECT event_id FROM auto_games)
+       AND NOT EXISTS (
+         SELECT 1 FROM event_teams et JOIN teams ta ON ta.id = et.team_id AND ta.auto_squad = 1
+           JOIN target t ON t.team_id = et.team_id AND t.person_id = n.person_id
+          WHERE et.event_id = n.event_id)
        -- Accepted help requests stay
        AND NOT EXISTS (SELECT 1 FROM help_requests h WHERE h.event_id = n.event_id AND h.person_id = n.person_id AND h.status = 'accepted')
+  ),
+  -- Out of the squad and no longer a participant: players of a team with the whole team at games stay one
+  gone(event_id, person_id) AS (
+    SELECT s.event_id, s.person_id FROM stale s
+     WHERE NOT EXISTS (
+       SELECT 1 FROM event_teams et JOIN teams ta ON ta.id = et.team_id AND ta.game_all_players = 1
+         JOIN team_memberships tm ON tm.team_id = et.team_id AND tm.person_id = s.person_id AND tm.role = 'player'
+        WHERE et.event_id = s.event_id)
   )`;
 
 /** Syncs the automatic squads. teamIds = null: all teams. Without push. */
@@ -39,8 +53,8 @@ export async function syncAutoSquads(db: D1Database, teamIds: number[] | null, n
        SELECT g.event_id, t.person_id, t.is_helper FROM auto_games g JOIN target t ON t.team_id = g.team_id`,
       ...params,
     ),
-    stmt(db, `WITH ${AUTO} DELETE FROM responses WHERE (event_id, person_id) IN (SELECT event_id, person_id FROM stale)`, ...params),
-    ...moduleParticipantsDropped(db, { with: `WITH ${AUTO}`, select: "SELECT event_id, person_id FROM stale", params: [...params] }),
+    stmt(db, `WITH ${AUTO} DELETE FROM responses WHERE (event_id, person_id) IN (SELECT event_id, person_id FROM gone)`, ...params),
+    ...moduleParticipantsDropped(db, { with: `WITH ${AUTO}`, select: "SELECT event_id, person_id FROM gone", params: [...params] }),
     stmt(db, `WITH ${AUTO} DELETE FROM nominations WHERE (event_id, person_id) IN (SELECT event_id, person_id FROM stale)`, ...params),
     stmt(
       db,
