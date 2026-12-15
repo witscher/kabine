@@ -296,12 +296,17 @@ seasonRoutes.get("/season-change/preview", async (c) => {
   return c.json({ ...preview, holidays, publicHolidays, holidaysError, holidaySource: holidaySourceLabel(), region });
 });
 
+const SEASON_ASSIGNMENTS_MAX = 20_000;
+/** Rows per JSON parameter, well below D1's limit for one bound value */
+const SEASON_PORTION = 1000;
+
 const executeSchema = z.object({
   seasonId: z.number().int().positive(),
   confirmName: z.string(),
   assignments: z
     .array(z.object({ personId: z.number().int().positive(), teamIds: z.array(z.number().int().positive()).max(3), former: z.boolean() }))
-    .max(2000),
+    // Every player of the club; the statements below take them in portions
+    .max(SEASON_ASSIGNMENTS_MAX),
   /** Holidays of the new season from the preview; they replace all previous periods */
   holidays: z
     .array(
@@ -317,6 +322,13 @@ const executeSchema = z.object({
     .max(60)
     .default([]),
 });
+
+/** Splits a list for statements with one JSON parameter each. */
+function portions<T>(items: T[]): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += SEASON_PORTION) out.push(items.slice(i, i + SEASON_PORTION));
+  return out;
+}
 
 seasonRoutes.post("/season-change/execute", async (c) => {
   const actor = requireActor(c);
@@ -375,14 +387,17 @@ seasonRoutes.post("/season-change/execute", async (c) => {
     ),
     stmt(db, "DELETE FROM core_squad"),
     stmt(db, "DELETE FROM team_memberships WHERE team_id IN (SELECT id FROM teams WHERE kind = 'team')"),
-    stmt(
-      db,
-      `INSERT OR IGNORE INTO team_memberships (person_id, team_id, role)
-       SELECT json_extract(value, '$.p'), json_extract(value, '$.t'), 'player' FROM json_each(?)`,
-      JSON.stringify(memberships),
+    ...portions(memberships).map((part) =>
+      stmt(
+        db,
+        `INSERT OR IGNORE INTO team_memberships (person_id, team_id, role)
+         SELECT json_extract(value, '$.p'), json_extract(value, '$.t'), 'player' FROM json_each(?)`,
+        JSON.stringify(part),
+      ),
     ),
-    stmt(db, "DELETE FROM persons WHERE id IN (SELECT value FROM json_each(?))", list(orphanParents.map((p) => p.id))),
-    stmt(db, "DELETE FROM persons WHERE is_former = 1 OR id IN (SELECT value FROM json_each(?))", list(formerIds)),
+    ...portions(orphanParents.map((p) => p.id)).map((part) => stmt(db, "DELETE FROM persons WHERE id IN (SELECT value FROM json_each(?))", list(part))),
+    stmt(db, "DELETE FROM persons WHERE is_former = 1"),
+    ...portions(formerIds).map((part) => stmt(db, "DELETE FROM persons WHERE id IN (SELECT value FROM json_each(?))", list(part))),
     stmt(db, "UPDATE seasons SET is_current = 0 WHERE is_current = 1"),
     stmt(db, "UPDATE seasons SET is_current = 1 WHERE id = ?", next.id),
     stmt(db, "UPDATE teams SET fixture_source = NULL, fixture_synced_at = NULL, fixture_error = NULL, fixture_claimed_at = NULL"),
