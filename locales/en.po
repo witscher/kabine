@@ -6482,6 +6482,10 @@ msgstr "Home or away"
 msgid "Create team link anyway"
 msgstr "Create team link anyway"
 
+#: worker/domain/calendar.ts
+msgid "{name}: task {label} · {game}"
+msgstr "{name}: task {label} · {game}"
+
 #: modules/polls/worker/routes.ts
 msgid "Orders cannot be anonymous."
 msgstr "Orders cannot be anonymous."
@@ -14286,6 +14290,10 @@ msgstr "Injured"
 #: shared/changelog.ts
 msgid "New: Administration → Protocol shows who removed an access, changed admin rights, members or game schedules, and when."
 msgstr "New: Administration → Protocol shows who removed an access, changed admin rights, members or game schedules, and when."
+
+#: worker/domain/calendar.ts
+msgid "{name}: helper duty {label} · {game}"
+msgstr "{name}: helper duty {label} · {game}"
 
 #: src/pages/admin.tsx
 msgid "Upcoming events of other teams, create a special event"

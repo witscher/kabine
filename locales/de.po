@@ -7186,6 +7186,11 @@ msgid "Create team link anyway"
 msgstr "Trotzdem Mannschaftslink erstellen"
 
 # ai
+#: worker/domain/calendar.ts
+msgid "{name}: task {label} · {game}"
+msgstr "{name}: Aufgabe {label} · {game}"
+
+# ai
 #: modules/polls/worker/routes.ts
 msgid "Orders cannot be anonymous."
 msgstr "Bestellungen können nicht anonym sein."
@@ -15838,6 +15843,11 @@ msgstr "Verletzt"
 #: shared/changelog.ts
 msgid "New: Administration → Protocol shows who removed an access, changed admin rights, members or game schedules, and when."
 msgstr "Neu: Verwaltung → Protokoll zeigt, wer einen Zugang entfernt, Admin-Rechte, Mitglieder oder Spielpläne geändert hat, und wann."
+
+# ai
+#: worker/domain/calendar.ts
+msgid "{name}: helper duty {label} · {game}"
+msgstr "{name}: Helferdienst {label} · {game}"
 
 #: src/pages/admin.tsx
 msgid "Upcoming events of other teams, create a special event"

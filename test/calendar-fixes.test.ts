@@ -99,3 +99,32 @@ describe("Duties module off", () => {
     expect((await feed(paula)).summaries.some((s) => s.startsWith("Helferdienst"))).toBe(false);
   });
 });
+
+describe("Duties of the children", () => {
+  it("are in the parent's feed with the child's name first", async () => {
+    const game = await eventIn(wd, 3, { kind: "game" });
+    await dutyFor(game, mia, null);
+    const parent = (await feed(paula)).summaries;
+    expect(parent.some((s) => /^Mia: Helferdienst Kuchen & Theke · /.test(s))).toBe(true);
+    expect((await feed(mia)).summaries.some((s) => s.startsWith("Helferdienst Kuchen & Theke"))).toBe(true);
+    // Not for parents who are not in charge in the child's team
+    await exec("UPDATE teams SET parents_enabled = 0 WHERE id = ?", wd);
+    expect((await feed(paula)).summaries.some((s) => s.startsWith("Mia:"))).toBe(false);
+  });
+});
+
+describe("Organisers of a special event", () => {
+  it("get it in their feed as in the app", async () => {
+    const wc = await team("wC", "wC");
+    const olga = await person("Olga");
+    const coach = await person("Carla");
+    await member(coach, wc, "coach");
+    await member(olga, wc, "coach");
+    const fest = await eventIn(wd, 5, { kind: "special", title: "Sommerfest" });
+    await exec("INSERT INTO event_organizers (event_id, person_id) VALUES (?, ?)", fest, olga);
+    const list = (await api("/events", { cookie: await loginAs(olga) })).body.events as { id: number; organizing: boolean }[];
+    expect(list.find((e) => e.id === fest)?.organizing).toBe(true);
+    expect((await feed(olga)).summaries.some((s) => s.includes("Sommerfest"))).toBe(true);
+    expect((await feed(coach)).summaries.some((s) => s.includes("Sommerfest"))).toBe(false);
+  });
+});

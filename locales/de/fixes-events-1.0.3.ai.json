@@ -1,3 +1,5 @@
 {
-  "Inactive, still nominated: tap to remove": "Inaktiv, noch nominiert: tippen zum Entfernen"
+  "Inactive, still nominated: tap to remove": "Inaktiv, noch nominiert: tippen zum Entfernen",
+  "{name}: task {label} · {game}": "{name}: Aufgabe {label} · {game}",
+  "{name}: helper duty {label} · {game}": "{name}: Helferdienst {label} · {game}"
 }
