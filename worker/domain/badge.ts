@@ -1,8 +1,8 @@
 // Number on the app icon: what is waiting for a reaction? Unread @-mentions in
 // the chat and open helper requests, each for the own person and for children
-// the parents are in charge of, and what switched-on modules count (an open
-// poll). Deliberately no ordinary chat messages, otherwise a high number would
-// be shown all the time.
+// the parents are in charge of, unread messages (Profile → Messages), and what
+// switched-on modules count (an open poll). Deliberately no ordinary chat
+// messages, otherwise a high number would be shown all the time.
 import { first } from "../lib/db";
 import { moduleBadgeCount } from "../modules";
 import { CHILD_CHAT_OFF_SQL, LIMITED_TEAMS_SQL } from "./child-limits";
@@ -12,6 +12,8 @@ export interface BadgeCount {
   count: number;
   mentions: number;
   requests: number;
+  /** Unread messages of the account (worker/domain/messages.ts). */
+  messages: number;
   /** Counted by modules (worker/module-api.ts, badgeCount). */
   modules: number;
 }
@@ -25,7 +27,7 @@ const PERSONS = `
   )`;
 
 export async function badgeCount(db: D1Database, accountId: number, now = Date.now()): Promise<BadgeCount> {
-  const row = await first<{ mentions: number; requests: number }>(
+  const row = await first<{ mentions: number; requests: number; messages: number }>(
     db,
     `WITH ${PERSONS}
      SELECT
@@ -51,12 +53,14 @@ export async function badgeCount(db: D1Database, accountId: number, now = Date.n
            AND NOT (h.person_id = (SELECT person_id FROM accounts WHERE id = ?1)
                     AND h.team_id IN (SELECT team_id FROM (${LIMITED_TEAMS_SQL}) WHERE child_account = 0 OR child_help = 0))
            AND e.cancelled_at IS NULL AND e.starts_at > ?2
-       ) AS requests`,
+       ) AS requests,
+       (SELECT COUNT(*) FROM message_recipients mr WHERE mr.account_id = ?1 AND mr.read_at IS NULL) AS messages`,
     accountId,
     nowLocal(now),
   );
   const mentions = row?.mentions ?? 0;
   const requests = row?.requests ?? 0;
+  const messages = row?.messages ?? 0;
   const modules = await moduleBadgeCount(db, accountId, nowLocal(now));
-  return { count: mentions + requests + modules, mentions, requests, modules };
+  return { count: mentions + requests + messages + modules, mentions, requests, messages, modules };
 }

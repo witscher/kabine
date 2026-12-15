@@ -1,3 +1,4 @@
+import { runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { chatStub, postSystemMessage } from "../worker/domain/chat";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -423,37 +424,32 @@ describe("Chatliste für Admins", () => {
   });
 });
 
-describe("Rundnachricht", () => {
-  it("nur Admins, als Ankündigung in allen gewählten Chats, mit Push-Wahl", async () => {
+describe("Rundnachricht (bis Dezember 2026)", () => {
+  it("gibt es nicht mehr; alte Ankündigungen bleiben sichtbar, mit Reaktionen, und Trainer können sie entfernen", async () => {
     const admin = await person("Ada", { admin: true });
-    const other = await team("wC", "wC");
     const adminCookie = await loginAs(admin);
-    expect((await api("/admin/broadcast", { cookie: await loginAs(coach), body: { teamIds: [], text: "Hallo", notify: false } })).status).toBe(403);
+    // Replaced by messages (Profile → Messages, test/messages.test.ts)
+    expect((await api("/admin/broadcast", { cookie: adminCookie, body: { teamIds: [], text: "Hallo", notify: false } })).status).toBe(404);
+    expect((await chatStub(env, wd).fetch("https://chat.internal/announce", { method: "POST", body: JSON.stringify({ personId: admin, name: "Ada M.", text: "x" }) })).status).toBe(404);
 
+    // An announcement sent before, as the chat room stored it
+    const c = (await connect(wd, await loginAs(coach))) as any;
+    await c.next("hello");
+    await runInDurableObject(chatStub(env, wd), async (_room: unknown, state: DurableObjectState) => {
+      state.storage.sql.exec("INSERT OR IGNORE INTO authors (person_id, name, label) VALUES (?, 'Ada M.', NULL)", admin);
+      state.storage.sql.exec("INSERT INTO messages (kind, person_id, text, created_at) VALUES ('announcement', ?, 'Saisonabschluss am Samstag', ?)", admin, new Date().toISOString());
+    });
     const a = (await connect(wd, await loginAs(alma))) as any;
-    await a.next("hello");
-    const res = await api("/admin/broadcast", { cookie: adminCookie, body: { teamIds: [], text: "Saisonabschluss am Samstag", notify: false } });
-    expect(res.body).toEqual({ sent: 2 });
-    const got = await a.next("message");
-    expect(got.message).toMatchObject({ kind: "announcement", text: "Saisonabschluss am Samstag", authorName: "Ada M.", mentionAll: false });
-    // Ohne Häkchen keine Erwähnung, also keine Zahl am App-Icon
-    expect((await api("/badge", { cookie: await loginAs(alma) })).body.mentions).toBe(0);
-
-    // Reagieren geht auch auf Ankündigungen
-    a.ws.send(JSON.stringify({ type: "react", id: got.message.id, emoji: "👍" }));
-    expect((await a.next("reactions")).reactions[0]).toMatchObject({ emoji: "👍", mine: true });
-
-    // Mit Häkchen: wie @alle, nur in der gewählten Mannschaft
-    await api("/admin/broadcast", { cookie: adminCookie, body: { teamIds: [wd], text: "Bitte alle lesen", notify: true } });
-    const second = await a.next("message");
-    expect(second.message).toMatchObject({ kind: "announcement", mentionAll: true });
-    expect((await api("/badge", { cookie: await loginAs(alma) })).body.mentions).toBe(1);
-
-    const o = (await connect(other, adminCookie)) as any;
-    const hello = await o.next("hello");
+    const hello = await a.next("hello");
+    const old = hello.messages.find((m: any) => m.kind === "announcement");
+    expect(old).toMatchObject({ text: "Saisonabschluss am Samstag", authorName: "Ada M.", deleted: false });
     expect(hello.messages.map((m: any) => m.text)).toEqual(["Saisonabschluss am Samstag"]);
-    expect((await api("/admin/broadcast", { cookie: adminCookie, body: { teamIds: [9999], text: "x", notify: false } })).status).toBe(400);
-    for (const s of [a, o]) s.ws.close();
+
+    a.ws.send(JSON.stringify({ type: "react", id: old.id, emoji: "👍" }));
+    expect((await a.next("reactions")).reactions[0]).toMatchObject({ emoji: "👍", mine: true });
+    c.ws.send(JSON.stringify({ type: "delete", id: old.id }));
+    expect((await a.next("deleted")).id).toBe(old.id);
+    for (const s of [a, c]) s.ws.close();
   });
 });
 

@@ -58,6 +58,13 @@ Both READMEs become the module's page on kabine.dev (`/en/docs/modules/<id>/`, `
 | `fixtures` | a fixture connector (kind `fixtures`, [connectors.md](connectors.md)) | no |
 | `texts` | text messages (SMS) for sign-in codes and reminders (`worker/domain/texts.ts`) | no |
 
+Services of the core a module calls (also in `worker/module-api.ts`):
+
+| Service | What |
+| --- | --- |
+| `sendMessage`, `messageSender` | a one-way message to accounts the module chooses (the creator of a poll to everyone who voted): shown under *Profile → Messages*, pushed, counted on the app icon until read, deleted after 90 days; fails with `no_recipients` when nobody is left. The module keeps which of its objects a message belongs to in a table of its own (`message_id REFERENCES messages (id) ON DELETE CASCADE`) |
+| `sentMessages` | those messages with read counts, never names (`src/messages.tsx` has the form and the list for the app) |
+
 ### App part (`app/index.tsx`, [`src/module-api.ts`](../../src/module-api.ts))
 
 | Hook | Shows |
@@ -65,7 +72,7 @@ Both READMEs become the module's page on kabine.dev (`/en/docs/modules/<id>/`, `
 | `routes` | own pages (lazy with `lazyPage` from `src/update.tsx`) |
 | `tab` | a tab in the bottom navigation |
 | `adminMenu` | entries under *Administration* |
-| `profileMenu` | entries on the profile page (e.g. the person's own polls) |
+| `profileMenu` | entries on the profile page: `place: "actions"` at the top with the messages (the person's own polls), else with what one looks at ("Fan of …") |
 | `homeCards` | cards at the very top of the start page for something that waits for the person |
 | `eventsTabDot` | the dot on the Events tab while such a card is there |
 | `eventCardLine` | a line on event cards on the start page |

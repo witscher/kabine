@@ -27,7 +27,10 @@ export interface ChatAttachment {
   locale?: string;
 }
 
-/** announcement: announcement by an admin from the admin area. */
+/**
+ * announcement: an admin's broadcast from the admin area, until December 2026 (now Profile → Messages,
+ * worker/domain/messages.ts). Old ones still show, keep their reactions and can be removed by coaches.
+ */
 export type MessageKind = "user" | "system" | "announcement";
 
 export interface ChatMessage {
@@ -239,15 +242,6 @@ export class ChatRoom extends DurableObject<Env> {
           await this.addMessage("system", null, body.text.trim().slice(0, 300), [], link);
         }
         return Response.json({ ok: true });
-      case "/announce": {
-        // Announcement (worker/routes/chat.ts checks that an admin sends it)
-        const personId = Number(body.personId);
-        const text = typeof body.text === "string" ? body.text.trim().slice(0, MAX_LENGTH) : "";
-        if (!personId || !text) return Response.json({ ok: false }, { status: 400 });
-        this.sql.exec("INSERT OR IGNORE INTO authors (person_id, name, label) VALUES (?, ?, NULL)", personId, String(body.name ?? ""));
-        const id = await this.addMessage("announcement", personId, text, body.notify === true ? [ALL] : []);
-        return Response.json({ ok: true, id });
-      }
       case "/post": {
         // A message of a person, only used to fill the public demo (worker/demo/reset.ts)
         const personId = Number(body.personId);
@@ -556,12 +550,7 @@ export class ChatRoom extends DurableObject<Env> {
       const author = await all<{ id: number }>(this.env.DB, "SELECT id FROM accounts WHERE person_id = ?", message.person_id);
       const teamName = team[0]?.name ?? "";
       const payload = () => ({
-        title:
-          message.kind === "announcement"
-            ? t`Announcement in chat ${teamName}`.trim()
-            : all_
-              ? t`To everyone in chat ${teamName}`.trim()
-              : t`Mention in chat ${teamName}`.trim(),
+        title: all_ ? t`To everyone in chat ${teamName}`.trim() : t`Mention in chat ${teamName}`.trim(),
         body: `${message.name ?? ""}: ${message.text.slice(0, 140)}`,
         url: `/chat/${teamId}`,
         tag: `mention-${teamId}-${messageId}`,

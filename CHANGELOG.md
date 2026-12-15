@@ -22,6 +22,10 @@ Changes that are merged but not released yet go under *Unreleased*, one line eac
 - The season change takes every player, also in clubs with more than 2,000.
 - Helper plan: "Delete game" asks first; the before/after choice of a task now moves it to the start or end of the event. Fewer places in a time slot and a driver's new number of seats can no longer clash with a sign-up at the same moment. A reminder or notice that fails to send is tried again in the next hour instead of being lost.
 - Home game days: a setting the server refuses shows the error instead of "Saved".
+- **Messages:** admins write to the whole club or to selected teams and groups (members, and parents where parents are involved) under *Administration → Messages*; whoever created a poll or order (and admins) writes to everyone who voted or ordered on the poll's page ("the caps can be picked up on Saturday"). Messages appear under *Profile → Messages* with a push to every recipient and count on the app icon until read; the Profile tab shows a dot. Nobody can answer them. Senders see how many have read a message, not who. Messages are deleted after 90 days and are not in the export. New tables `messages`, `message_recipients` and `poll_messages` (migrations; privacy texts updated).
+- The admin broadcast into team chats (*Administration → Broadcast*) is gone; messages replace it. Broadcasts sent before stay in the chats, with their reactions, and coaches can still remove them.
+- Profile: a fixed order, actions first: messages and polls, notifications with the install hint right below, children; then statistics and "Fan of …", calendar, "I can do this" and language, profile picture and the admin switch; last passkeys and devices, name, help, privacy and sign out. For admins and coaches *Help and feedback* stays at the top.
+- Push: turning notifications on shows "Active" only once the server has saved the device; if saving fails, the error shows and the browser's subscription is removed again, so the device no longer looks turned on without getting anything.
 
 ## v1.0.2
 

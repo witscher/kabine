@@ -503,26 +503,15 @@ test("Admin ordnet eine Person einer Mannschaft zu und entfernt sie wieder", asy
   await expect(page.getByText(/hat Lea Neu als Spieler zu wT hinzugefügt/)).toBeVisible();
 });
 
-test("Admin schickt eine Rundnachricht, sie erscheint als Ankündigung im Chat", async () => {
+test("Verwaltung ohne eigene Mannschaft: keine Mannschaftsliste oben", async () => {
   const { page } = admin;
   await page.goto("/verwaltung");
   // Ada ist nirgends Trainerin: keine Mannschaftsliste oben, nur der Unterbereich
   await expect(page.getByRole("link", { name: /^Mannschaften/ })).toContainText("1 Mannschaft ·");
   await expect(page.getByRole("region", { name: "Meine Mannschaften" })).toHaveCount(0);
-  await page.getByRole("link", { name: /Rundnachricht/ }).click();
-  await page.getByLabel("Nachricht").fill("Saisonabschluss am Samstag um 15 Uhr");
-  await page.getByRole("button", { name: "An einen Chat senden" }).click();
-  await page.getByRole("dialog", { name: "Rundnachricht senden?" }).getByRole("button", { name: "Senden" }).click();
-  await expect(page.getByText("Gesendet an einen Chat.")).toBeVisible();
-
-  await player.page.goto("/chat");
-  const card = player.page.locator(".announcement").filter({ hasText: "Saisonabschluss am Samstag um 15 Uhr" });
-  await expect(card).toBeVisible();
-  await expect(card).toContainText("Ankündigung · Ada A.");
-  await card.getByRole("button", { name: /Auf Ankündigung von Ada A\. reagieren/ }).click();
-  await card.getByRole("group", { name: "Reaktion wählen" }).getByRole("button", { name: "Herz" }).click();
-  await expect(card.locator(".reactions")).toContainText("❤️");
-  await player.page.screenshot({ path: process.env.E2E_SHOT ?? "test-results/announcement.png" });
+  // Messages to the club or to teams (e2e/messages.spec.ts) instead of the former broadcast into the chats
+  await expect(page.getByRole("link", { name: /^Mitteilungen/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Rundnachricht/ })).toHaveCount(0);
 });
 
 test("Eigener Name: Spielerin sieht den Hinweis statt „Namen ändern“", async () => {

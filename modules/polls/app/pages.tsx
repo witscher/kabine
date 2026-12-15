@@ -6,10 +6,12 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { renderSVG } from "uqr";
 import { api, errorMessage } from "../../../src/api";
 import { intlTag } from "../../../shared/dates";
+import type { SentMessage } from "../../../shared/types";
 import { addDays, fullDate, todayLocal } from "../../../src/format";
 import { currentLocale } from "../../../src/i18n";
 import { Icon } from "../../../src/icons";
 import { useMe } from "../../../src/session";
+import { MessageForm, SentMessages } from "../../../src/messages";
 import { useQuery } from "../../../src/store";
 import { Button, confirmDialog, copyText, Empty, ErrorBox, Field, InfoButton, Notice, Segmented, Sheet, Spinner, SwitchRow, TextField, toast, TopBar, useDocumentTitle } from "../../../src/ui";
 import {
@@ -532,6 +534,7 @@ function PollForm({ teamId: given, edit }: { teamId: number | null | undefined; 
               .map((o, i) => ({ id: -(i + 1), label: o.label, startsAt: o.startsAt, priceCents: o.priceCents ?? 0, sizes: o.sizes, imageUrl: o.imageUrl })),
             canManage: false,
             canEdit: false,
+            canMessage: false,
             myUnits: [],
             voted: 0,
             total: 0,
@@ -713,9 +716,37 @@ export function PollPage({ id }: { id: string }) {
           </section>
         ) : null}
 
+        {data.canMessage ? <MessageCard pollId={poll.id} kind={poll.kind} /> : null}
+
         {data.canManage ? <ManageSection detail={data} onChanged={update} onDeleted={() => route(poll.teamId ? `/umfragen?team=${poll.teamId}` : "/umfragen", true)} /> : null}
       </div>
     </main>
+  );
+}
+
+/**
+ * The creator and admins write to everyone who voted (Profile → Messages, with a push), e.g. "the caps can be picked
+ * up on Saturday". One-way, read counts only.
+ */
+function MessageCard({ pollId, kind }: { pollId: number; kind: PollKind }) {
+  const sent = useQuery<{ messages: SentMessage[] }>(`/polls/${pollId}/messages`);
+  return (
+    <section class="card card-body stack-sm" aria-label={t`Message to participants`}>
+      <h2 class="section-title" style={{ margin: 0 }}>
+        <Trans>Message to participants</Trans>
+      </h2>
+      <MessageForm
+        hint={
+          kind === "order"
+            ? t`To everyone who ordered, under Profile → Messages with a push. They cannot answer.`
+            : t`To everyone who voted, under Profile → Messages with a push. They cannot answer.`
+        }
+        confirm={kind === "order" ? t`Everyone who ordered gets the message and a push.` : t`Everyone who voted gets the message and a push.`}
+        send={(text) => api.post<{ recipients: number }>(`/polls/${pollId}/messages`, { text })}
+        onSent={() => void sent.reload()}
+      />
+      {sent.data ? <SentMessages messages={sent.data.messages} /> : null}
+    </section>
   );
 }
 

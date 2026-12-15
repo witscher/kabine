@@ -492,6 +492,7 @@ export async function pollDetail(db: D1Database, actor: Actor, p: PollRow): Prom
     options,
     canManage: manage,
     canEdit: canEditPoll(actor, p),
+    canMessage: canEditPoll(actor, p),
     myUnits,
     voted: orderPrivate ? 0 : [...units].filter((u) => ballotOf.has(u)).length,
     total: orderPrivate ? 0 : units.size,

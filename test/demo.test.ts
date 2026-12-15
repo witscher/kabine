@@ -40,6 +40,9 @@ describe("demo installation", () => {
     expect(await one<{ n: number }>("SELECT COUNT(*) AS n FROM responses WHERE status = 'no' AND reason IS NOT NULL")).toEqual({ n: 2 });
     expect((await one<{ n: number }>("SELECT COUNT(*) AS n FROM carpool_offers")).n).toBe(1);
     expect((await one<{ n: number }>("SELECT COUNT(*) AS n FROM duties")).n).toBe(1);
+    // One message of the admin to the whole club
+    expect(await one<{ n: number; kind: string }>("SELECT COUNT(*) AS n, kind FROM messages")).toEqual({ n: 1, kind: "club" });
+    expect((await one<{ n: number }>("SELECT COUNT(*) AS n FROM message_recipients")).n).toBeGreaterThan(5);
     expect(await one<{ n: number }>("SELECT COUNT(*) AS n FROM sessions")).toEqual({ n: 0 });
     expect((await one<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE kind = 'training'")).n).toBeGreaterThan(0);
   });

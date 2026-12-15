@@ -15,6 +15,7 @@ import { maintenanceState } from "./lib/maintenance";
 import { checkForUpdates } from "./domain/releases";
 import { activeWorkerModules } from "./modules";
 import { expireJoinRequests } from "./domain/join-requests";
+import { expiredMessages } from "./domain/messages";
 import { addDays, addMinutesLocal, localToInstant, nowLocal, todayLocal, toLocal, utcIso } from "./lib/time";
 
 /** Reasons for declines are deleted 60 days after the event. */
@@ -192,6 +193,8 @@ export async function cleanup(db: D1Database, now = Date.now()): Promise<void> {
     db.prepare("DELETE FROM duty_notifications WHERE sent_at < ?").bind(utcIso(now - NOTIFICATION_MARK_DAYS * 86_400_000)),
     // Qualification links a month after they expired or were withdrawn (until then they still say so when opened)
     db.prepare("DELETE FROM skill_grant_links WHERE expires_at < ?1 OR revoked_at < ?1").bind(utcIso(now - 30 * 86_400_000)),
+    // Messages (Profile → Messages) after 90 days, with their recipients
+    expiredMessages(db, now),
   ]);
 }
 

@@ -23,6 +23,7 @@ import { feedbackRoutes } from "./routes/feedback";
 import { gameImportRoutes } from "./routes/game-import";
 import { gameRoutes } from "./routes/games";
 import { mailRoutes } from "./routes/mail";
+import { messageRoutes } from "./routes/messages";
 import { setupRoutes } from "./routes/setup";
 import { joinRoutes } from "./routes/join";
 import { listImportRoutes } from "./routes/list-import";
@@ -64,6 +65,7 @@ for (const routes of [
   parentRoutes,
   pushRoutes,
   chatRoutes,
+  messageRoutes,
   gameRoutes,
   gameImportRoutes,
   mailRoutes,

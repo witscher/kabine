@@ -6,7 +6,7 @@ import { pollBadgeCount, runPolls } from "./domain";
 import { routes } from "./routes";
 
 /** Every table of the module; children first is not needed, the foreign keys cascade from polls. */
-const TABLES = ["polls", "poll_options", "poll_voters", "poll_ballots", "poll_answers", "poll_option_images", "poll_ignores"] as const;
+const TABLES = ["polls", "poll_options", "poll_voters", "poll_ballots", "poll_answers", "poll_option_images", "poll_ignores", "poll_messages"] as const;
 
 export default defineWorkerModule({
   manifest,

@@ -2,8 +2,8 @@ import { t } from "@lingui/core/macro";
 import { Hono } from "hono";
 import { z } from "zod";
 import { type AppEnv, intParam, requireActor } from "../app";
-import { type Actor, isCoachOf, requireAdmin } from "../auth/actor";
-import { chatStub, postAnnouncement, setMuteInChat } from "../domain/chat";
+import { type Actor, isCoachOf } from "../auth/actor";
+import { chatStub, setMuteInChat } from "../domain/chat";
 import { currentLocale } from "../i18n";
 import { all, first, run } from "../lib/db";
 import { badRequest, forbidden, notFound, parse, readJson, upgradeHeaders } from "../lib/http";
@@ -204,27 +204,4 @@ chatRoutes.post("/chat/:teamId/mutes/:personId", async (c) => {
   else await run(c.env.DB, "DELETE FROM chat_mutes WHERE team_id = ? AND person_id = ?", teamId, personId);
   await setMuteInChat(c.env, teamId, personId, muted);
   return c.json({ ok: true });
-});
-
-const broadcastSchema = z.object({
-  /** Empty: all teams. */
-  teamIds: z.array(z.number().int().positive()).max(100),
-  text: z.string().trim().min(1).max(2000),
-  notify: z.boolean(),
-});
-
-/** Announcement to selected or all team chats (admins only). */
-chatRoutes.post("/admin/broadcast", async (c) => {
-  const actor = requireActor(c);
-  requireAdmin(actor);
-  const input = parse(broadcastSchema, await readJson(c.req.raw));
-  const teams = await all<{ id: number }>(
-    c.env.DB,
-    input.teamIds.length ? "SELECT id FROM teams WHERE id IN (SELECT value FROM json_each(?))" : "SELECT id FROM teams",
-    ...(input.teamIds.length ? [JSON.stringify(input.teamIds)] : []),
-  );
-  if (input.teamIds.length && teams.length !== new Set(input.teamIds).size) throw badRequest(t`At least one of the teams does not exist.`);
-  if (!teams.length) throw badRequest(t`There are no teams yet.`);
-  await postAnnouncement(c.env, teams.map((x) => x.id), { personId: actor.personId, name: displayName(actor) }, input.text, input.notify);
-  return c.json({ sent: teams.length });
 });

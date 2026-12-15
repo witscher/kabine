@@ -35,11 +35,6 @@ export async function postSystemMessage(env: Env, teamIds: number[], text: strin
   await Promise.all(teamIds.map((teamId) => callRoom(env, teamId, "/system", { text, link })));
 }
 
-/** Announcement by an admin to several chats. notify: notify everyone at once, as with @all. */
-export async function postAnnouncement(env: Env, teamIds: number[], author: { personId: number; name: string }, text: string, notify: boolean): Promise<void> {
-  await Promise.all(teamIds.map((teamId) => callRoom(env, teamId, "/announce", { ...author, text, notify })));
-}
-
 /** A message of a person in one chat; only the public demo fills its chats this way. */
 export async function postChatMessage(env: Env, teamId: number, author: { personId: number; name: string }, text: string): Promise<void> {
   await callRoom(env, teamId, "/post", { ...author, text });

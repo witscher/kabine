@@ -6,10 +6,11 @@ import { type AppEnv, type Ctx, intParam, requireActor } from "../../../worker/a
 import { requireAdmin, requireCoach } from "../../../worker/auth/actor";
 import { postSystemMessage } from "../../../worker/domain/chat";
 import { enqueuePush } from "../../../worker/domain/notify";
-import { batch, first, run, stmt } from "../../../worker/lib/db";
+import { all, batch, first, run, stmt } from "../../../worker/lib/db";
 import { ApiError, badRequest, conflict, forbidden, lineText, notFound, parse, readJson } from "../../../worker/lib/http";
 import { isDate, isLocalDateTime, nowLocal, utcIso } from "../../../worker/lib/time";
 import { detectMime } from "../../../worker/routes/avatars";
+import { messageSender, sendMessage, sentMessages } from "../../../worker/module-api";
 import { CURRENCIES, normalizeIban, paypalName, type PollTeamInfo } from "../types";
 import {
   canEditPoll,
@@ -348,6 +349,45 @@ routes.delete("/polls/:id", async (c) => {
   if (!canManagePoll(actor, poll)) throw forbidden(t`Only who manages the poll may do this.`);
   await run(c.env.DB, "DELETE FROM polls WHERE id = ?", poll.id);
   return c.json({ ok: true });
+});
+
+// Messages to participants ---------------------------------------------------------------------------
+
+/** Accounts that voted: whoever may vote for a unit with a ballot, the person or their parents. */
+async function voterAccounts(db: D1Database, pollId: number): Promise<number[]> {
+  const rows = await all<{ id: number }>(
+    db,
+    `SELECT DISTINCT a.id FROM poll_ballots b
+       JOIN poll_voters v ON v.poll_id = b.poll_id AND v.unit_id = b.unit_id AND v.can_vote = 1
+       JOIN accounts a ON a.person_id = v.person_id
+      WHERE b.poll_id = ?`,
+    pollId,
+  );
+  return rows.map((r) => r.id);
+}
+
+/** The creator (while still coach of the team) and admins write to the voters; co-managing coaches do not. */
+async function messagingPoll(c: Ctx): Promise<PollRow> {
+  const poll = await visiblePoll(c);
+  if (!canEditPoll(requireActor(c), poll)) throw forbidden(t`Only who created the poll and admins may write to its participants.`);
+  return poll;
+}
+
+/** Sent messages of the poll with read counts, no names. */
+routes.get("/polls/:id/messages", async (c) => {
+  const poll = await messagingPoll(c);
+  const ids = await all<{ message_id: number }>(c.env.DB, "SELECT message_id FROM poll_messages WHERE poll_id = ?", poll.id);
+  return c.json({ messages: await sentMessages(c.env.DB, ids.map((r) => r.message_id)) });
+});
+
+/** A one-way message to everyone who voted (Profile → Messages, push), e.g. when the ordered caps can be picked up. */
+routes.post("/polls/:id/messages", async (c) => {
+  const actor = requireActor(c);
+  const poll = await messagingPoll(c);
+  const { text } = parse(z.object({ text: z.string().max(1100) }), await readJson(c.req.raw));
+  const sent = await sendMessage(c.env, { kind: "poll", sender: messageSender(actor), context: poll.title, text, accountIds: await voterAccounts(c.env.DB, poll.id) });
+  await run(c.env.DB, "INSERT INTO poll_messages (message_id, poll_id) VALUES (?, ?)", sent.id, poll.id);
+  return c.json(sent, 201);
 });
 
 // Product photos -------------------------------------------------------------------------------------

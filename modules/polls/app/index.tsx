@@ -19,7 +19,7 @@ export default defineAppModule({
     { path: "/verwaltung/umfragen", page: lazyPage(() => import("./settings").then((m) => m.AdminPollsPage)) },
   ],
   adminMenu: () => [{ href: "/verwaltung/umfragen", icon: "poll", title: t`Polls`, sub: t`Polls of the whole club, payment for orders` }],
-  profileMenu: () => [{ href: "/umfragen", icon: "poll", title: t`Polls`, sub: t`Your polls and orders` }],
+  profileMenu: () => [{ href: "/umfragen", icon: "poll", title: t`Polls`, sub: t`Your polls and orders`, place: "actions" }],
   homeCards: OpenPollCards,
   eventsTabDot: EventsTabDot,
 });

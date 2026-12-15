@@ -2,13 +2,14 @@ import { plural, select, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useLocation } from "preact-iso";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { ChildLimits, LocationRef, PersonRef } from "../../shared/types";
+import type { ChildLimits, LocationRef, PersonRef, SentMessage } from "../../shared/types";
 import { ChildLimitControls, FULL_LIMITS } from "../child-limits";
 import { api, errorMessage } from "../api";
 import { legalLinksMissing, moduleOn } from "../../shared/club";
 import { clubName, setClub, useClub, useModule, useVenue } from "../club";
 import type { ClubProfile } from "../../shared/club";
 import { useActiveModules } from "../modules";
+import { MessageForm, SentMessages } from "../messages";
 import { daysBetween, fullDate, isoToLocalDate, personName, todayLocal } from "../format";
 import { downloadExport } from "../export";
 import { ExtraEventList } from "../extra-events";
@@ -75,7 +76,7 @@ export function AdminPage() {
           sub: `${groupCount ? `${plural(groupCount, { one: "# group", other: "# groups" })} · ` : ""}${t`Only chat and special events, e.g. coaching team`}`,
         },
         { href: "/verwaltung/personen", icon: "user", title: t`People`, sub: t`All members, admins, access links` },
-        { href: "/verwaltung/rundnachricht", icon: "bell", title: t`Broadcast`, sub: t`Announcement in all or selected team chats` },
+        { href: "/verwaltung/mitteilungen", icon: "mail", title: t({ message: "Messages", context: "one-way notices" }), sub: t`To the whole club or to teams, under Profile → Messages with a push` },
         { href: "/chat?alle", icon: "chat", title: t`All chats`, sub: t`Team chats in which you are not a coach or parent` },
         { href: "/verwaltung/sondertermine", icon: "calendar", title: t`Special events and games`, sub: t`Upcoming events of other teams, create a special event` },
       ],
@@ -225,57 +226,40 @@ function memberCounts(players: number, coaches: number): string {
   return `${plural(players, { one: "# player", other: "# players" })} · ${plural(coaches, { one: "# coach", other: "# coaches" })}`;
 }
 
-// Broadcast ---------------------------------------------------------------------------
+// Messages ----------------------------------------------------------------------------
 
-export function AdminBroadcastPage() {
-  useDocumentTitle(t`Broadcast`);
-  const teams = useQuery<{ teams: { id: number; name: string; players: number }[] }>("/teams");
-  const [text, setText] = useState("");
+/** One-way messages to the whole club or to teams and groups (worker/routes/messages.ts); no replies. */
+export function AdminMessagesPage() {
+  useDocumentTitle(t({ message: "Messages", context: "one-way notices" }));
+  const teams = useQuery<{ teams: { id: number; name: string; kind: "team" | "group" }[] }>("/teams");
+  const sent = useQuery<{ messages: SentMessage[] }>("/admin/messages");
   const [all, setAll] = useState(true);
   const [teamIds, setTeamIds] = useState<number[]>([]);
-  const [notify, setNotify] = useState(false);
-  const [busy, setBusy] = useState(false);
   const list = teams.data?.teams ?? [];
-  const count = all ? list.length : teamIds.length;
-  const chatCount = list.length;
+  const count = teamIds.length;
   return (
     <AdminOnly>
       <main class="page">
-        <TopBar title={t`Broadcast`} kicker={t`Administration`} back="/verwaltung" />
+        <TopBar title={t({ message: "Messages", context: "one-way notices" })} kicker={t`Administration`} back="/verwaltung" />
         <div class="content">
           <p class="muted">
-            <Trans>Appears as a highlighted announcement in the chat of every selected team, with your name.</Trans>
+            <Trans>
+              Appears under Profile → Messages with your name, and everyone gets a push. Messages cannot be answered and are deleted after 90 days.
+              For conversations, use the team chats.
+            </Trans>
           </p>
-          <Field label={t`Message`}>
-            {(fid) => (
-              <textarea
-                id={fid}
-                class="textarea"
-                rows={5}
-                value={text}
-                maxLength={2000}
-                onInput={(e) => setText((e.target as HTMLTextAreaElement).value)}
-                placeholder={t`e.g. invitation to the end-of-season party on …`}
-              />
-            )}
-          </Field>
           <ul class="list">
             <li>
-              <SwitchRow
-                label={t`To all teams`}
-                sub={plural(chatCount, { one: "# team chat", other: "# team chats" })}
-                checked={all}
-                onChange={setAll}
-              />
+              <SwitchRow label={t`Whole club`} sub={t`Everyone with access to the app`} checked={all} onChange={setAll} />
             </li>
           </ul>
           {!all ? (
-            <div class="field" role="group" aria-label={t`Teams`}>
+            <div class="field" role="group" aria-label={t`Teams and groups`}>
               <span class="field-label">
-                <Trans>Teams</Trans>
+                <Trans>Teams and groups</Trans>
               </span>
               <span class="field-hint">
-                <Trans>Several possible</Trans>
+                <Trans>Members, and their parents where parents are involved</Trans>
               </span>
               <div class="chips">
                 {list.map((team) => (
@@ -291,51 +275,29 @@ export function AdminBroadcastPage() {
               </div>
             </div>
           ) : null}
-          <ul class="list">
-            <li>
-              <SwitchRow
-                label={t`Notify everyone immediately`}
-                sub={
-                  notify
-                    ? t`Everyone in the chat, including parents, gets a notification immediately and the number on the app icon goes up (as with @alle).`
-                    : t`Like a normal chat message: a bundled chat notification for everyone who has turned it on.`
-                }
-                checked={notify}
-                onChange={setNotify}
-              />
-            </li>
-          </ul>
-          <Button
-            variant="primary"
-            size="lg"
-            icon="send"
-            disabled={busy || !text.trim() || !count}
-            onClick={async () => {
-              const ok = await confirmDialog({
-                title: t`Send broadcast?`,
-                message: notify
-                  ? plural(count, {
-                      one: "The announcement appears in one team chat and everyone is notified immediately.",
-                      other: "The announcement appears in # team chats and everyone is notified immediately.",
-                    })
-                  : plural(count, { one: "The announcement appears in one team chat.", other: "The announcement appears in # team chats." }),
-                confirmLabel: t`Send`,
-              });
-              if (!ok) return;
-              setBusy(true);
-              try {
-                const res = await api.post<{ sent: number }>("/admin/broadcast", { teamIds: all ? [] : teamIds, text: text.trim(), notify });
-                const sent = res.sent;
-                toast(plural(sent, { one: "Sent to one chat.", other: "Sent to # chats." }));
-                setText("");
-                invalidate("/chat/rooms");
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            {count ? plural(count, { one: "Send to one chat", other: "Send to # chats" }) : t`Choose teams`}
-          </Button>
+          <MessageForm
+            hint={t`e.g. invitation to the end-of-season party on …`}
+            disabled={!all && !count}
+            confirm={
+              all
+                ? t`Everyone in the club gets the message and a push.`
+                : plural(count, {
+                    one: "The members of the team and their parents get the message and a push.",
+                    other: "The members of # teams and their parents get the message and a push.",
+                  })
+            }
+            send={(text) => api.post<{ recipients: number }>("/admin/messages", { teamIds: all ? [] : teamIds, text })}
+            onSent={() => void sent.reload()}
+          />
+          {sent.error ? <ErrorBox error={sent.error} /> : null}
+          {sent.data?.messages.length ? (
+            <section class="stack-sm" aria-label={t`Sent`}>
+              <h2 class="section-title">
+                <Trans>Sent</Trans>
+              </h2>
+              <SentMessages messages={sent.data.messages} showSender />
+            </section>
+          ) : null}
         </div>
       </main>
     </AdminOnly>

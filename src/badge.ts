@@ -1,5 +1,5 @@
-// Number on the app icon (Badging API): unread @-mentions and open requests
-// to help out. The service worker sets it on every push, the app recalculates
+// Number on the app icon (Badging API): unread @-mentions, open requests
+// to help out and unread messages. The service worker sets it on every push, the app recalculates
 // it when opened and after reading. On iOS only in the installed app with
 // notifications allowed, otherwise nothing happens.
 import { api } from "./api";

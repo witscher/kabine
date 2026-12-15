@@ -22,6 +22,7 @@ import { Splash } from "./splash";
 import { invalidate, useQuery } from "./store";
 import { clubIsFresh, LegalLinks, useClub } from "./club";
 import { APP_MODULES, useActiveModules } from "./modules";
+import { useUnreadMessages } from "./messages";
 import { ConfirmHost, Spinner, Toasts } from "./ui";
 
 const TeamStatsPage = lazyPage(() => import("./pages/stats").then((m) => m.TeamStatsPage));
@@ -43,7 +44,8 @@ const PlanEditorPage = lazyPage(() => import("./pages/plans").then((m) => m.Plan
 const SpecialEventPage = lazyPage(() => import("./pages/special").then((m) => m.SpecialEventPage));
 const AdminPage = lazyPage(() => import("./pages/admin").then((m) => m.AdminPage));
 const AdminPersonsPage = lazyPage(() => import("./pages/admin").then((m) => m.AdminPersonsPage));
-const AdminBroadcastPage = lazyPage(() => import("./pages/admin").then((m) => m.AdminBroadcastPage));
+const AdminMessagesPage = lazyPage(() => import("./pages/admin").then((m) => m.AdminMessagesPage));
+const MessagesPage = lazyPage(() => import("./pages/messages").then((m) => m.MessagesPage));
 const AdminTeamsPage = lazyPage(() => import("./pages/admin").then((m) => m.AdminTeamsPage));
 const AdminGroupsPage = lazyPage(() => import("./pages/group").then((m) => m.AdminGroupsPage));
 const AdminHolidaysPage = lazyPage(() => import("./pages/admin").then((m) => m.AdminHolidaysPage));
@@ -67,6 +69,7 @@ function TabBar() {
   const modules = useActiveModules();
   const { path } = useLocation();
   const rooms = useQuery<{ rooms: { unread: boolean }[] }>(me ? "/chat/rooms" : null, { refreshMs: 60_000, poll: true });
+  const unreadMessages = useUnreadMessages();
   if (!me) return null;
   const unread = rooms.data?.rooms.some((r) => r.unread) ?? false;
   const tabs: { href: string; label: string; icon: IconName; match: (p: string) => boolean; dot?: boolean }[] = [
@@ -89,7 +92,8 @@ function TabBar() {
   else if (me.manageableTeams.length) tabs.push({ href: "/team", label: t`Team`, icon: "users", match: (p) => p.startsWith("/team") });
   // Players and parents need no administration: help and feedback go there
   else tabs.push({ href: "/hilfe", label: t`Help`, icon: "info", match: (p) => p.startsWith("/hilfe") });
-  tabs.push({ href: "/profil", label: t`Profile`, icon: "user", match: (p) => p.startsWith("/profil") });
+  // Unread messages (Profile → Messages)
+  tabs.push({ href: "/profil", label: t`Profile`, icon: "user", match: (p) => p.startsWith("/profil") || p.startsWith("/mitteilungen"), dot: unreadMessages > 0 });
   return (
     <nav class="tabbar" aria-label={t`Main navigation`}>
       {tabs.map((tab) => (
@@ -288,6 +292,7 @@ export function App() {
               <Route path="/profil/kind/:id" component={ChildPage} />
               <Route path="/profil/benachrichtigungen" component={NotificationsPage} />
               <Route path="/profil/geraete" component={DevicesPage} />
+              <Route path="/mitteilungen" component={MessagesPage} />
               <Route path="/team" component={TeamIndexPage} />
               <Route path="/team/:id" component={TeamPage} />
               <Route path="/team/:id/statistik" component={TeamStatsPage} />
@@ -299,7 +304,7 @@ export function App() {
               <Route path="/hilfe/neu" component={WhatsNewPage} />
               <Route path="/verwaltung" component={AdminPage} />
               <Route path="/verwaltung/personen" component={AdminPersonsPage} />
-              <Route path="/verwaltung/rundnachricht" component={AdminBroadcastPage} />
+              <Route path="/verwaltung/mitteilungen" component={AdminMessagesPage} />
               <Route path="/verwaltung/mannschaften" component={AdminTeamsPage} />
               <Route path="/verwaltung/gruppen" component={AdminGroupsPage} />
               <Route path="/verwaltung/ferien" component={AdminHolidaysPage} />

@@ -93,8 +93,11 @@ export interface AppModule {
   tab?: (me: Me) => { href: string; label: string; icon: IconName; match: (path: string) => boolean } | null;
   /** Entries in Administration (admins only), e.g. the module's settings page. */
   adminMenu?: () => { href: string; icon: IconName; title: string; sub: string }[];
-  /** Entries on the profile page, e.g. the person's own polls; empty when the person has nothing there. */
-  profileMenu?: (me: Me) => { href: string; icon: IconName; title: string; sub: string }[];
+  /**
+   * Entries on the profile page; empty when the person has nothing there. `place`: "actions" at the top with the
+   * messages (the person's own polls), else with what one looks at (statistics, "Fan of …").
+   */
+  profileMenu?: (me: Me) => { href: string; icon: IconName; title: string; sub: string; place?: "actions" | "view" }[];
   /**
    * Cards at the very top of the start page, above everything else, for something that waits for the person (an open
    * poll). Render nothing when nothing waits.
