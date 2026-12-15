@@ -222,3 +222,14 @@ export interface WorkerModule {
 export function defineWorkerModule(module: WorkerModule): WorkerModule {
   return module;
 }
+
+/**
+ * Services of the core a module calls (the hooks above are called by the core). Messages: a one-way message to accounts
+ * the module chooses, e.g. the creator of a poll to everyone who voted. It appears under Profile → Messages, is pushed
+ * and counts on the app icon until read; the core leaves out the sender and accounts that may not get it, and fails
+ * with `no_recipients` when nobody is left. The module keeps which of its objects a message belongs to (a table of its
+ * own with `message_id REFERENCES messages (id) ON DELETE CASCADE`) and lists them with read counts, never names,
+ * through `sentMessages`. Messages are deleted after 90 days.
+ */
+export { messageSender, sendMessage, sentMessages } from "./domain/messages";
+export type { NewMessage, SentMessage } from "./domain/messages";

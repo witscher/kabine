@@ -521,6 +521,7 @@ function PollForm({ teamId: given, edit }: { teamId: number | null | undefined; 
               .map((o, i) => ({ id: -(i + 1), label: o.label, startsAt: o.startsAt, priceCents: o.priceCents ?? 0, sizes: o.sizes, imageUrl: o.imageUrl })),
             canManage: false,
             canEdit: false,
+            canMessage: false,
             myUnits: [],
             voted: 0,
             total: 0,

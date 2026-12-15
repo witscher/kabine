@@ -487,6 +487,9 @@ export const EXPORT_EXCLUDED = [
   "cache_versions",
   // League tables from the last sync (public data of the source): the next sync brings them again
   "league_tables",
+  // Messages (Profile → Messages): short-lived, gone after 90 days (docs/privacy.md)
+  "messages",
+  "message_recipients",
   // Modules' own choices (worker/module-api.ts, exportExcluded)
   ...MODULE_EXPORT_EXCLUDED,
 ];

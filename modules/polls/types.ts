@@ -124,6 +124,8 @@ export interface PollDetail {
   canManage: boolean;
   /** Creator and admins: edit everything, mark orders as paid, product photos. */
   canEdit: boolean;
+  /** Creator and admins: write a message to everyone who voted (Profile → Messages). */
+  canMessage: boolean;
   myUnits: PollUnit[];
   /** Units that voted / all units; 0 for participants of orders. */
   voted: number;

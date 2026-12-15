@@ -14,7 +14,9 @@ import { listVisibleEvents } from "../worker/domain/events";
 import { cacheVersions } from "../worker/lib/cache";
 import { loadMyStats, loadPersonStatsEvents, loadTeamStats } from "../worker/domain/stats";
 import { loadHelperStats, loadMyHelperStats } from "../modules/duties/worker/stats";
-import { eventIn, exec, freshDb, guardian, member, person, season, team } from "./helpers";
+import { badgeCount } from "../worker/domain/badge";
+import { adminMessages, markMessagesRead, receivedMessages, sentMessages, unreadMessages } from "../worker/domain/messages";
+import { eventIn, exec, freshDb, guardian, loginAs, member, one, person, season, team } from "./helpers";
 
 interface Recorded {
   sql: string;
@@ -201,5 +203,33 @@ describe("Abfragepläne ohne Durchsuchen aller Termine", () => {
     await loadEventPage(db, actor, { limit: 20, past: true, teamIds: null });
     expect(tables(seen)).toHaveLength(1);
     expect(await fullScans(seen)).toEqual([]);
+  });
+});
+
+describe("Messages without going through all messages", () => {
+  it("unread count (also on the app icon), list, marking read and read counts", async () => {
+    const reader = await person("Rita");
+    await loginAs(reader);
+    const account = (await one<{ id: number }>("SELECT id FROM accounts WHERE person_id = ?", reader)).id;
+    for (const body of ["Eins", "Zwei"]) {
+      const { id } = await one<{ id: number }>("INSERT INTO messages (kind, context, body) VALUES ('club', NULL, ?) RETURNING id", body);
+      await exec("INSERT INTO message_recipients (account_id, message_id) VALUES (?, ?)", account, id);
+    }
+    const { db, seen } = recording(env.DB);
+    await unreadMessages(db, account);
+    await receivedMessages(db, account);
+    await markMessagesRead(db, account, 2);
+    await sentMessages(db, [1, 2]);
+    await adminMessages(db);
+    await badgeCount(db, account);
+    expect(seen.length).toBeGreaterThanOrEqual(6);
+    for (const q of seen) {
+      const plan = (
+        await env.DB.prepare(`EXPLAIN QUERY PLAN ${q.sql}`)
+          .bind(...q.params)
+          .all<{ detail: string }>()
+      ).results.map((r) => r.detail);
+      expect(plan.filter((d) => /\bSCAN (m|r|mr|messages|message_recipients)\b/.test(d)), q.sql).toEqual([]);
+    }
   });
 });
