@@ -26,7 +26,7 @@ import {
 } from "../../../worker/domain/duties";
 import { postSystemMessage } from "../../../worker/domain/chat";
 import { mailer } from "../../../worker/domain/email-login";
-import { claimOnce, enqueuePush, shortDate, shortTime } from "../../../worker/domain/notify";
+import { enqueuePush, sendOnce, shortDate, shortTime } from "../../../worker/domain/notify";
 import { all, first, list, run } from "../../../worker/lib/db";
 import { isModuleOn, ownClubAbbr, ownClubShortName } from "../../../worker/domain/club";
 import { withLocale } from "../../../worker/i18n";
@@ -67,9 +67,6 @@ interface FreeBlock {
   /** At least one block by "who helps" of the duty type (without "helpers from") */
   viaWho: boolean;
 }
-
-/** Only once: true if this notification about a game had not been sent yet. */
-const claim = (db: D1Database, kind: string, ref: string, eventId: number) => claimOnce(db, kind, ref, { table: "events", id: eventId });
 
 interface Message {
   title: string;
@@ -254,12 +251,11 @@ async function qualifiedWanted(env: Env, today: string, types: Map<number, DutyT
     const path = `/helfer?liste=${type.id}&spiel=${g.id}`;
     for (const c of candidates) {
       if (busy.has(c.person_id)) continue;
-      // The youth referee type keeps its earlier key, so nobody gets the same hint twice after the update
-      if (!(await claim(env.DB, "refopen", type.code === REFEREE_CODE ? `${g.id}:${c.account_id}` : `${g.id}:${c.account_id}:${type.id}`, g.id))) continue;
       const team = g.team_name;
       const duty = type.name;
       const link = appLink(env, path);
-      sent += await deliver(env, [c.account_id], "duty_referee_open", () => {
+      // The youth referee type keeps its earlier key, so nobody gets the same hint twice after the update
+      sent += (await sendOnce(env.DB, "refopen", type.code === REFEREE_CODE ? `${g.id}:${c.account_id}` : `${g.id}:${c.account_id}:${type.id}`, { table: "events", id: g.id }, () => deliver(env, [c.account_id], "duty_referee_open", () => {
         const game = gameText(g);
         const opponent = opponentOf(g);
         return {
@@ -270,7 +266,7 @@ async function qualifiedWanted(env: Env, today: string, types: Map<number, DutyT
           mailSubject: t`${duty} wanted: ${team} ${opponent}`,
           mailText: mailText(t`${duty} is still needed for the game ${game}.`, t`Sign up: ${link}`),
         };
-      });
+      }))) ?? 0;
     }
   }
   return sent;
@@ -312,11 +308,10 @@ async function remind(env: Env, today: string, days: 3 | 1): Promise<number> {
       g.id,
     );
     for (const e of entries) {
-      if (!(await claimOnce(env.DB, `remind${days}`, e.via_parent ? `${e.id}:${e.account_id}` : String(e.id), { table: "duties", id: e.id }))) continue;
       const label = e.label;
       const child = e.child;
       const link = appLink(env, "/helfer");
-      sent += await deliver(env, [e.account_id], days === 3 ? "duty_remind_3d" : "duty_remind_1d", () => {
+      sent += (await sendOnce(env.DB, `remind${days}`, e.via_parent ? `${e.id}:${e.account_id}` : String(e.id), { table: "duties", id: e.id }, () => deliver(env, [e.account_id], days === 3 ? "duty_remind_3d" : "duty_remind_1d", () => {
         const game = gameText(g);
         const what = child ? t`${label} (for ${child})` : label;
         // Info for helpers: only the hint, the text itself is in the app
@@ -333,7 +328,7 @@ async function remind(env: Env, today: string, days: 3 | 1): Promise<number> {
             t`You can sign off or change your entry in the app: ${link}`,
           ),
         };
-      });
+      }))) ?? 0;
     }
   }
   return sent;
@@ -430,13 +425,12 @@ async function helpWanted(env: Env, today: string, types: Map<number, DutyType>)
         );
       });
       if (!possible.length) continue;
-      if (!(await claim(env.DB, "open", `${g.id}:${accountId}`, g.id))) continue;
       const team = g.team_name;
       const open = freeText(possible);
       const link = appLink(env, "/helfer");
       // When only one duty is wanted, it is in the title
       const only = possible.length === 1 ? possible[0]!.type.name : null;
-      sent += await deliver(env, [accountId], "duty_open", () => {
+      sent += (await sendOnce(env.DB, "open", `${g.id}:${accountId}`, { table: "events", id: g.id }, () => deliver(env, [accountId], "duty_open", () => {
         const game = gameText(g);
         const opponent = opponentOf(g);
         return {
@@ -447,7 +441,7 @@ async function helpWanted(env: Env, today: string, types: Map<number, DutyType>)
           mailSubject: only ? t`${only} wanted: ${team} ${opponent}` : t`Helpers wanted: ${team} ${opponent}`,
           mailText: mailText(t`Helpers are still needed for ${game}. Still free: ${open}.`, t`Sign up: ${link}`),
         };
-      });
+      }))) ?? 0;
     }
   }
   return sent;
@@ -493,11 +487,10 @@ async function openSlotsToCoaches(env: Env, today: string, days: 5 | 2, types: M
       if (!teams.length || teams.includes(g.team_id)) targets.add(a.account_id);
     }
     for (const accountId of targets) {
-      if (!(await claim(env.DB, `coach${days}`, `${g.id}:${accountId}`, g.id))) continue;
       const team = g.team_name;
       const open = freeText(free);
       const link = appLink(env, "/helfer");
-      sent += await deliver(env, [accountId], "duty_coach_open", () => {
+      sent += (await sendOnce(env.DB, `coach${days}`, `${g.id}:${accountId}`, { table: "events", id: g.id }, () => deliver(env, [accountId], "duty_coach_open", () => {
         const game = gameText(g);
         const opponent = opponentOf(g);
         return {
@@ -508,7 +501,7 @@ async function openSlotsToCoaches(env: Env, today: string, days: 5 | 2, types: M
           mailSubject: t`Open helper places: ${team} ${opponent}`,
           mailText: mailText(t`There are still free places at ${game}: ${open}.`, t`Helper plan: ${link}`),
         };
-      });
+      }))) ?? 0;
     }
   }
   return sent;

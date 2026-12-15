@@ -34,7 +34,7 @@ import { elsewhereFor } from "../domain/elsewhere";
 import { loadLeagueTable } from "../domain/league-table";
 import { absenceChangeable, leaderAccounts, leaderEntries, loadLeaders } from "../domain/leaders";
 import { ensureGenerated, plannedOccurrence } from "../domain/generate";
-import { areYouComing, claimOnce, eventLabel, guardianAccounts, notifyCoaches, notifyPersons, pushForm, recipientsForPersons, enqueuePush, shortDate, shortTime, staffOf, whoNames } from "../domain/notify";
+import { areYouComing, eventLabel, guardianAccounts, notifyCoaches, notifyPersons, pushForm, recipientsForPersons, enqueuePush, sendOnce, shortDate, shortTime, staffOf, whoNames } from "../domain/notify";
 import { all, first, list, run, stmt } from "../lib/db";
 import { moduleEventChanged, moduleEventDetail, moduleEventSummaries, moduleParticipantsLeft } from "../modules";
 import type { EventChange } from "../module-api";
@@ -605,11 +605,10 @@ async function setAttendance(env: Env, actor: Actor, eventId: number, personId: 
 async function notifyParentsUnexcused(env: Env, actor: Actor, event: EventRow, teams: TeamRef[], part: Participant): Promise<void> {
   const accounts = await guardianAccounts(env.DB, part.person.id, teams.map((tm) => tm.id));
   if (!accounts.length) return;
-  if (!(await claimOnce(env.DB, "unexcused_parents", `${event.id}:${part.person.id}`, { table: "events", id: event.id }))) return;
   const name = part.person.firstName;
   const coach = actor.firstName;
   const team = teams.find((tm) => tm.id === part.teamId) ?? teams[0];
-  await enqueuePush(env, accounts, () => {
+  await sendOnce(env.DB, "unexcused_parents", `${event.id}:${part.person.id}`, { table: "events", id: event.id }, () => enqueuePush(env, accounts, () => {
     const title = eventTitle(event, teams);
     const when = `${shortDate(event.starts_at)}, ${shortTime(event.starts_at)}${team ? ` · ${team.name}` : ""}`;
     return {
@@ -621,7 +620,7 @@ async function notifyParentsUnexcused(env: Env, actor: Actor, event: EventRow, t
       url: `/termine/${event.id}`,
       tag: `unexcused-${event.id}-${part.person.id}`,
     };
-  });
+  }));
 }
 
 eventRoutes.put("/events/:id/attendance/:personId", async (c) => {

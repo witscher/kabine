@@ -40,6 +40,16 @@ describe("Marks of one-time notifications", () => {
     expect(await sendMeetingReminders(env, now)).toBe(0);
   });
 
+  it("are released when sending fails, so the next run sends", async () => {
+    const now = localToInstant(`${todayLocal()}T09:00`);
+    await eventIn(wd, 2, { kind: "game" });
+    vi.spyOn(env.PUSH_QUEUE, "sendBatch").mockRejectedValueOnce(new Error("queue unavailable"));
+    await expect(sendMeetingReminders(env, now)).rejects.toThrow("queue unavailable");
+    expect(await rows("SELECT kind FROM duty_notifications")).toEqual([]);
+    expect(await sendMeetingReminders(env, now)).toBe(1);
+    expect(await sendMeetingReminders(env, now)).toBe(0);
+  });
+
   it("are emptied by the season change, except the daily stats reminder", async () => {
     await exec("INSERT INTO duty_notifications (kind, ref) VALUES ('meeting', '1:1'), ('remind3', '5'), ('carpool-chat-1', '1:1'), ('stats_remind', '1:2026-12-14')");
     await exec("INSERT INTO seasons (id, name, starts_on, ends_on, is_current) VALUES (2, '2027/28', '2027-07-01', '2028-06-30', 0)");
