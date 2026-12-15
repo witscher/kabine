@@ -16,6 +16,11 @@ const SENDS_PER_ADDRESS_PER_HOUR = 5;
 /** With five tries per code this bounds guessing a six-digit code to 50 tries per address and day. */
 const SENDS_PER_ADDRESS_PER_DAY = 10;
 const SENDS_PER_IP_PER_HOUR = 20;
+/**
+ * Confirming an own address (PUT /me/email, SMS number): different addresses per account and day. Any signed-in
+ * person could otherwise have codes sent to a list of foreign addresses; the same address again is not counted.
+ */
+const VERIFY_ADDRESSES_PER_ACCOUNT_PER_DAY = 3;
 
 export type EmailPurpose = "login" | "verify" | "join";
 
@@ -157,7 +162,10 @@ async function bookCode(
      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?14
       WHERE (SELECT count(*) FROM email_codes WHERE email = ?4 AND channel = ?3 AND created_at > ?10) < ?11
         AND (SELECT count(*) FROM email_codes WHERE email = ?4 AND channel = ?3 AND created_at > ?12) < ?13
-        AND (?14 IS NULL OR (SELECT count(*) FROM email_codes WHERE ip_hash = ?14 AND created_at > ?10) < ?15)`,
+        AND (?14 IS NULL OR (SELECT count(*) FROM email_codes WHERE ip_hash = ?14 AND created_at > ?10) < ?15)
+        AND (?2 <> 'verify' OR ?5 IS NULL
+             OR ?4 IN (SELECT email FROM email_codes WHERE account_id = ?5 AND purpose = 'verify' AND channel = ?3 AND created_at > ?12)
+             OR (SELECT count(DISTINCT email) FROM email_codes WHERE account_id = ?5 AND purpose = 'verify' AND channel = ?3 AND created_at > ?12) < ?16)`,
     row.requestId,
     row.purpose,
     row.channel,
@@ -173,6 +181,7 @@ async function bookCode(
     SENDS_PER_ADDRESS_PER_DAY,
     await ipHash(env, row.ip),
     SENDS_PER_IP_PER_HOUR,
+    VERIFY_ADDRESSES_PER_ACCOUNT_PER_DAY,
   );
   if (!created.meta.changes) throw rateLimited();
 }

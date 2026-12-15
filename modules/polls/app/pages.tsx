@@ -2,9 +2,9 @@
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useLocation } from "preact-iso";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { renderSVG } from "uqr";
-import { api } from "../../../src/api";
+import { api, errorMessage } from "../../../src/api";
 import { intlTag } from "../../../shared/dates";
 import { addDays, fullDate, todayLocal } from "../../../src/format";
 import { currentLocale } from "../../../src/i18n";
@@ -209,6 +209,8 @@ function PollForm({ teamId: given, edit }: { teamId: number | null | undefined; 
   const [endDate, setEndDate] = useState(p ? p.endsAt.slice(0, 10) : addDays(todayLocal(), 7));
   const [endTime, setEndTime] = useState(p ? p.endsAt.slice(11, 16) : "20:00");
   const [preview, setPreview] = useState(false);
+  // The poll once created: if a later step fails, trying again must not create it a second time
+  const created = useRef<number | null>(null);
   // With votes: what would reinterpret votes or reveal names stays fixed
   const voted = edit?.voted ?? 0;
   const locked = voted > 0;
@@ -295,11 +297,20 @@ function PollForm({ teamId: given, edit }: { teamId: number | null | undefined; 
       route(`/umfragen/${edit.poll.id}`, true);
       return;
     }
-    const res = await api.post<{ id: number }>("/polls", body);
-    if (hasImageChanges) await syncImages(res.id, (await api.get<PollDetail>(`/polls/${res.id}`)).options);
+    created.current ??= (await api.post<{ id: number }>("/polls", body)).id;
+    const id = created.current;
+    if (hasImageChanges) {
+      let saved: PollOption[] | null = null;
+      try {
+        saved = (await api.get<PollDetail>(`/polls/${id}`)).options;
+      } catch {
+        toast(t`A photo could not be saved. Try again with “Edit poll”.`, "error");
+      }
+      if (saved) await syncImages(id, saved);
+    }
     pollsChanged();
     toast(t`Poll started. Everyone who votes has been notified.`);
-    route(`/umfragen/${res.id}`, true);
+    route(`/umfragen/${id}`, true);
   };
 
   const kicker = edit ? teamText(p?.teamName ?? null) : team ? team.name : teamId === null ? t`Whole club` : undefined;
@@ -1142,8 +1153,18 @@ function ManageSection({ detail, onChanged, onDeleted }: { detail: PollDetail; o
                           checked={o.paid}
                           aria-label={t`No. ${no} paid`}
                           onChange={async (e) => {
-                            const paid = (e.target as HTMLInputElement).checked;
-                            onChanged(await api.put<PollDetail>(`/polls/${poll.id}/ballot/${o.unitId}/paid`, { paid }));
+                            const box = e.target as HTMLInputElement;
+                            const paid = box.checked;
+                            box.disabled = true;
+                            try {
+                              onChanged(await api.put<PollDetail>(`/polls/${poll.id}/ballot/${o.unitId}/paid`, { paid }));
+                            } catch (err) {
+                              // Nothing was saved: the box shows the stored state again
+                              box.checked = !paid;
+                              toast(errorMessage(err), "error");
+                            } finally {
+                              box.disabled = false;
+                            }
                           }}
                         />{" "}
                         <Trans>paid</Trans>
@@ -1325,7 +1346,17 @@ function PaymentBox({ pollId, payment, unit, amounts, onSaved }: { pollId: numbe
               <Icon name="clock" size={16} /> <Trans>Reported as paid ({reported}), waiting for confirmation.</Trans>
             </p>
             {confirmHint}
-            <button type="button" class="link-btn small" onClick={() => void report(false)}>
+            <button
+              type="button"
+              class="link-btn small"
+              onClick={(e) => {
+                const button = e.currentTarget as HTMLButtonElement;
+                button.disabled = true;
+                report(false)
+                  .catch((err) => toast(errorMessage(err), "error"))
+                  .finally(() => (button.disabled = false));
+              }}
+            >
               <Trans>Not paid yet after all</Trans>
             </button>
           </>

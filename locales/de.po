@@ -6879,6 +6879,11 @@ msgid "Replace"
 msgstr "Ersetzen"
 
 # ai
+#: src/pages/chat.tsx
+msgid "Nobody will see its text any more."
+msgstr "Ihren Text sieht danach niemand mehr."
+
+# ai
 #: src/help-texts.ts
 msgid "A hidden marker that only admins see. Full club members can help organise special events and take on duties with “Who helps: members”."
 msgstr "Ein verstecktes Merkmal, das nur Admins sehen. Ordentliche Mitglieder können Sondertermine mitorganisieren und Dienste übernehmen, bei denen „Wer hilft: Mitglieder“ eingestellt ist."
@@ -6970,6 +6975,7 @@ msgstr "Beschreibung (optional)"
 msgid "No core squad set yet. You can do that under <0>Team → Squad</0>."
 msgstr "Noch kein Stammkader festgelegt. Das geht unter <0>Team → Kader</0>."
 
+#: worker/routes/join.ts
 #: worker/routes/join.ts
 msgid "This invitation link is no longer valid. Please ask for a new link."
 msgstr "Dieser Einladungslink gilt nicht mehr. Bitte frag nach einem neuen Link."
@@ -8164,6 +8170,11 @@ msgstr "Als bezahlt gemeldet."
 msgid "Meet at"
 msgstr "Treffen um"
 
+# ai
+#: worker/routes/chat.ts
+msgid "Admins cannot be muted."
+msgstr "Admins können nicht stummgeschaltet werden."
+
 #: src/pages/join.tsx
 msgid "Your first name"
 msgstr "Dein Vorname"
@@ -8532,6 +8543,11 @@ msgstr "Einschalten"
 #: src/pages/team.tsx
 msgid "First add the players."
 msgstr "Lege zuerst die Spielerinnen und Spieler an."
+
+# ai
+#: worker/routes/chat.ts
+msgid "Only an admin can mute a coach."
+msgstr "Nur ein Admin kann einen Trainer stummschalten."
 
 # ai
 #: modules/polls/app/pages.tsx
@@ -10751,6 +10767,7 @@ msgstr "Für das Spiel {game} wird noch {duty} gebraucht."
 
 # ai
 #: modules/polls/app/pages.tsx
+#: modules/polls/app/pages.tsx
 msgid "A photo could not be saved. Try again with “Edit poll”."
 msgstr "Ein Foto konnte nicht gespeichert werden. Versuch es über „Umfrage bearbeiten“ noch einmal."
 
@@ -11592,6 +11609,11 @@ msgstr "Ändern"
 #: src/coach-hints.tsx
 msgid "Game on {date}, {at}"
 msgstr "Spiel am {date}, {at}"
+
+# ai
+#: src/pages/chat.tsx
+msgid "Remove message?"
+msgstr "Nachricht entfernen?"
 
 #: worker/chat/room.ts
 msgid "Announcement in chat {teamName}"
@@ -14260,6 +14282,7 @@ msgstr "Zeigt alle Spiele des Vereins, deine eigenen wie gewohnt. Nur auf diesem
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
+#: src/pages/chat.tsx
 #: src/pages/group.tsx
 #: src/pages/group.tsx
 #: src/pages/plans.tsx

@@ -4,7 +4,7 @@ import { useLocation } from "preact-iso";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ChildLimits, LocationRef, PersonRef } from "../../shared/types";
 import { ChildLimitControls, FULL_LIMITS } from "../child-limits";
-import { api } from "../api";
+import { api, errorMessage } from "../api";
 import { legalLinksMissing, moduleOn } from "../../shared/club";
 import { clubName, setClub, useClub, useModule, useVenue } from "../club";
 import type { ClubProfile } from "../../shared/club";
@@ -1856,10 +1856,19 @@ export function AdminHolidaysPage() {
                         type="button"
                         class="icon-btn"
                         aria-label={t`Remove public holiday ${name}`}
-                        onClick={async () => {
-                          await api.del(`/public-holidays/${h.day}`);
-                          invalidate("/holidays", "/events");
-                          await reload();
+                        onClick={async (e) => {
+                          // Busy until done: a double tap would remove it twice
+                          const button = e.currentTarget as HTMLButtonElement;
+                          button.disabled = true;
+                          try {
+                            await api.del(`/public-holidays/${h.day}`);
+                            invalidate("/holidays", "/events");
+                            await reload();
+                          } catch (err) {
+                            toast(errorMessage(err), "error");
+                          } finally {
+                            button.disabled = false;
+                          }
                         }}
                       >
                         <Icon name="trash" size={18} />

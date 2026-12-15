@@ -79,7 +79,7 @@ function ScheduleHint({ hint }: { hint: Extract<CoachHint, { kind: "schedule" }>
             await syncGames(hint.teamId, hint.source);
             toast(t`Game schedule synced`);
           } catch (err) {
-            toast(errorMessage(err));
+            toast(errorMessage(err), "error");
           } finally {
             setBusy(false);
             invalidate("/coach-hints");

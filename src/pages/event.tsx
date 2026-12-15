@@ -1393,10 +1393,18 @@ function SpecialHelpers({ event, onChanged }: { event: EventDetail; onChanged: (
                       type="button"
                       class="icon-btn icon-btn-sm"
                       aria-label={t`Remove ${name} as organiser`}
-                      onClick={async () => {
-                        await api.del(`/events/${event.id}/organizers/${p.id}`);
-                        toast(t`${name} is no longer an organiser.`);
-                        onChanged();
+                      onClick={async (e) => {
+                        const button = e.currentTarget as HTMLButtonElement;
+                        button.disabled = true;
+                        try {
+                          await api.del(`/events/${event.id}/organizers/${p.id}`);
+                          toast(t`${name} is no longer an organiser.`);
+                          onChanged();
+                        } catch (err) {
+                          toast(errorMessage(err), "error");
+                        } finally {
+                          button.disabled = false;
+                        }
                       }}
                     >
                       <Icon name="x" size={16} />

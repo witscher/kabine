@@ -11,7 +11,7 @@ import { Icon } from "../icons";
 import { useMe } from "../session";
 import { sessionGet, sessionRemove, sessionSet } from "../storage";
 import { invalidate, useQuery } from "../store";
-import { Button, Empty, ErrorBox, Notice, Sheet, Spinner, toast, TopBar, useDocumentTitle } from "../ui";
+import { Button, confirmDialog, Empty, ErrorBox, Notice, Sheet, Spinner, toast, TopBar, useDocumentTitle } from "../ui";
 
 interface Room {
   teamId: number;
@@ -287,8 +287,9 @@ export function ChatRoomPage({ teamId }: { teamId: string }) {
   useKeyboardFit(pageRef, logRef);
   const stickToBottom = useRef(true);
   const retry = useRef(0);
-  const alive = useRef(true);
   const lastRead = useRef(0);
+  // Sent but not confirmed yet, by clientId: the text (and its mentions) goes back into the field if it does not arrive
+  const unconfirmed = useRef(new Map<string, { text: string; mentions: [string, number][] }>());
   // "New messages" divider: how far this person had read when opening the chat; stays put on reconnects
   const [unreadFrom, setUnreadFrom] = useState<number | null | undefined>(undefined);
   const dividerRef = useRef<HTMLDivElement>(null);
@@ -312,8 +313,19 @@ export function ChatRoomPage({ teamId }: { teamId: string }) {
     }
   };
 
+  /** A message that was not sent: its bubble goes, its text goes back into the field (before anything typed since). */
+  const giveBack = (clientIds: string[]) => {
+    const back = clientIds.map((id) => unconfirmed.current.get(id)).filter((x) => !!x);
+    for (const id of clientIds) unconfirmed.current.delete(id);
+    setMessages((list) => list.filter((m) => !m.pending || !clientIds.includes(m.pending)));
+    if (!back.length) return;
+    for (const b of back) for (const [name, id] of b.mentions) chosen.current.set(name, id);
+    setText((current) => [...back.map((b) => b.text), current.trim() ? current : ""].filter(Boolean).join("\n"));
+  };
+
   useEffect(() => {
-    alive.current = true;
+    // Per run of this effect: a socket of an earlier run (other team) neither reconnects nor changes this screen
+    let active = true;
     if (!room?.canRead) return;
     let timer: number | undefined;
     const connect = () => {
@@ -326,10 +338,16 @@ export function ChatRoomPage({ teamId }: { teamId: string }) {
         retry.current = 0;
       };
       socket.onmessage = (ev) => {
+        if (!active || ws.current !== socket) return;
         const msg = JSON.parse(ev.data as string);
         switch (msg.type) {
-          case "hello":
+          case "hello": {
             window.clearTimeout(helloTimeout);
+            // Sent before the connection dropped and not confirmed: arrived if the history has it, else back into the field
+            const arrived = (id: string) => (msg.messages as Message[]).some((m) => m.authorId === me.person.id && m.text === unconfirmed.current.get(id)?.text);
+            const sent = [...unconfirmed.current.keys()];
+            for (const id of sent.filter(arrived)) unconfirmed.current.delete(id);
+            giveBack(sent.filter((id) => unconfirmed.current.has(id)));
             // Write permissions are only known with the greeting, sending earlier would be lost
             setConn("open");
             setState(msg.me);
@@ -348,6 +366,7 @@ export function ChatRoomPage({ teamId }: { teamId: string }) {
             });
             setTimeout(() => markRead(msg.messages), 0);
             break;
+          }
           case "message":
             // Whoever writes can be mentioned from now on
             if (msg.message.authorId && msg.message.authorName && !msg.message.isFormer) {
@@ -363,6 +382,7 @@ export function ChatRoomPage({ teamId }: { teamId: string }) {
             });
             break;
           case "ack":
+            unconfirmed.current.delete(msg.clientId);
             setMessages((list) => {
               const withoutPending = list.filter((m) => m.pending !== msg.clientId);
               return withoutPending;
@@ -387,14 +407,17 @@ export function ChatRoomPage({ teamId }: { teamId: string }) {
             setMessages([]);
             break;
           case "error":
+            // Refused (muted, too long, too fast): the text is not lost
+            if (typeof msg.clientId === "string") giveBack([msg.clientId]);
             toast(msg.message, "error");
             break;
         }
       };
       socket.onclose = (ev) => {
         window.clearTimeout(helloTimeout);
+        // Closed after leaving this chat (the close event comes later): the next run has its own socket
+        if (!active || ws.current !== socket) return;
         setConn("closed");
-        if (!alive.current) return;
         if (ev.code === 4003) {
           // No access any more, e.g. because the team is run without parents
           setMessages([]);
@@ -429,7 +452,7 @@ export function ChatRoomPage({ teamId }: { teamId: string }) {
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      alive.current = false;
+      active = false;
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
       ws.current?.close();
@@ -567,6 +590,7 @@ export function ChatRoomPage({ teamId }: { teamId: string }) {
     const used = [...chosen.current].filter(([name]) => value.includes(`@${name}`)).map(([, id]) => id);
     const mentions = used.filter((id) => id !== ALL.personId);
     const mentionAll = state.isMod && used.includes(ALL.personId);
+    unconfirmed.current.set(clientId, { text: value, mentions: [...chosen.current].filter(([name]) => value.includes(`@${name}`)) });
     send({ type: "send", text: value, clientId, mentions, mentionAll });
     chosen.current.clear();
     setText("");
@@ -849,7 +873,8 @@ export function ChatRoomPage({ teamId }: { teamId: string }) {
           <Button
             variant="danger"
             icon="trash"
-            onClick={() => {
+            onClick={async () => {
+              if (!(await confirmDialog({ title: t`Remove message?`, message: t`Nobody will see its text any more.`, confirmLabel: t`Remove`, danger: true }))) return;
               if (ws.current?.readyState !== WebSocket.OPEN) {
                 toast(t`No connection. Please check your internet connection.`, "error");
                 return;

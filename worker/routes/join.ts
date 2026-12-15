@@ -500,42 +500,17 @@ async function createJoinAccount(env: Env, request: Request, context: JoinContex
 
   if (context.kind === "personal") {
     const invite = await stillValid(env, context.inviteId);
-    let accountId = context.accountId;
-    if (accountId == null) {
-      try {
-        accountId = (await first<{ id: number }>(
-          db,
-          "INSERT INTO accounts (person_id, webauthn_user_id) VALUES (?, ?) RETURNING id",
-          context.personId,
-          context.userId,
-        ))!.id;
-      } catch (err) {
-        if (isUniqueViolation(err)) throw conflict(t`There is now an access for this person. Please ask for a new link.`);
-        throw err;
-      }
-    } else {
-      await notifyNewDevice(env, accountId);
-      await db.batch([
-        stmt(db, "DELETE FROM passkeys WHERE account_id = ?", accountId),
-        stmt(db, "DELETE FROM sessions WHERE account_id = ?", accountId),
-        stmt(db, "DELETE FROM push_subscriptions WHERE account_id = ?", accountId),
-        // The calendar address is a way in too: it is subscribed again from the new device
-        stmt(db, "DELETE FROM calendar_tokens WHERE account_id = ?", accountId),
-        // The admin had the link remove the address too (after the notice above went to it), and with it the mobile
-        // number, which also receives sign-in codes
-        ...(invite.clear_email === 1
-          ? [
-              stmt(db, "UPDATE accounts SET email = NULL, email_verified_at = NULL, phone = NULL, phone_verified_at = NULL WHERE id = ?", accountId),
-              stmt(db, "UPDATE notification_channels SET sms = 0 WHERE account_id = ?", accountId),
-            ]
-          : []),
-      ]);
-      // Chats still open on the old devices close
-      await revalidateChatAccess(env, { personIds: [context.personId] });
+    // Taken first, in one statement: two redemptions at the same moment would otherwise both pass stillValid
+    const usedAt = utcIso();
+    const taken = await run(db, "UPDATE invites SET used_at = ? WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL", usedAt, context.inviteId);
+    if (!taken.meta.changes) throw gone(t`This invitation link is no longer valid. Please ask for a new link.`, "invite_expired");
+    try {
+      return await redeemPersonal(env, context, invite, addPasskey);
+    } catch (err) {
+      // Failed on the way: the link stays usable for another try
+      await run(db, "UPDATE invites SET used_at = NULL WHERE id = ? AND used_at = ?", context.inviteId, usedAt).catch(() => undefined);
+      throw err;
     }
-    await addPasskey(accountId);
-    await run(db, "UPDATE invites SET used_at = ? WHERE id = ?", utcIso(), context.inviteId);
-    return accountId;
   }
 
   // Admin bootstrap
@@ -567,6 +542,51 @@ async function createJoinAccount(env: Env, request: Request, context: JoinContex
   }
   await addPasskey(accountId);
   await run(db, "INSERT INTO app_meta (key, value) VALUES ('bootstrap_used_at', ?)", utcIso());
+  return accountId;
+}
+
+/** A personal link, already marked as used (createJoinAccount): a new access, or a new device for the existing one. */
+async function redeemPersonal(
+  env: Env,
+  context: Extract<JoinContext, { kind: "personal" }>,
+  invite: InviteRow,
+  addPasskey: (accountId: number) => Promise<void>,
+): Promise<number> {
+  const db = env.DB;
+  let accountId = context.accountId;
+  if (accountId == null) {
+    try {
+      accountId = (await first<{ id: number }>(
+        db,
+        "INSERT INTO accounts (person_id, webauthn_user_id) VALUES (?, ?) RETURNING id",
+        context.personId,
+        context.userId,
+      ))!.id;
+    } catch (err) {
+      if (isUniqueViolation(err)) throw conflict(t`There is now an access for this person. Please ask for a new link.`);
+      throw err;
+    }
+  } else {
+    await notifyNewDevice(env, accountId);
+    await db.batch([
+      stmt(db, "DELETE FROM passkeys WHERE account_id = ?", accountId),
+      stmt(db, "DELETE FROM sessions WHERE account_id = ?", accountId),
+      stmt(db, "DELETE FROM push_subscriptions WHERE account_id = ?", accountId),
+      // The calendar address is a way in too: it is subscribed again from the new device
+      stmt(db, "DELETE FROM calendar_tokens WHERE account_id = ?", accountId),
+      // The admin had the link remove the address too (after the notice above went to it), and with it the mobile
+      // number, which also receives sign-in codes
+      ...(invite.clear_email === 1
+        ? [
+            stmt(db, "UPDATE accounts SET email = NULL, email_verified_at = NULL, phone = NULL, phone_verified_at = NULL WHERE id = ?", accountId),
+            stmt(db, "UPDATE notification_channels SET sms = 0 WHERE account_id = ?", accountId),
+          ]
+        : []),
+    ]);
+    // Chats still open on the old devices close
+    await revalidateChatAccess(env, { personIds: [context.personId] });
+  }
+  await addPasskey(accountId);
   return accountId;
 }
 
