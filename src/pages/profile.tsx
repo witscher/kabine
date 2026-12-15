@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import type { ComponentChildren } from "preact";
 import { Trans } from "@lingui/react/macro";
 import { clubName, useModule } from "../club";
 import { MyCalendar } from "../calendar";
@@ -12,7 +13,8 @@ import { api, errorMessage } from "../api";
 import { personName, stamp, joinNames } from "../format";
 import { AvatarEditor, PersonAvatar } from "../avatar";
 import { EmailCodeForm, isEmail } from "../email";
-import { Icon } from "../icons";
+import { Icon, type IconName } from "../icons";
+import { useUnreadMessages } from "../messages";
 import { LanguageSwitch } from "../language-switch";
 import { isIos, isStandalone, registerPasskey, useMe, useSession } from "../session";
 import { invalidate, useQuery } from "../store";
@@ -53,7 +55,14 @@ function PushCard() {
   }, []);
 
   const enable = async () => {
-    const permission = await enablePush(me.vapidPublicKey);
+    let permission: NotificationPermission;
+    try {
+      permission = await enablePush(me.vapidPublicKey);
+    } catch (err) {
+      // Not saved on the server: not active (src/push-subscribe.ts removed the browser's subscription); the error shows
+      await check();
+      throw err;
+    }
     if (permission !== "granted") {
       setState(permission === "denied" ? "denied" : "off");
       return;
@@ -197,16 +206,44 @@ function AdminModeSwitch({ coachMode, coach }: { coachMode: boolean; coach: bool
   );
 }
 
+/** A row of the profile page that links to a page. */
+function LinkRow(props: { href: string; icon: IconName; title: string; sub?: string; children?: ComponentChildren }) {
+  return (
+    <li>
+      <a class="list-row" href={props.href}>
+        <Icon name={props.icon} size={22} />
+        <span class="main">
+          <span class="title">{props.title}</span>
+          {props.sub ? <span class="sub">{props.sub}</span> : null}
+        </span>
+        {props.children}
+        <Icon name="chevron" size={18} />
+      </a>
+    </li>
+  );
+}
+
+/**
+ * The profile in a fixed order, so people learn where an entry is: actions first (messages, polls, notifications,
+ * children), then what one looks at, one-time settings, the picture and view, and last devices, help, privacy, sign
+ * out. Entries that exist only sometimes drop out in place.
+ */
 export function ProfilePage() {
   useDocumentTitle(t`Profile`);
   const me = useMe();
-  // Pages of the switched-on modules (modules/<id>/app, profileMenu), e.g. the own polls
+  // Pages of the switched-on modules (modules/<id>/app, profileMenu): the own polls with the actions, "Fan of …" with
+  // what one looks at
   const moduleLinks = useActiveModules().flatMap((m) => m.profileMenu?.(me) ?? []);
+  const unread = useUnreadMessages();
   const { logout } = useSession();
   const { route } = useLocation();
   const [nameOpen, setNameOpen] = useState(false);
   const roles = roleLabels();
   const children = joinNames(me.children.map((c) => c.firstName));
+  // Admins and coaches have no Help tab (Administration or Team instead): help and feedback first here
+  const helpFirst = me.isAdmin || me.manageableTeams.length > 0;
+  const help = <LinkRow href="/hilfe" icon="info" title={t`Help and feedback`} sub={t`FAQ, guides, feedback on the app`} />;
+  const viewLinks = moduleLinks.filter((item) => item.place !== "actions");
   return (
     <main class="page">
       <header class="hero hero-avatar">
@@ -228,25 +265,7 @@ export function ProfilePage() {
         </div>
       </header>
       <div class="content">
-        {/* Admins and coaches have no Help tab (Administration or Team instead): help and feedback first here */}
-        {me.isAdmin || me.manageableTeams.length ? (
-          <ul class="list">
-            <li>
-              <a class="list-row" href="/hilfe">
-                <Icon name="info" size={22} />
-                <span class="main">
-                  <span class="title">
-                    <Trans>Help and feedback</Trans>
-                  </span>
-                  <span class="sub">
-                    <Trans>FAQ, guides, feedback on the app</Trans>
-                  </span>
-                </span>
-                <Icon name="chevron" size={18} />
-              </a>
-            </li>
-          </ul>
-        ) : null}
+        {helpFirst ? <ul class="list">{help}</ul> : null}
 
         {me.parentsInCharge ? (
           <Notice>
@@ -254,9 +273,28 @@ export function ProfilePage() {
           </Notice>
         ) : null}
 
-        <AvatarEditor personId={me.person.id} name={personName(me.person)} view="self" />
+        {/* Actions: messages and the own polls */}
+        <ul class="list">
+          <LinkRow href="/mitteilungen" icon="mail" title={t({ message: "Messages", context: "one-way notices" })} sub={t`From admins and from polls you took part in`}>
+            {unread ? (
+              <>
+                <span class="unread-count" aria-hidden="true">
+                  {unread > 99 ? "99+" : unread}
+                </span>
+                <span class="sr-only">{t`${unread} unread`}</span>
+              </>
+            ) : null}
+          </LinkRow>
+          {moduleLinks
+            .filter((item) => item.place === "actions")
+            .map((item) => (
+              <LinkRow href={item.href} icon={item.icon} title={item.title} sub={item.sub} />
+            ))}
+        </ul>
 
-        {me.adminSwitch ? <AdminModeSwitch coachMode={me.adminSwitch.coachMode} coach={me.memberships.some((m) => m.role === "coach")} /> : null}
+        <PushCard />
+        {/* On the iPhone the notification card already says how to install the app */}
+        {isIos() ? null : <InstallHint />}
 
         {me.children.length ? (
           <section class="stack-sm" aria-label={t`My children`}>
@@ -289,63 +327,31 @@ export function ProfilePage() {
           </section>
         ) : null}
 
-        {me.memberships.some((m) => m.role === "player") ? (
+        {/* What one looks at */}
+        {me.memberships.some((m) => m.role === "player") || viewLinks.length ? (
           <ul class="list">
-            <li>
-              <a class="list-row" href="/profil/statistik">
-                <Icon name="chart" size={22} />
-                <span class="main">
-                  <span class="title">
-                    <Trans>My statistics</Trans>
-                  </span>
-                  <span class="sub">
-                    <Trans>Training, games and helper duties</Trans>
-                  </span>
-                </span>
-                <Icon name="chevron" size={18} />
-              </a>
-            </li>
-          </ul>
-        ) : null}
-
-        {moduleLinks.length ? (
-          <ul class="list">
-            {moduleLinks.map((item) => (
-              <li>
-                <a class="list-row" href={item.href}>
-                  <Icon name={item.icon} size={22} />
-                  <span class="main">
-                    <span class="title">{item.title}</span>
-                    <span class="sub">{item.sub}</span>
-                  </span>
-                  <Icon name="chevron" size={18} />
-                </a>
-              </li>
+            {me.memberships.some((m) => m.role === "player") ? (
+              <LinkRow href="/profil/statistik" icon="chart" title={t`My statistics`} sub={t`Training, games and helper duties`} />
+            ) : null}
+            {viewLinks.map((item) => (
+              <LinkRow href={item.href} icon={item.icon} title={item.title} sub={item.sub} />
             ))}
           </ul>
         ) : null}
 
-        {me.helperTeams.length ? <SkillSwitches /> : null}
-
+        {/* Set once */}
         <MyCalendar />
+        {me.helperTeams.length ? <SkillSwitches /> : null}
+        <section class="card card-pad" aria-label={t`Language`}>
+          <LanguageSwitch />
+        </section>
 
-        <PushCard />
+        <AvatarEditor personId={me.person.id} name={personName(me.person)} view="self" />
+
+        {me.adminSwitch ? <AdminModeSwitch coachMode={me.adminSwitch.coachMode} coach={me.memberships.some((m) => m.role === "coach")} /> : null}
 
         <ul class="list">
-          <li>
-            <a class="list-row" href="/profil/geraete">
-              <Icon name="key" size={22} />
-              <span class="main">
-                <span class="title">
-                  <Trans>Passkeys and devices</Trans>
-                </span>
-                <span class="sub">
-                  <Trans>Sign-in by passkey or e-mail, devices</Trans>
-                </span>
-              </span>
-              <Icon name="chevron" size={18} />
-            </a>
-          </li>
+          <LinkRow href="/profil/geraete" icon="key" title={t`Passkeys and devices`} sub={t`Sign-in by passkey or e-mail, devices`} />
           <li>
             {me.isAdmin || me.adminSwitch ? (
               <button type="button" class="list-row" onClick={() => setNameOpen(true)}>
@@ -368,22 +374,9 @@ export function ProfilePage() {
               </div>
             )}
           </li>
-          <li>
-            <a class="list-row" href="/datenschutz">
-              <Icon name="shield" size={22} />
-              <span class="main">
-                <span class="title">
-                  <Trans>Privacy and sources</Trans>
-                </span>
-              </span>
-              <Icon name="chevron" size={18} />
-            </a>
-          </li>
+          {helpFirst ? null : help}
+          <LinkRow href="/datenschutz" icon="shield" title={t`Privacy and sources`} />
         </ul>
-        <section class="card card-pad" aria-label={t`Language`}>
-          <LanguageSwitch />
-        </section>
-        <InstallHint />
         <Button
           variant="ghost"
           icon="logout"

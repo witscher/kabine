@@ -104,6 +104,12 @@ export function PrivacyPage() {
             <Trans>For each access the app stores the day of last use, without time. Only admins see it, so they can spot unused accesses.</Trans>
           </p>
           <p>
+            <Trans>
+              Messages under Profile → Messages come from admins and from whoever created a poll you voted in. They cannot be answered and are deleted after 90
+              days. The sender only sees how many have read a message, not who.
+            </Trans>
+          </p>
+          <p>
             <Trans>Chat histories are deleted at the season change. After someone leaves the club, all their data is deleted at the next season change at the latest.</Trans>
           </p>
         </section>

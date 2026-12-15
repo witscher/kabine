@@ -151,7 +151,15 @@ The message with its mentions lives in the Durable Object, and a reference in D1
 
 Mention pushes go out immediately under their own topic, "Mentions in the chat (@name)", so one can switch off normal chat pushes and keep mentions. If a single new message was already announced as a mention, the bundled chat push is skipped.
 
-The number on the app icon counts unread mentions (read means the chat was shown up to that message) and open stand-in requests, for oneself and one's children. Children's mentions count only in teams with parents. Every push carries the current number for the account and the service worker sets it; the app also asks `/api/badge` at start, on return and after reading.
+The number on the app icon counts unread mentions (read means the chat was shown up to that message), open stand-in requests, for oneself and one's children, and unread messages (Profile → Messages). Children's mentions count only in teams with parents. Every push carries the current number for the account and the service worker sets it; the app also asks `/api/badge` at start, on return and after reading.
+
+## Messages
+
+Information without state that fits no chat ("the caps can be picked up on Saturday") goes as a message: admins to the whole club (every active access) or to selected teams and groups (members, plus parents where parents are involved), under *Administration → Messages*; the creator of a poll (and admins) to everyone who voted in it, on the poll page. Push alone is not enough, because many accounts have none. A message appears under *Profile → Messages* (`/mitteilungen`) with the sender and what it is about ("Ada A. · Caps"), with a push to every recipient (no topic of its own, no e-mail) and counts on the app icon until the list was shown; the Profile tab has a dot and the row a number meanwhile. One-way on purpose: no replies and no direct messages, so there are no conversations between adults and minors. Recipients are fixed when it is sent; the sender is not among them and sees only "3 of 12 read", never names. Co-managing coaches of a poll do not write. Texts up to 1,000 characters; deleted after 90 days, not in the export. Kept off the home screen, which belongs to events. `worker/domain/messages.ts`, `src/messages.tsx`; modules send through `sendMessage` in `worker/module-api.ts`.
+
+## Profile page
+
+The profile has a fixed order, so people learn where an entry is; entries that exist only sometimes drop out in place: messages and the own polls first, the notification card with the install hint right below it (not on the iPhone, where the card already has it), children; then what one looks at (statistics, "Fan of …"), one-time settings (calendar, "I can do this", language), the profile picture, the admin/coach switch; last passkeys and devices, the name, help, privacy and sign out. Admins and coaches have no Help tab, so for them *Help and feedback* stays at the very top. Module entries say where they belong (`profileMenu`, `place: "actions"` for the top).
 
 ## Profile picture
 
@@ -185,7 +193,7 @@ Chat pushes are bundled: after the first message the chat room waits 20 seconds 
 
 Reactions are 👍 ❤️ 😂 😢 👋, one per person and message (a new one replaces the old one, the same one again takes it back), not on one's own messages. Whoever may write may react. Tapping shows the names; former members by name only for coaches. Reactions send no push and are stored in the chat room like the messages.
 
-Admins send a broadcast to all or selected team chats under Administration → Broadcast. It appears as a highlighted card with the admin's name; people can react to it and coaches can remove it. A switch decides the notification: immediately to everyone like `@alle` (with the badge count), or like a normal chat message (bundled chat push).
+Until December 2026 admins could send a broadcast into team chats; messages (below) replace it. Old broadcasts still show as a highlighted card with the admin's name, keep their reactions and can be removed by coaches.
 
 Only admins delete a person, never themselves, and confirm by typing the name. This deletes the person with access, memberships, responses, nominations, links and profile picture (ON DELETE CASCADE); parents without another child and without an own role go too. Their chat messages remain as "Deleted person" (also for coaches), their reactions are removed. The normal way out is leaving the club.
 

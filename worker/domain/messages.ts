@@ -7,6 +7,7 @@ import { t } from "@lingui/core/macro";
 import { all, batch, first, list, run, SHORT_NAME_SQL, stmt } from "../lib/db";
 import { badRequest } from "../lib/http";
 import { utcIso } from "../lib/time";
+import type { ReceivedMessage, SentMessage } from "../../shared/types";
 import type { Actor } from "../auth/actor";
 import { enqueuePush } from "./notify";
 
@@ -15,30 +16,6 @@ export const MESSAGE_MAX_LENGTH = 1000;
 export const MESSAGE_DAYS = 90;
 /** Recipients per INSERT (one JSON parameter each). */
 const RECIPIENT_CHUNK = 500;
-
-/** A message as its recipient sees it (Profile → Messages). */
-export interface ReceivedMessage {
-  id: number;
-  kind: string;
-  /** "First L." of the sender; null once the person is deleted. */
-  senderName: string | null;
-  /** What it is about: team names, a poll's title, "Whole club". */
-  context: string;
-  text: string;
-  createdAt: string;
-  read: boolean;
-}
-
-/** A sent message with counts only, never names (the admin page, a poll's page). */
-export interface SentMessage {
-  id: number;
-  senderName: string | null;
-  context: string;
-  text: string;
-  createdAt: string;
-  recipients: number;
-  read: number;
-}
 
 export interface NewMessage {
   /** 'club', 'teams', or what a module sends ('poll'). */

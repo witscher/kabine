@@ -1747,7 +1747,7 @@ dialog.sheet[open] {
   opacity: 0.6;
 }
 
-/* Rundnachricht aus der Verwaltung */
+/* An admin broadcast in the chat (until December 2026, now messages) */
 .announcement {
   align-self: stretch;
   background: var(--card);
@@ -2998,6 +2998,26 @@ button.announcement-head {
   background: var(--yellow);
   box-shadow: 0 0 0 2px var(--black);
   flex: none;
+}
+
+/* Messages (Profile → Messages, sent messages of admins and poll creators): the whole text, with its line breaks */
+.message-row {
+  align-items: flex-start;
+}
+
+.message-row .main {
+  gap: 4px;
+}
+
+.message-text {
+  font-size: 15px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message-row .dot {
+  margin-top: 6px;
 }
 
 .motd p {

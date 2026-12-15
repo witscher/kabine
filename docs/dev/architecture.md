@@ -59,6 +59,8 @@ A module is a folder `modules/<name>/` with a manifest (`module.ts`), an optiona
 | `personLeaves`, `exportTables` | leaving the club and the data export (`worker/routes/season.ts`) |
 | `texts`, `fixtures` | SMS provider, fixture connector |
 
+The other way round, modules call core services named in `worker/module-api.ts`, e.g. `sendMessage` for a one-way message under *Profile → Messages*.
+
 | Hook (app) | Shown in |
 | --- | --- |
 | `routes`, `tab`, `adminMenu` | router, tab bar, administration menu |

@@ -1,6 +1,7 @@
 // Push on this device: supported, already set up, turn on. Used by the profile and by the one-time prompt on the home screen.
 import { t } from "@lingui/core/macro";
 import { api, ApiError } from "./api";
+import { subscribeWithServer } from "./push-subscribe";
 import { isStandalone } from "./session";
 
 function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
@@ -38,16 +39,12 @@ export async function enablePush(vapidPublicKey: string | null): Promise<Notific
   const permission = await Notification.requestPermission();
   if (permission !== "granted") return permission;
   const reg = await navigator.serviceWorker.ready;
-  const key = urlBase64ToUint8Array(vapidPublicKey);
-  let sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-  try {
-    await api.post("/push/subscriptions", sub.toJSON());
-  } catch (err) {
-    if (!(err instanceof ApiError && err.code === "endpoint_taken")) throw err;
-    // Endpoint known for another account with other keys: a fresh subscription gets a new endpoint
-    await sub.unsubscribe();
-    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-    await api.post("/push/subscriptions", sub.toJSON());
-  }
+  // Only on once the server has saved it; otherwise no subscription is left behind
+  await subscribeWithServer(
+    reg.pushManager,
+    urlBase64ToUint8Array(vapidPublicKey),
+    (sub) => api.post("/push/subscriptions", sub),
+    (err) => err instanceof ApiError && err.code === "endpoint_taken",
+  );
   return permission;
 }

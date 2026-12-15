@@ -2,6 +2,20 @@
 
 Decisions not covered by `docs/dev/roadmap.md`, with reasons. Newest first.
 
+## Messages instead of the chat broadcast; a core service for modules (December 2026)
+
+Ported from the original club app (`docs/dev/design.md`, "Messages"). Where Kabine differs or had to decide:
+
+- **Core, not a module:** admins write to the whole club or to teams, which is no module's business; the polls module only adds "Message to participants". Tables `messages` and `message_recipients` in the core (`202612150100_core_messages.sql`), routes in `worker/routes/messages.ts`, the page `/mitteilungen`.
+- **A service modules call, not a hook the core calls:** `worker/module-api.ts` re-exports `sendMessage`, `sentMessages` and `messageSender` from `worker/domain/messages.ts`. A module passes a kind, a context (shown after the sender's name) and the accounts; the core leaves out the sender, disabled and former accounts and accesses still waiting for approval, fails with `no_recipients`, stores, pushes and counts on the app icon. Modules already import core helpers (`postSystemMessage`, `enqueuePush`); naming these in the module API makes them the stable way to write to people, so a module never inserts into the core's tables. No app hook was needed: the poll page uses the core's form and list from `src/messages.tsx`, as module app code may import from `src/`.
+- **The link to a poll lives in the module:** the club app has `messages.poll_id REFERENCES polls ON DELETE SET NULL`. In Kabine a core table must not point at a module's table, so the polls module keeps `poll_messages (message_id, poll_id)` (`202612150110_polls_messages.sql`), cascading from both sides: deleting a poll keeps the message for its recipients (with the poll's title as its context), and poll ids, which SQLite may reuse after the season change, never show old messages on a new poll.
+- **Kind without a CHECK:** `messages.kind` is `club`, `teams` or what a module sends (`poll`), like notification topics, so a module's kind needs no core migration.
+- **Sender name from `persons`, not stored:** the list shows "First name L." of the sender through a join; a deleted person's messages show "Deleted person", as in the chat, instead of keeping a copy of the name for 90 days.
+- **No `expires_at`:** the nightly cleanup deletes by `created_at` older than 90 days (index `messages_created`); one column less, the same effect.
+- **Who writes to a poll's voters:** the creator while still coach of the poll's team, and admins (`canEditPoll`), the same people who edit the poll; co-managing coaches do not. Recipients are the accounts that may vote for a unit with a ballot (the person or their parents), not everyone eligible.
+- **The admin broadcast goes:** `POST /admin/broadcast`, the chat room's `/announce` (only the broadcast used it; the demo fills its chats through `/post`) and *Administration → Broadcast*. Two push-to-everyone channels for the same purpose confuse. *Administration → Messages* takes its place in "Teams and people". Old `announcement` messages still show in the chats, keep reactions and can be removed by coaches.
+- **Profile order with module entries:** `profileMenu` entries may say `place: "actions"` to stand at the top with the messages (polls); others stand with what one looks at (fans). Kabine keeps *Help and feedback* at the very top for admins and coaches, who have no Help tab (maintainer decision); for the others it is near the end, as in the club app.
+
 ## Event list on home: team buttons, kind chips, ball (November 2026)
 
 Ported from the original club app into the core (docs/dev/design.md, Event list on home). Where Kabine differs:

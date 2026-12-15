@@ -7,6 +7,10 @@ Changes that are merged but not released yet go under *Unreleased*, one line eac
 ## Unreleased
 
 - Chat: a message a coach deletes loses its text, mentions and reactions at once; before, the text stayed stored until the season change (not visible). Existing deleted messages are cleared when the chat is next opened. Privacy texts updated.
+- **Messages:** admins write to the whole club or to selected teams and groups (members, and parents where parents are involved) under *Administration → Messages*; whoever created a poll or order (and admins) writes to everyone who voted or ordered on the poll's page ("the caps can be picked up on Saturday"). Messages appear under *Profile → Messages* with a push to every recipient and count on the app icon until read; the Profile tab shows a dot. Nobody can answer them. Senders see how many have read a message, not who. Messages are deleted after 90 days and are not in the export. New tables `messages`, `message_recipients` and `poll_messages` (migrations; privacy texts updated).
+- The admin broadcast into team chats (*Administration → Broadcast*) is gone; messages replace it. Broadcasts sent before stay in the chats, with their reactions, and coaches can still remove them.
+- Profile: a fixed order, actions first: messages and polls, notifications with the install hint right below, children; then statistics and "Fan of …", calendar, "I can do this" and language, profile picture and the admin switch; last passkeys and devices, name, help, privacy and sign out. For admins and coaches *Help and feedback* stays at the top.
+- Push: turning notifications on shows "Active" only once the server has saved the device; if saving fails, the error shows and the browser's subscription is removed again, so the device no longer looks turned on without getting anything.
 
 ## v1.0.2
 

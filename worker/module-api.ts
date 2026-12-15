@@ -232,4 +232,5 @@ export function defineWorkerModule(module: WorkerModule): WorkerModule {
  * through `sentMessages`. Messages are deleted after 90 days.
  */
 export { messageSender, sendMessage, sentMessages } from "./domain/messages";
-export type { NewMessage, SentMessage } from "./domain/messages";
+export type { NewMessage } from "./domain/messages";
+export type { SentMessage } from "../shared/types";
