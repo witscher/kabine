@@ -2789,7 +2789,7 @@ test("Umfragen: Admin schaltet das Modul ein, Trainer legt eine Umfrage mit Vors
   await expect(p.getByRole("navigation", { name: "Hauptnavigation" }).getByText("(offene Umfrage)")).toHaveCount(0);
   // The poll stays under Profile → Polls
   await p.goto("/profil");
-  await p.getByRole("link", { name: /Umfragen/ }).click();
+  await p.getByRole("link", { name: /^Umfragen/ }).click();
   await expect(p.getByRole("link", { name: /Wohin geht die Abschlussfahrt\?/ })).toBeVisible();
 
   // The coach sees who voted what
