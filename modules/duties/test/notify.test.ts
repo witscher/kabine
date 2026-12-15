@@ -183,6 +183,28 @@ describe("Helferplan-Benachrichtigungen", () => {
     expect(reminder?.payload.body).toContain("Grill (für Kim)");
   });
 
+  it("Sondertermin mehrerer Mannschaften: Helfer gesucht an alle Mannschaften, jeder Zugang einmal", async () => {
+    const wc = await team("wC", "wC");
+    const lia = await person("Lia");
+    const olga = await person("Olga");
+    await member(lia, wc);
+    await guardian(olga, lia);
+    // Mona has a child in both teams
+    const ina = await person("Ina");
+    await member(ina, wc);
+    await guardian(mona, ina);
+    const [monaAccount, maxAccount, olgaAccount] = [await withDevice(mona), await withDevice(max), await withDevice(olga)];
+    const day = addDays(todayLocal(), 3);
+    const row = await one<{ id: number }>("INSERT INTO events (kind, title, starts_at, ends_at) VALUES ('special', 'Sommerfest', ?, ?) RETURNING id", `${day}T15:00`, `${day}T19:00`);
+    await exec("INSERT INTO event_teams (event_id, team_id) VALUES (?, ?), (?, ?)", row.id, wd, row.id, wc);
+    const t = await one<{ id: number }>("INSERT INTO duty_types (name, event_id) VALUES ('Grill', ?) RETURNING id", row.id);
+    await exec("INSERT INTO event_duties (event_id, duty_type_id, starts_at, ends_at, slots) VALUES (?, ?, ?, ?, 3)", row.id, t.id, `${day}T15:00`, `${day}T17:00`);
+
+    await sendDutyNotifications(testEnv(), nine());
+    const wanted = pushes.filter((p) => p.payload.body.includes("Noch frei: Grill"));
+    expect(wanted.flatMap((p) => p.accountIds).sort()).toEqual([monaAccount, maxAccount, olgaAccount].sort());
+  });
+
   it("ohne Helferplan, abgesagt oder ausgeblendet: keine Benachrichtigung", async () => {
     await withDevice(max);
     const hidden = await game(3);

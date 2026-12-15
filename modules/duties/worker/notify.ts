@@ -349,19 +349,24 @@ async function helpWanted(env: Env, today: string, types: Map<number, DutyType>)
   for (const g of games) {
     const free = await freeBlocks(env.DB, g, types);
     if (!free.length) continue;
-    // parent: parent of a player (team with parents); player: the player; coach: coach
-    const candidates = await all<{ account_id: number; person_id: number; role: "parent" | "player" | "coach" }>(
+    // From all teams of the event (special events of several teams), each account once below.
+    // parent: parent of a player (team with parents); player: the player; selfPlayer: a player of a team without
+    // parents, who takes the parents' duties; coach: coach
+    const candidates = await all<{ account_id: number; person_id: number; role: "parent" | "player" | "selfPlayer" | "coach" }>(
       env.DB,
       `SELECT DISTINCT a.id AS account_id, a.person_id, 'parent' AS role
-         FROM team_memberships tm JOIN guardianships gu ON gu.child_id = tm.person_id
+         FROM event_teams et JOIN teams tt ON tt.id = et.team_id AND tt.parents_enabled = 1
+         JOIN team_memberships tm ON tm.team_id = et.team_id AND tm.role IN ('player', 'helper')
+         JOIN guardianships gu ON gu.child_id = tm.person_id
          JOIN accounts a ON a.person_id = gu.guardian_id AND a.disabled_at IS NULL
-        WHERE tm.team_id = ?1 AND tm.role IN ('player', 'helper') AND ?2 = 1
+        WHERE et.event_id = ?1
        UNION
-       SELECT DISTINCT a.id, a.person_id, CASE WHEN tm.role = 'coach' THEN 'coach' ELSE 'player' END
-         FROM team_memberships tm JOIN accounts a ON a.person_id = tm.person_id AND a.disabled_at IS NULL
-        WHERE tm.team_id = ?1`,
-      g.team_id,
-      g.parents_enabled,
+       SELECT DISTINCT a.id, a.person_id, CASE WHEN tm.role = 'coach' THEN 'coach' WHEN tt.parents_enabled = 0 THEN 'selfPlayer' ELSE 'player' END
+         FROM event_teams et JOIN teams tt ON tt.id = et.team_id
+         JOIN team_memberships tm ON tm.team_id = et.team_id
+         JOIN accounts a ON a.person_id = tm.person_id AND a.disabled_at IS NULL
+        WHERE et.event_id = ?1`,
+      g.id,
     );
     const consents = await all<{ account_id: number; duty_type_id: number }>(
       env.DB,
@@ -418,8 +423,8 @@ async function helpWanted(env: Env, today: string, types: Map<number, DutyType>)
         if (type.needsSkill && type.skillGrant === "admin" && !grants.some((k) => k.person_id === c.person_id && k.duty_type_id === type.id)) return false;
         if (type.needsSkill && type.skillGrant === "self" && !consents.some((k) => k.account_id === accountId && k.duty_type_id === type.id)) return false;
         return (
-          (type.whoParents && (c.roles.has("parent") || (g.parents_enabled === 0 && c.roles.has("player")))) ||
-          (type.whoPlayers && c.roles.has("player")) ||
+          (type.whoParents && (c.roles.has("parent") || c.roles.has("selfPlayer"))) ||
+          (type.whoPlayers && (c.roles.has("player") || c.roles.has("selfPlayer"))) ||
           (type.whoCoaches && c.roles.has("coach")) ||
           (type.whoMembers && members.has(c.person_id))
         );
