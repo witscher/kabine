@@ -34,7 +34,7 @@ import { elsewhereFor } from "../domain/elsewhere";
 import { loadLeagueTable } from "../domain/league-table";
 import { absenceChangeable, leaderAccounts, leaderEntries, loadLeaders } from "../domain/leaders";
 import { ensureGenerated, plannedOccurrence } from "../domain/generate";
-import { areYouComing, claimOnce, eventLabel, guardianAccounts, notifyCoaches, notifyPersons, pushForm, recipientsForPersons, enqueuePush, shortDate, shortTime, staffOf, whoNames } from "../domain/notify";
+import { areYouComing, eventLabel, guardianAccounts, notifyCoaches, notifyPersons, pushForm, recipientsForPersons, enqueuePush, sendOnce, shortDate, shortTime, staffOf, whoNames } from "../domain/notify";
 import { all, first, list, run, stmt } from "../lib/db";
 import { moduleEventChanged, moduleEventDetail, moduleEventSummaries, moduleParticipantsLeft } from "../modules";
 import type { EventChange } from "../module-api";
@@ -605,11 +605,10 @@ async function setAttendance(env: Env, actor: Actor, eventId: number, personId: 
 async function notifyParentsUnexcused(env: Env, actor: Actor, event: EventRow, teams: TeamRef[], part: Participant): Promise<void> {
   const accounts = await guardianAccounts(env.DB, part.person.id, teams.map((tm) => tm.id));
   if (!accounts.length) return;
-  if (!(await claimOnce(env.DB, "unexcused_parents", `${event.id}:${part.person.id}`, { table: "events", id: event.id }))) return;
   const name = part.person.firstName;
   const coach = actor.firstName;
   const team = teams.find((tm) => tm.id === part.teamId) ?? teams[0];
-  await enqueuePush(env, accounts, () => {
+  await sendOnce(env.DB, "unexcused_parents", `${event.id}:${part.person.id}`, { table: "events", id: event.id }, () => enqueuePush(env, accounts, () => {
     const title = eventTitle(event, teams);
     const when = `${shortDate(event.starts_at)}, ${shortTime(event.starts_at)}${team ? ` · ${team.name}` : ""}`;
     return {
@@ -621,7 +620,7 @@ async function notifyParentsUnexcused(env: Env, actor: Actor, event: EventRow, t
       url: `/termine/${event.id}`,
       tag: `unexcused-${event.id}-${part.person.id}`,
     };
-  });
+  }));
 }
 
 eventRoutes.put("/events/:id/attendance/:personId", async (c) => {
@@ -834,6 +833,8 @@ eventRoutes.patch("/events/:id", async (c) => {
   const moved =
     startsAt !== event.starts_at || (input.locationId !== undefined && input.locationId !== event.location_id) || endsAt !== event.ends_at;
   if (moved && localToInstant(event.starts_at) <= Date.now()) throw conflict(t`Past events cannot be moved.`);
+  // Not into the past either (the app's date picker prevents it; this is for direct calls)
+  if (startsAt !== event.starts_at && startsAt <= nowLocal()) throw badRequest(t`The event must be in the future.`);
 
   await run(
     c.env.DB,
@@ -920,6 +921,7 @@ eventRoutes.patch("/events/:id", async (c) => {
   return c.json(toDetail(fresh, await loadEventContext(c.env.DB, [fresh]), actor, Date.now()));
 });
 
+const REMIND_LOCK_MS = 15 * 60_000;
 const remindSchema = z.object({ personIds: z.array(z.number().int().positive()).max(60).optional() });
 
 eventRoutes.post("/events/:id/remind", async (c) => {
@@ -930,13 +932,18 @@ eventRoutes.post("/events/:id/remind", async (c) => {
   const open = (ctx.participants.get(event.id) ?? []).filter((p) => p.status === "open" && !p.optional).map((p) => p.person.id);
   const targets = personIds ? open.filter((id) => personIds.includes(id)) : open;
   if (!targets.length) return c.json({ sent: 0, persons: 0 });
-  // No more than one group reminder per event and quarter of an hour.
-  const key = `remind:${event.id}:${personIds ? targets.join(",") : "all"}`;
-  if (await c.env.KV.get(key)) throw conflict(t`A reminder was just sent. Please wait a few minutes.`, "rate_limited");
-  await c.env.KV.put(key, "1", { expirationTtl: 900 });
+  // At most one reminder per person and event in a quarter of an hour, whatever selection it comes with: one lock per
+  // event that holds who was reminded until when
+  const key = `remind:${event.id}`;
+  const now = Date.now();
+  const recent = Object.fromEntries(Object.entries((await c.env.KV.get<Record<string, number>>(key, "json")) ?? {}).filter(([, until]) => until > now));
+  const due = targets.filter((id) => !recent[id]);
+  if (!due.length) throw conflict(t`A reminder was just sent. Please wait a few minutes.`, "rate_limited");
+  for (const id of due) recent[id] = now + REMIND_LOCK_MS;
+  await c.env.KV.put(key, JSON.stringify(recent), { expirationTtl: REMIND_LOCK_MS / 1000 });
   const sent = await notifyPersons(
     c.env,
-    targets,
+    due,
     "reminders",
     (who) => {
       const label = event.kind === "training" ? t`Training` : eventTitle(event, teams);
@@ -951,7 +958,7 @@ eventRoutes.post("/events/:id/remind", async (c) => {
     },
     { teamIds: teams.map((tm) => tm.id) },
   );
-  return c.json({ sent, persons: targets.length });
+  return c.json({ sent, persons: due.length });
 });
 
 // Special events -----------------------------------------------------------------

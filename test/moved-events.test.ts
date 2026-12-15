@@ -83,6 +83,15 @@ describe("A game moved by the schedule after its date", () => {
   });
 });
 
+describe("An imported game", () => {
+  it("lasts the playing time of the team's age class", async () => {
+    await exec("UPDATE age_classes SET game_minutes = 75 WHERE code = 'wD'");
+    const day = addDays(todayLocal(), 4);
+    await importGames(env, await teamRow(), payload([game(day, "14:00")]));
+    expect(await one("SELECT starts_at, ends_at FROM events WHERE external_ref = 'handball4all:1'")).toEqual({ starts_at: `${day}T14:00`, ends_at: `${day}T15:15` });
+  });
+});
+
 describe("A training moved by the coach", () => {
   async function training(startsAt: string, reminderSentAt: string) {
     const id = (await one<{ id: number }>("INSERT INTO events (kind, starts_at, ends_at, reminder_sent_at) VALUES ('training', ?, ?, ?) RETURNING id", startsAt, addMinutesLocal(startsAt, 90), reminderSentAt)).id;
@@ -104,5 +113,18 @@ describe("A training moved by the coach", () => {
     const later = addMinutesLocal(start, 2 * 24 * 60);
     expect((await api(`/events/${big}`, { method: "PATCH", cookie, body: { startsAt: later, endsAt: addMinutesLocal(later, 90) } })).status).toBe(200);
     expect((await flags(big)).reminder_sent_at).toBeNull();
+  });
+
+  it("cannot be moved into the past", async () => {
+    const start = addMinutesLocal(nowLocal(), 3 * 24 * 60);
+    const cookie = await loginAs(coach);
+    const id = await training(start, utcIso());
+    const yesterday = addMinutesLocal(nowLocal(), -24 * 60);
+    const res = await api(`/events/${id}`, { method: "PATCH", cookie, body: { startsAt: yesterday, endsAt: addMinutesLocal(yesterday, 90) } });
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toBe("Der Termin muss in der Zukunft liegen.");
+    expect((await one<{ starts_at: string }>("SELECT starts_at FROM events WHERE id = ?", id)).starts_at).toBe(start);
+    // Other changes of the event still work
+    expect((await api(`/events/${id}`, { method: "PATCH", cookie, body: { notes: "Halle B" } })).status).toBe(200);
   });
 });

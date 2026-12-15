@@ -42,6 +42,26 @@ export async function claimOnce(db: D1Database, kind: string, ref: string, about
   return (res.meta.changes ?? 0) > 0;
 }
 
+/**
+ * claimOnce, then send. When sending fails (e.g. the queue is not reachable) the mark is released again, so the next
+ * run tries once more instead of losing the notification. null: it had been sent already.
+ */
+export async function sendOnce<T>(
+  db: D1Database,
+  kind: string,
+  ref: string,
+  about: { table: "events" | "duties"; id: number },
+  send: () => Promise<T>,
+): Promise<T | null> {
+  if (!(await claimOnce(db, kind, ref, about))) return null;
+  try {
+    return await send();
+  } catch (err) {
+    await run(db, "DELETE FROM duty_notifications WHERE kind = ? AND ref = ?", kind, ref).catch(() => undefined);
+    throw err;
+  }
+}
+
 export interface PushJob {
   accountIds: number[];
   payload: PushPayload;

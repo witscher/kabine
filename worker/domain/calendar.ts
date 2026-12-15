@@ -134,6 +134,8 @@ export interface CalendarDuty {
   /** Task (done around the event): short entry at that time */
   task: boolean;
   childName: string | null;
+  /** First name of the child doing the duty; null for one's own */
+  personName: string | null;
   note: string | null;
   startsAt: string;
   endsAt: string | null;
@@ -307,13 +309,19 @@ export function calendarItems(
       const game = isMatchday(d) ? d.eventTitle : `${d.teamName ? `${d.teamName} ` : ""}${opponentText(d.isHome, d.homeTeam, d.guestTeam, d.title)}`;
       const label = d.label;
       const child = d.childName;
-      const summary = d.task
-        ? child
-          ? t`Task ${label} · ${game} · for ${child}`
-          : t`Task ${label} · ${game}`
-        : child
-          ? t`Helper duty ${label} · ${game} · for ${child}`
-          : t`Helper duty ${label} · ${game}`;
+      const name = d.personName;
+      // A child's own duty (e.g. youth referee) names the child first, so parents can tell whose it is
+      const summary = name
+        ? d.task
+          ? t`${name}: task ${label} · ${game}`
+          : t`${name}: helper duty ${label} · ${game}`
+        : d.task
+          ? child
+            ? t`Task ${label} · ${game} · for ${child}`
+            : t`Task ${label} · ${game}`
+          : child
+            ? t`Helper duty ${label} · ${game} · for ${child}`
+            : t`Helper duty ${label} · ${game}`;
       items.push({
         uid: `duty-${d.id}@${uidHost}`,
         start: d.startsAt,

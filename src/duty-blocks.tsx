@@ -294,6 +294,9 @@ export function BlockEditSheet(props: {
     total: number;
     helperFrom?: HelperFrom | null;
   };
+  /** Start and end of the event: a task is done at one of them ("before" or "after") */
+  eventStart: string;
+  eventEnd: string | null;
   onClose: () => void;
   onSave: (v: BlockEdit) => Promise<void> | void;
 }) {
@@ -313,7 +316,7 @@ export function BlockEditSheet(props: {
   const date = props.block.startsAt.slice(0, 10);
   const [start, setStart] = useState(props.block.startsAt.slice(11, 16));
   const [end, setEnd] = useState(props.block.endsAt.slice(11, 16));
-  const [when, setWhen] = useState<"start" | "end">("end");
+  const [when, setWhen] = useState<"start" | "end">(props.block.startsAt <= props.eventStart ? "start" : "end");
   const task = props.block.mode === "task";
   return (
     <Sheet open onClose={props.onClose} title={props.block.label}>
@@ -362,7 +365,8 @@ export function BlockEditSheet(props: {
         disabled={(!task && (!start || !end || end < start)) || (helper.mode === "teams" && !helper.teams.length)}
         onClick={async () => {
           if (task) {
-            const at = when === "start" ? `${date}T${start}` : `${date}T${end}`;
+            // As from a template: at the start or at the end of the event
+            const at = when === "start" ? props.eventStart : (props.eventEnd ?? addMinutes(props.eventStart, 120));
             await props.onSave({ startsAt: at, endsAt: at, ...extra() });
           } else
             await props.onSave({

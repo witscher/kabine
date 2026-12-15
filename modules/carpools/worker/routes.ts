@@ -127,14 +127,17 @@ carpoolRoutes.put("/events/:id/carpool/offers/:personId", async (c) => {
   if (input.seats < takenAfter) {
     throw conflict(t`${takenAfter} people are already riding along. Please choose whom you can no longer take.`, "carpool_overbooked");
   }
+  // Against simultaneous bookings: both only if the seats are still enough for those who stay, so the riders are
+  // released together with the new number of seats or not at all
   const [, updated] = await s.db.batch([
     stmt(
       s.db,
-      "UPDATE carpool_requests SET offer_id = NULL, booked_at = NULL WHERE offer_id = ? AND id IN (SELECT value FROM json_each(?))",
+      `UPDATE carpool_requests SET offer_id = NULL, booked_at = NULL WHERE offer_id = ?1 AND id IN (SELECT value FROM json_each(?2))
+         AND ?3 >= (SELECT coalesce(sum(1 + companions), 0) FROM carpool_requests WHERE offer_id = ?1 AND id NOT IN (SELECT value FROM json_each(?2)))`,
       existing.id,
       list(removed.map((r) => r.id)),
+      input.seats,
     ),
-    // Against simultaneous bookings: only if the seats are still enough
     stmt(
       s.db,
       "UPDATE carpool_offers SET seats = ?1 WHERE id = ?2 AND ?1 >= (SELECT coalesce(sum(1 + companions), 0) FROM carpool_requests WHERE offer_id = ?2)",
@@ -142,8 +145,8 @@ carpoolRoutes.put("/events/:id/carpool/offers/:personId", async (c) => {
       existing.id,
     ),
   ]);
-  await afterRemoval(c.env, s, existing, removed, own);
   if (!updated!.meta.changes) throw conflict(t`Someone has booked in the meantime. Please try again.`, "carpool_overbooked");
+  await afterRemoval(c.env, s, existing, removed, own);
   if (input.seats > existing.seats || removed.length) await notifyMatches(c.env, s, [s.actor.accountId]);
   return c.json({ ok: true });
 });

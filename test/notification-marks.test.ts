@@ -1,5 +1,6 @@
 // Marks of one-time notifications (duty_notifications): an event that gets the id of a deleted one is reminded
 // again, the season change empties them, the daily cleanup prunes old marks and old qualification links.
+// A failed send releases its mark. Also: the season change of a club with more than 2000 players.
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, sendMeetingReminders } from "../worker/cron";
@@ -40,6 +41,16 @@ describe("Marks of one-time notifications", () => {
     expect(await sendMeetingReminders(env, now)).toBe(0);
   });
 
+  it("are released when sending fails, so the next run sends", async () => {
+    const now = localToInstant(`${todayLocal()}T09:00`);
+    await eventIn(wd, 2, { kind: "game" });
+    vi.spyOn(env.PUSH_QUEUE, "sendBatch").mockRejectedValueOnce(new Error("queue unavailable"));
+    await expect(sendMeetingReminders(env, now)).rejects.toThrow("queue unavailable");
+    expect(await rows("SELECT kind FROM duty_notifications")).toEqual([]);
+    expect(await sendMeetingReminders(env, now)).toBe(1);
+    expect(await sendMeetingReminders(env, now)).toBe(0);
+  });
+
   it("are emptied by the season change, except the daily stats reminder", async () => {
     await exec("INSERT INTO duty_notifications (kind, ref) VALUES ('meeting', '1:1'), ('remind3', '5'), ('carpool-chat-1', '1:1'), ('stats_remind', '1:2026-12-14')");
     await exec("INSERT INTO seasons (id, name, starts_on, ends_on, is_current) VALUES (2, '2027/28', '2027-07-01', '2028-06-30', 0)");
@@ -47,6 +58,21 @@ describe("Marks of one-time notifications", () => {
     const res = await api("/season-change/execute", { cookie: await loginAs(admin), body: { seasonId: 2, confirmName: "2027/28", assignments: [] } });
     expect(res.status).toBe(200);
     expect(await rows("SELECT kind FROM duty_notifications")).toEqual([{ kind: "stats_remind" }]);
+  });
+
+  it("season change: takes all players of a big club, not only the first 2000", async () => {
+    await exec("INSERT INTO seasons (id, name, starts_on, ends_on, is_current) VALUES (2, '2027/28', '2027-07-01', '2028-06-30', 0)");
+    await exec(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2500)
+       INSERT INTO persons (id, first_name, last_name) SELECT 10000 + i, 'Spielerin', 'Nr' || i FROM n`,
+    );
+    const assignments = Array.from({ length: 2500 }, (_, i) => ({ personId: 10001 + i, teamIds: [wd], former: i >= 2400 }));
+    const admin = await person("Ada", { admin: true });
+    const res = await api("/season-change/execute", { cookie: await loginAs(admin), body: { seasonId: 2, confirmName: "2027/28", assignments } });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ assigned: 2400, deletedPersons: 100 });
+    expect(await one("SELECT count(*) AS n FROM team_memberships WHERE team_id = ? AND role = 'player'", wd)).toEqual({ n: 2400 });
+    expect(await one("SELECT count(*) AS n FROM persons WHERE id > 10000")).toEqual({ n: 2400 });
   });
 
   it("and old qualification links are pruned by the daily cleanup", async () => {

@@ -5,7 +5,7 @@ Eltern (oder die Spieler selbst) tragen sich für Dienste bei Heimspielen, Sonde
 - **Speichert:** wer welchen Dienst bei welchem Spiel oder Termin übernimmt, optionale Notizen (etwa welcher Kuchen), Dienstwünsche und „Das kann ich“, Freigaben durch Admins (etwa Jugendschiedsrichter, auch für Kinder) und die Links, die sie erteilen (als Hash), die Dienste, die jedes Heimspiel einer Altersklasse bekommt, aus welchen Mannschaften die Helfer einer Vorlagenzeile oder eines Zeitblocks kommen (und bei abwechselnden Mannschaften, welche dran ist und ob ihr Chat Bescheid bekam), welche Erinnerungen verschickt wurden, die Infos für Helfer eines Termins (ein freier Text derer, die seine Dienste verwalten). Tabellen `duty_types`, `duty_templates`, `duty_template_items`, `event_duties`, `duties`, `skill_consents`, `skill_grants`, `skill_grant_links`, `age_class_duties`, `duty_notifications`.
 - **Liest außerdem:** den Jahrgang der Person, die einen Dienst „Nur Erwachsene“ übernehmen würde (keine neuen Daten).
 - **Wer es sieht:** die Helfer der Mannschaft sehen Namen als „Vorname N.“, Trainer und Admins vollständig. Der persönliche Kalenderlink enthält nur die eigenen Dienste und die der eigenen Kinder. Die Infos für Helfer: wer den Helferplan des Termins sieht.
-- **Gelöscht:** beim Saisonwechsel; die Infos für Helfer mit ihrem Termin, spätestens dann.
+- **Gelöscht:** beim Saisonwechsel; künftige Dienste und Freigaben, wenn die Person den Verein verlässt (Hook `personLeaves`); die Infos für Helfer mit ihrem Termin, spätestens beim Saisonwechsel.
 - **Auf dem Gerät:** welche Infos für Helfer schon angezeigt wurden (`kabine-helper-info-seen` im localStorage: Terminnummern und ein kurzer Fingerabdruck des Texts, nicht der Text).
 
 ## Helfer-Tab

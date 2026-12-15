@@ -4877,6 +4877,7 @@ msgid "Info for helpers saved."
 msgstr "Infos für Helfer gespeichert."
 
 #: modules/duties/worker/routes.ts
+#: modules/duties/worker/routes.ts
 msgid "More people are already signed up. Please remove someone first."
 msgstr "Es sind schon mehr Personen eingetragen. Bitte zuerst jemanden austragen."
 
@@ -5103,6 +5104,7 @@ msgstr "Neue Mannschaftseinstellung „Ganze Mannschaft bei Spielen dabei“: Al
 #: modules/duties/app/admin.tsx
 #: modules/duties/app/admin.tsx
 #: modules/polls/app/pages.tsx
+#: src/duty-manage.tsx
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
@@ -7190,6 +7192,11 @@ msgstr "Heim oder auswärts"
 #: src/pages/team.tsx
 msgid "Create team link anyway"
 msgstr "Trotzdem Mannschaftslink erstellen"
+
+# ai
+#: worker/domain/calendar.ts
+msgid "{name}: task {label} · {game}"
+msgstr "{name}: Aufgabe {label} · {game}"
 
 # ai
 #: modules/polls/worker/routes.ts
@@ -9883,6 +9890,11 @@ msgid "{coaches, plural, one {# coach} other {# coaches}}"
 msgstr "{coaches, plural, one {# Trainer} other {# Trainer}}"
 
 # ai
+#: src/game-import.tsx
+msgid "Line {line} skipped: no start time"
+msgstr "Zeile {line} übersprungen: keine Anfangszeit"
+
+# ai
 #: src/pages/audit.tsx
 msgid "player"
 msgstr "Spieler"
@@ -11904,6 +11916,11 @@ msgid "Times refer to the start and end of the event. For games, they begin with
 msgstr "Zeiten beziehen sich auf Beginn und Ende des Termins. Bei Spielen gelten der Spielbeginn und das Ende nach der Spieldauer der Altersklasse. Bei Sonderterminen gelten Beginn und Ende des Termins."
 
 # ai
+#: src/duty-manage.tsx
+msgid "The game is deleted with everything entered for it (helper duties, responses, squad). This cannot be undone."
+msgstr "Das Spiel wird mit allem gelöscht, was dafür eingetragen ist (Helferdienste, Rückmeldungen, Kader). Das lässt sich nicht rückgängig machen."
+
+# ai
 #: src/pages/audit.tsx
 msgid "The personal link for {person} was used: previous devices signed out"
 msgstr "Der persönliche Link für {person} wurde genutzt: bisherige Geräte abgemeldet"
@@ -12359,6 +12376,11 @@ msgstr "Spiele als Fan: {names}"
 #: src/maintenance.tsx
 msgid "This takes about a minute. The page reloads automatically as soon as the update is done."
 msgstr "Das dauert etwa eine Minute. Die Seite lädt von selbst neu, sobald das Update fertig ist."
+
+# ai
+#: src/duty-manage.tsx
+msgid "Delete game?"
+msgstr "Spiel löschen?"
 
 # ai
 #: modules/gameday/app/pages.tsx
@@ -15166,6 +15188,11 @@ msgstr "Sicherheit: Das Öffnen der Anmeldeseite oder eines Einladungslinks verb
 msgid "QR code for the banking app"
 msgstr "GiroCode für die Banking-App"
 
+# ai
+#: src/pages/squad.tsx
+msgid "Inactive, still nominated: tap to remove"
+msgstr "Inaktiv, noch nominiert: tippen zum Entfernen"
+
 #: src/pages/team.tsx
 msgid "Record leaving"
 msgstr "Austritt eintragen"
@@ -15856,6 +15883,11 @@ msgstr "Verletzt"
 #: shared/changelog.ts
 msgid "New: Administration → Protocol shows who removed an access, changed admin rights, members or game schedules, and when."
 msgstr "Neu: Verwaltung → Protokoll zeigt, wer einen Zugang entfernt, Admin-Rechte, Mitglieder oder Spielpläne geändert hat, und wann."
+
+# ai
+#: worker/domain/calendar.ts
+msgid "{name}: helper duty {label} · {game}"
+msgstr "{name}: Helferdienst {label} · {game}"
 
 #: src/pages/admin.tsx
 msgid "Upcoming events of other teams, create a special event"
@@ -17391,6 +17423,9 @@ msgstr "Ungültiges Datum."
 msgid "Your rights in this chat have changed."
 msgstr "Deine Rechte in diesem Chat haben sich geändert."
 
+#: src/pages/event.tsx
+#: src/pages/event.tsx
+#: worker/routes/events.ts
 #: worker/routes/events.ts
 msgid "The event must be in the future."
 msgstr "Der Termin muss in der Zukunft liegen."
@@ -18388,3 +18423,4 @@ msgstr "Chat schreiben"
 #: worker/routes/events.ts
 msgid "In one time block the end is before the start."
 msgstr "Bei einem Zeitblock liegt das Ende vor dem Beginn."
+

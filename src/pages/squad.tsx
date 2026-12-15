@@ -62,8 +62,9 @@ export function SquadPage({ id }: { id: string }) {
   if (error || !data) return <ErrorBox error={error} onRetry={reload} />;
 
   const toggle = (c: Candidate) => {
-    if (!c.isActive) return;
+    // An inactive player can only be taken out (still nominated from before he became inactive)
     if (selected.includes(c.person.id)) setPicked(selected.filter((x) => x !== c.person.id));
+    else if (!c.isActive) return;
     else if (selected.length >= max) toast(t`At most ${max} players in the squad.`, "error");
     else setPicked([...selected, c.person.id]);
   };
@@ -182,6 +183,23 @@ export function SquadPage({ id }: { id: string }) {
             const on = selected.includes(c.person.id);
             const warning = c.conflict ?? c.ageWarning;
             const reason = c.reason;
+            if (!c.isActive && on) {
+              return (
+                <li>
+                  <button type="button" class="squad-row on" role="checkbox" aria-checked="true" onClick={() => toggle(c)}>
+                    <span class="check on">
+                      <Icon name="check" size={16} stroke={3} />
+                    </span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: "block", fontWeight: 700, fontSize: "16px" }}>{shortName(c.person)}</span>
+                      <span class="small warn-text" style={{ display: "block" }}>
+                        <Trans>Inactive, still nominated: tap to remove</Trans>
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            }
             if (!c.isActive) {
               return (
                 <li>

@@ -848,20 +848,24 @@ dutyRoutes.patch("/duties/blocks/:id", async (c) => {
     const taken = await first<{ n: number }>(db, "SELECT count(*) AS n FROM duties WHERE event_duty_id = ?", block.id);
     if (input.slots < (taken?.n ?? 0)) throw badRequest(t`More people are already signed up. Please remove someone first.`, "slots_below_entries");
   }
-  const statements = [stmt(db, "UPDATE event_duties SET starts_at = ?, ends_at = ?, slots = ? WHERE id = ?", startsAt, endsAt, input.slots ?? block.slots, block.id)];
+  // Fewer places: against a sign-up in the meantime, the change applies only while the entries still fit
+  const slots = input.slots ?? block.slots;
+  const fits = input.slots != null ? `AND ${Number(slots)} >= (SELECT count(*) FROM duties WHERE event_duty_id = ${Number(block.id)})` : "";
+  const statements = [stmt(db, `UPDATE event_duties SET starts_at = ?, ends_at = ?, slots = ? WHERE id = ? ${fits}`, startsAt, endsAt, slots, block.id)];
   if (input.rotateTeamId != null) {
     if (block.helper_mode !== "rotate" || !helperSource(block).pool.includes(input.rotateTeamId)) throw badRequest(t`This team is not in the list here.`, "bad_helper_source");
     // A new team in charge: its chat is told (again)
     if (input.rotateTeamId !== block.rotate_team_id) {
-      statements.push(stmt(db, "UPDATE event_duties SET rotate_team_id = ?, rotate_notified = NULL WHERE id = ?", input.rotateTeamId, block.id));
+      statements.push(stmt(db, `UPDATE event_duties SET rotate_team_id = ?, rotate_notified = NULL WHERE id = ? ${fits}`, input.rotateTeamId, block.id));
     }
   }
   if (input.helperMode != null) {
     if (block.helper_mode === "rotate") throw badRequest(t`When teams take turns, change the team in charge.`, "bad_helper_source");
     const source = await checkHelperSource(db, input.helperMode, input.helperTeams ?? [], false);
-    statements.push(stmt(db, "UPDATE event_duties SET helper_mode = ?, helper_teams = ? WHERE id = ?", source.mode, source.mode === "default" ? null : JSON.stringify(source.teams), block.id));
+    statements.push(stmt(db, `UPDATE event_duties SET helper_mode = ?, helper_teams = ? WHERE id = ? ${fits}`, source.mode, source.mode === "default" ? null : JSON.stringify(source.teams), block.id));
   }
-  await db.batch(statements);
+  const [updated] = await db.batch(statements);
+  if (!updated!.meta.changes) throw badRequest(t`More people are already signed up. Please remove someone first.`, "slots_below_entries");
   notifyDutyHubs(c.env, block.teamIds, (p) => c.executionCtx.waitUntil(p));
   c.executionCtx.waitUntil(notifyDutyChange(c.env, qualifiedHub(block.duty_type_id)));
   return c.json({ ok: true });

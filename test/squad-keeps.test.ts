@@ -87,3 +87,19 @@ describe("Derby of two own teams with an automatic squad", () => {
     expect(await nominated(derby)).toEqual([ida, lea, mia]);
   });
 });
+
+describe("A nominated player who became inactive", () => {
+  it("does not block saving the squad, but cannot be added anew", async () => {
+    const game = await eventIn(wd, 3, { kind: "game" });
+    expect((await api(`/events/${game}/squad`, { method: "PUT", cookie: coachCookie, body: { personIds: [ida, lea] } })).status).toBe(200);
+    await exec("UPDATE persons SET is_active = 0 WHERE id = ?", lea);
+    const nova = await person("Nova", { birthYear: 2014 });
+    await member(nova, wd);
+
+    expect((await api(`/events/${game}/squad`, { method: "PUT", cookie: coachCookie, body: { personIds: [ida, lea, nova] } })).status).toBe(200);
+    expect(await nominated(game)).toEqual([ida, lea, nova]);
+    expect((await api(`/events/${game}/squad`, { method: "PUT", cookie: coachCookie, body: { personIds: [ida, nova] } })).status).toBe(200);
+    expect(await nominated(game)).toEqual([ida, nova]);
+    expect((await api(`/events/${game}/squad`, { method: "PUT", cookie: coachCookie, body: { personIds: [ida, lea, nova] } })).status).toBe(400);
+  });
+});

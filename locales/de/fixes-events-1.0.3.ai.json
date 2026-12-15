@@ -1,0 +1,8 @@
+{
+  "Inactive, still nominated: tap to remove": "Inaktiv, noch nominiert: tippen zum Entfernen",
+  "{name}: task {label} · {game}": "{name}: Aufgabe {label} · {game}",
+  "{name}: helper duty {label} · {game}": "{name}: Helferdienst {label} · {game}",
+  "Line {line} skipped: no start time": "Zeile {line} übersprungen: keine Anfangszeit",
+  "Delete game?": "Spiel löschen?",
+  "The game is deleted with everything entered for it (helper duties, responses, squad). This cannot be undone.": "Das Spiel wird mit allem gelöscht, was dafür eingetragen ist (Helferdienste, Rückmeldungen, Kader). Das lässt sich nicht rückgängig machen."
+}

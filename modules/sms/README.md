@@ -17,7 +17,7 @@ Add it in `worker/provider.ts` (`SmsConfig.provider`, `sendSms`) and offer it in
 | File | What |
 | --- | --- |
 | `module.ts` | manifest |
-| `worker/index.ts` | routes and the `texts` hook |
+| `worker/index.ts` | routes, the `texts` hook, and `personLeaves` (removes the number when someone leaves) |
 | `worker/routes.ts` | `/api/admin/sms`, `/api/auth/sms/start`, `/api/me/phone` |
 | `worker/settings.ts` | provider settings, sending |
 | `worker/provider.ts` | provider adapter (seven.io), phone number format |

@@ -5,9 +5,10 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { isRelevantEvent } from "../../shared/relevance";
 import { type AppEnv, requireActor } from "../app";
-import { type ActorRow, buildActor } from "../auth/actor";
+import { actsFor, type ActorRow, buildActor } from "../auth/actor";
 import { installId, isModuleOn, loadClub } from "../domain/club";
 import { buildCalendar, type CalendarDuty, calendarItems, type CalendarPrefs } from "../domain/calendar";
+import { dutyManagers } from "../domain/duties";
 import { eventTitle, listVisibleEvents, loadEventContext, toSummary } from "../domain/events";
 import { b64url, randomBytes, sha256Hex } from "../lib/crypto";
 import { all, first, run } from "../lib/db";
@@ -112,9 +113,12 @@ async function calendarFeed(env: Env, db: D1Database, row: ActorRow & PrefsRow, 
   let events: ReturnType<typeof toSummary>[] = [];
   if (prefs.training || prefs.games) {
     const rows = await listVisibleEvents(db, actor, { from, to });
-    const ctx = await loadEventContext(db, rows);
-    // myDuties stays empty: duties come as separate entries, a game with only a duty does not belong to "games"
-    events = rows.map((e) => toSummary(e, ctx, actor, now)).filter(isRelevantEvent);
+    const [ctx, managers] = await Promise.all([loadEventContext(db, rows), dutyManagers(db, rows.filter((e) => e.kind === "special").map((e) => e.id))]);
+    // myDuties stays empty: duties come as separate entries, a game with only a duty does not belong to "games".
+    // Organisers of a special event get it as in the app (GET /events)
+    events = rows
+      .map((e) => ({ ...toSummary(e, ctx, actor, now), organizing: !!managers.get(e.id)?.has(actor.personId) }))
+      .filter(isRelevantEvent);
   }
 
   let duties: CalendarDuty[] = [];
@@ -128,6 +132,8 @@ async function calendarFeed(env: Env, db: D1Database, row: ActorRow & PrefsRow, 
       block_end: string;
       note: string | null;
       child_name: string | null;
+      person_id: number;
+      person_name: string;
       starts_at: string;
       ends_at: string | null;
       is_home: number | null;
@@ -140,15 +146,17 @@ async function calendarFeed(env: Env, db: D1Database, row: ActorRow & PrefsRow, 
       team_name: string | null;
     }>(
       db,
-      `SELECT d.id, e.kind, dt.name AS label, dt.mode, ed.starts_at AS block_start, ed.ends_at AS block_end, d.note, ch.first_name AS child_name, e.starts_at, e.ends_at, e.is_home, e.home_team, e.guest_team, e.title, e.cancelled_at,
+      `SELECT d.id, e.kind, dt.name AS label, dt.mode, ed.starts_at AS block_start, ed.ends_at AS block_end, d.note, ch.first_name AS child_name, d.person_id, p.first_name AS person_name, e.starts_at, e.ends_at, e.is_home, e.home_team, e.guest_team, e.title, e.cancelled_at,
               l.name AS location, l.address,
               (SELECT t.name FROM event_teams et JOIN teams t ON t.id = et.team_id WHERE et.event_id = e.id ORDER BY t.id LIMIT 1) AS team_name
          FROM duties d JOIN events e ON e.id = d.event_id JOIN event_duties ed ON ed.id = d.event_duty_id JOIN duty_types dt ON dt.id = d.duty_type_id
+         JOIN persons p ON p.id = d.person_id
          LEFT JOIN persons ch ON ch.id = d.child_id
          LEFT JOIN locations l ON l.id = e.location_id
-        WHERE d.person_id = ? AND e.starts_at >= ? AND e.starts_at < ?
+        WHERE d.person_id IN (SELECT value FROM json_each(?)) AND e.starts_at >= ? AND e.starts_at < ?
         ORDER BY e.starts_at`,
-      row.person_id,
+      // Own duties and those of the children one acts for (e.g. a youth referee), as in the app
+      JSON.stringify([row.person_id, ...actor.children.filter((ch) => actsFor(actor, ch.id)).map((ch) => ch.id)]),
       from,
       to,
     );
@@ -157,6 +165,7 @@ async function calendarFeed(env: Env, db: D1Database, row: ActorRow & PrefsRow, 
       label: r.label,
       task: r.mode === "task",
       childName: r.child_name,
+      personName: r.person_id === row.person_id ? null : r.person_name,
       note: r.note,
       startsAt: r.block_start,
       endsAt: r.block_end,

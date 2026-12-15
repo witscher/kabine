@@ -233,13 +233,14 @@ squadRoutes.put("/events/:id/squad", async (c) => {
     event.id,
   );
   const allowedMap = new Map(allowed.map((a) => [a.person_id, a]));
+  const current = ctx.nominations.get(event.id) ?? new Map();
   for (const id of personIds) {
     const a = allowedMap.get(id);
     if (!a) throw badRequest(t`At least one person does not belong to the squad of this team.`);
-    if (a.is_active !== 1) throw badRequest(t`Inactive players cannot be nominated.`);
+    // A player who became inactive after his nomination may stay, so the squad can still be saved
+    if (a.is_active !== 1 && !current.has(id)) throw badRequest(t`Inactive players cannot be nominated.`);
   }
 
-  const current = ctx.nominations.get(event.id) ?? new Map();
   const added = personIds.filter((id) => !current.has(id));
   const removed = [...current.keys()].filter((id) => !personIds.includes(id));
   const helperIds = new Set(

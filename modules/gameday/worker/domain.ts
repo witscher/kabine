@@ -383,10 +383,16 @@ export async function sendGamedayNotice(env: Env, now = Date.now()): Promise<num
   const today = todayLocal(now);
   const gd = await loadGameday(env.DB, versions, addDays(today, 1), s.minTeams, today);
   if (!gd) return 0;
-  // Claimed before sending: a second run (or a retry after an error) sends nothing again
+  // Claimed before sending: a second run sends nothing again. When sending fails the claim is released, so the
+  // next run (within the catch-up hours) tries again
   const claimed = await run(env.DB, "INSERT OR IGNORE INTO gameday_sent (day) VALUES (?)", gd.date);
   if (!claimed.meta.changes) return 0;
-  await run(env.DB, "DELETE FROM gameday_sent WHERE day < ?", addDays(today, -7));
-  const reasons = await recipients(env.DB, gd, versions);
-  return enqueuePushEach(env, [...reasons.keys()], (account) => gamedayPush(gd, reasons.get(account)!));
+  try {
+    await run(env.DB, "DELETE FROM gameday_sent WHERE day < ?", addDays(today, -7));
+    const reasons = await recipients(env.DB, gd, versions);
+    return await enqueuePushEach(env, [...reasons.keys()], (account) => gamedayPush(gd, reasons.get(account)!));
+  } catch (err) {
+    await run(env.DB, "DELETE FROM gameday_sent WHERE day = ?", gd.date).catch(() => undefined);
+    throw err;
+  }
 }

@@ -4406,6 +4406,7 @@ msgid "Info for helpers saved."
 msgstr "Info for helpers saved."
 
 #: modules/duties/worker/routes.ts
+#: modules/duties/worker/routes.ts
 msgid "More people are already signed up. Please remove someone first."
 msgstr "More people are already signed up. Please remove someone first."
 
@@ -4606,6 +4607,7 @@ msgstr "New team setting \"Whole team at games\": every player comes along, the 
 #: modules/duties/app/admin.tsx
 #: modules/duties/app/admin.tsx
 #: modules/polls/app/pages.tsx
+#: src/duty-manage.tsx
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
@@ -6486,6 +6488,10 @@ msgstr "Home or away"
 #: src/pages/team.tsx
 msgid "Create team link anyway"
 msgstr "Create team link anyway"
+
+#: worker/domain/calendar.ts
+msgid "{name}: task {label} · {game}"
+msgstr "{name}: task {label} · {game}"
 
 #: modules/polls/worker/routes.ts
 msgid "Orders cannot be anonymous."
@@ -8891,6 +8897,10 @@ msgstr "player"
 msgid "{coaches, plural, one {# coach} other {# coaches}}"
 msgstr "{coaches, plural, one {# coach} other {# coaches}}"
 
+#: src/game-import.tsx
+msgid "Line {line} skipped: no start time"
+msgstr "Line {line} skipped: no start time"
+
 #: src/pages/audit.tsx
 msgid "player"
 msgstr "player"
@@ -10732,6 +10742,10 @@ msgstr "Anyone who declined, is permanently absent or inactive is excused."
 msgid "Times refer to the start and end of the event. For games, they begin with the start of play and end after the game length of the age group. For special events, the start and end of the event apply."
 msgstr "Times refer to the start and end of the event. For games, they begin with the start of play and end after the game length of the age group. For special events, the start and end of the event apply."
 
+#: src/duty-manage.tsx
+msgid "The game is deleted with everything entered for it (helper duties, responses, squad). This cannot be undone."
+msgstr "The game is deleted with everything entered for it (helper duties, responses, squad). This cannot be undone."
+
 #: src/pages/audit.tsx
 msgid "The personal link for {person} was used: previous devices signed out"
 msgstr "The personal link for {person} was used: previous devices signed out"
@@ -11135,6 +11149,10 @@ msgstr "Games as a fan: {names}"
 #: src/maintenance.tsx
 msgid "This takes about a minute. The page reloads automatically as soon as the update is done."
 msgstr "This takes about a minute. The page reloads automatically as soon as the update is done."
+
+#: src/duty-manage.tsx
+msgid "Delete game?"
+msgstr "Delete game?"
 
 #: modules/gameday/app/pages.tsx
 msgid "{nextRecipients, plural, one {{nextDate} · {nextTeams} teams · the message goes out on {sendDate} at {sendTime} (to # access)} other {{nextDate} · {nextTeams} teams · the message goes out on {sendDate} at {sendTime} (to # accesses)}}"
@@ -13682,6 +13700,10 @@ msgstr "Security: opening the sign-in page or an invitation link no longer uses 
 msgid "QR code for the banking app"
 msgstr "QR code for the banking app"
 
+#: src/pages/squad.tsx
+msgid "Inactive, still nominated: tap to remove"
+msgstr "Inactive, still nominated: tap to remove"
+
 #: src/pages/team.tsx
 msgid "Record leaving"
 msgstr "Record leaving"
@@ -14301,6 +14323,10 @@ msgstr "Injured"
 #: shared/changelog.ts
 msgid "New: Administration → Protocol shows who removed an access, changed admin rights, members or game schedules, and when."
 msgstr "New: Administration → Protocol shows who removed an access, changed admin rights, members or game schedules, and when."
+
+#: worker/domain/calendar.ts
+msgid "{name}: helper duty {label} · {game}"
+msgstr "{name}: helper duty {label} · {game}"
 
 #: src/pages/admin.tsx
 msgid "Upcoming events of other teams, create a special event"
@@ -15697,6 +15723,9 @@ msgstr "Invalid date."
 msgid "Your rights in this chat have changed."
 msgstr "Your rights in this chat have changed."
 
+#: src/pages/event.tsx
+#: src/pages/event.tsx
+#: worker/routes/events.ts
 #: worker/routes/events.ts
 msgid "The event must be in the future."
 msgstr "The event must be in the future."

@@ -8,7 +8,7 @@ import { syncAutoSquads } from "./domain/auto-squad";
 import { deadlineInstant, type EventRow, EVENT_SELECT, eventTeams, eventTitle, loadEventContext } from "./domain/events";
 import { ensureGenerated } from "./domain/generate";
 import { syncAutoGroups } from "./domain/groups";
-import { areYouComing, claimOnce, ifYouCannot, notifyCoaches, notifyPersons, pushForm, shortDate, shortTime, whoNames } from "./domain/notify";
+import { areYouComing, ifYouCannot, notifyCoaches, notifyPersons, pushForm, sendOnce, shortDate, shortTime, whoNames } from "./domain/notify";
 import { all, run } from "./lib/db";
 import { recordServerError } from "./lib/server-errors";
 import { maintenanceState } from "./lib/maintenance";
@@ -215,10 +215,9 @@ export async function sendMeetingReminders(env: Env, now = Date.now()): Promise<
   );
   let sent = 0;
   for (const g of games) {
-    if (!(await claimOnce(env.DB, "meeting", `${g.id}:${g.team_id}`, { table: "events", id: g.id }))) continue;
     const opponent = gameOpponent(g);
     const teamName = g.team_name;
-    sent += await notifyCoaches(env, [g.team_id], () => {
+    sent += (await sendOnce(env.DB, "meeting", `${g.id}:${g.team_id}`, { table: "events", id: g.id }, () => notifyCoaches(env, [g.team_id], () => {
       const date = shortDate(g.starts_at);
       const time = shortTime(g.starts_at);
       return {
@@ -229,7 +228,7 @@ export async function sendMeetingReminders(env: Env, now = Date.now()): Promise<
         url: `/termine/${g.id}`,
         tag: `meeting-${g.id}`,
       };
-    });
+    }))) ?? 0;
   }
   return sent;
 }
