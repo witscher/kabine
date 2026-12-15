@@ -117,7 +117,7 @@ export function GameImport({ teamId }: { teamId: number }) {
               {result.problems
                 .map((p) => {
                   const line = p.line;
-                  return t`Line ${line} skipped`;
+                  return p.field === "time" && !p.value.trim() ? t`Line ${line} skipped: no start time` : t`Line ${line} skipped`;
                 })
                 .join(" · ")}
             </Notice>

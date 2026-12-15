@@ -106,7 +106,8 @@ export function parseGameCsv(text: string): { games: CsvGame[]; problems: CsvPro
       return idx >= 0 ? (cells[idx] ?? "") : "";
     };
     const date = parseDate(get("date"));
-    const time = parseTime(get("time") || "00:00");
+    // Without a time the game is reported, not created at midnight
+    const time = parseTime(get("time"));
     const opponent = get("opponent").slice(0, 80);
     const home = parseHome(get("home"));
     if (!date) return void problems.push({ line, field: "date", value: get("date") });

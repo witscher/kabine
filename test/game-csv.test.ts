@@ -33,6 +33,12 @@ describe("Spielplan aus CSV", () => {
     ]);
     expect(parseGameCsv("Datum;Halle\n01.03.2026;X").problems[0]).toMatchObject({ field: "columns" });
   });
+
+  it("meldet ein Spiel ohne Uhrzeit, statt es um Mitternacht anzulegen", () => {
+    const { games, problems } = parseGameCsv("Datum;Uhrzeit;Gegner;Heim\n07.11.2026;;HSG Gegnerstadt;H\n08.11.2026;10:00;TV Beispiel;A");
+    expect(games.map((g) => g.opponent)).toEqual(["TV Beispiel"]);
+    expect(problems).toEqual([{ line: 2, field: "time", value: "" }]);
+  });
 });
 
 describe("Spielplan-Import über die API", () => {

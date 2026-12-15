@@ -4406,6 +4406,7 @@ msgid "Info for helpers saved."
 msgstr "Info for helpers saved."
 
 #: modules/duties/worker/routes.ts
+#: modules/duties/worker/routes.ts
 msgid "More people are already signed up. Please remove someone first."
 msgstr "More people are already signed up. Please remove someone first."
 
@@ -8881,6 +8882,10 @@ msgstr "player"
 #: src/pages/admin.tsx
 msgid "{coaches, plural, one {# coach} other {# coaches}}"
 msgstr "{coaches, plural, one {# coach} other {# coaches}}"
+
+#: src/game-import.tsx
+msgid "Line {line} skipped: no start time"
+msgstr "Line {line} skipped: no start time"
 
 #: src/pages/audit.tsx
 msgid "player"

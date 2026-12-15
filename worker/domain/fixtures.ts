@@ -11,7 +11,7 @@ import { addMinutesLocal, nowLocal, utcIso } from "../lib/time";
 import type { FixtureConnector, FixtureGame, FixtureSource } from "../module-api";
 import { moduleEventChanged, WORKER_MODULES } from "../modules";
 import { syncAutoSquads } from "./auto-squad";
-import { type EventRow, EVENT_SELECT, eventTeams, loadEventContext } from "./events";
+import { type EventRow, EVENT_SELECT, eventTeams, loadEventContext, teamGameMinutes } from "./events";
 import { afterMoveStatements } from "./reminders";
 import { isModuleOn, ownVenue } from "./club";
 import { notifyCoaches, notifyPersons, shortDate, shortTime } from "./notify";
@@ -365,11 +365,13 @@ export async function importGames(
   const dropped: { id: number; startsAt: string }[] = [];
   const reopened: { id: number; startsAt: string }[] = [];
   let newGames = 0;
+  // Length of a game as for games entered by hand: the playing time of the team's age class
+  const minutes = await teamGameMinutes(db, team.id);
 
   for (const g of schedule.games) {
     const gameRef = ref(g.externalId);
     const startsAt = `${g.date}T${g.time}`;
-    const endsAt = addMinutesLocal(startsAt, 90);
+    const endsAt = addMinutesLocal(startsAt, minutes);
     const locationId = g.venue ? (locationByRef.get(ref(g.venue.externalId)) ?? null) : null;
     const isHome =
       matchdayHost(g) != null ? (matchdayIsHome(g, hint, homeVenues) ? 1 : 0) : own == null ? null : g.home === own ? 1 : g.guest === own ? 0 : null;

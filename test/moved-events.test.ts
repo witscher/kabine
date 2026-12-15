@@ -83,6 +83,15 @@ describe("A game moved by the schedule after its date", () => {
   });
 });
 
+describe("An imported game", () => {
+  it("lasts the playing time of the team's age class", async () => {
+    await exec("UPDATE age_classes SET game_minutes = 75 WHERE code = 'wD'");
+    const day = addDays(todayLocal(), 4);
+    await importGames(env, await teamRow(), payload([game(day, "14:00")]));
+    expect(await one("SELECT starts_at, ends_at FROM events WHERE external_ref = 'handball4all:1'")).toEqual({ starts_at: `${day}T14:00`, ends_at: `${day}T15:15` });
+  });
+});
+
 describe("A training moved by the coach", () => {
   async function training(startsAt: string, reminderSentAt: string) {
     const id = (await one<{ id: number }>("INSERT INTO events (kind, starts_at, ends_at, reminder_sent_at) VALUES ('training', ?, ?, ?) RETURNING id", startsAt, addMinutesLocal(startsAt, 90), reminderSentAt)).id;
