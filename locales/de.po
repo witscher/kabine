@@ -5104,6 +5104,7 @@ msgstr "Neue Mannschaftseinstellung „Ganze Mannschaft bei Spielen dabei“: Al
 #: modules/duties/app/admin.tsx
 #: modules/duties/app/admin.tsx
 #: modules/polls/app/pages.tsx
+#: src/duty-manage.tsx
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
@@ -11893,6 +11894,11 @@ msgid "Times refer to the start and end of the event. For games, they begin with
 msgstr "Zeiten beziehen sich auf Beginn und Ende des Termins. Bei Spielen gelten der Spielbeginn und das Ende nach der Spieldauer der Altersklasse. Bei Sonderterminen gelten Beginn und Ende des Termins."
 
 # ai
+#: src/duty-manage.tsx
+msgid "The game is deleted with everything entered for it (helper duties, responses, squad). This cannot be undone."
+msgstr "Das Spiel wird mit allem gelöscht, was dafür eingetragen ist (Helferdienste, Rückmeldungen, Kader). Das lässt sich nicht rückgängig machen."
+
+# ai
 #: src/pages/audit.tsx
 msgid "The personal link for {person} was used: previous devices signed out"
 msgstr "Der persönliche Link für {person} wurde genutzt: bisherige Geräte abgemeldet"
@@ -12348,6 +12354,11 @@ msgstr "Spiele als Fan: {names}"
 #: src/maintenance.tsx
 msgid "This takes about a minute. The page reloads automatically as soon as the update is done."
 msgstr "Das dauert etwa eine Minute. Die Seite lädt von selbst neu, sobald das Update fertig ist."
+
+# ai
+#: src/duty-manage.tsx
+msgid "Delete game?"
+msgstr "Spiel löschen?"
 
 # ai
 #: modules/gameday/app/pages.tsx

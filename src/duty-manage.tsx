@@ -260,6 +260,8 @@ export function ManageSheet({
     return (
       <BlockEditSheet
         block={sub.edit}
+        eventStart={game.startsAt}
+        eventEnd={game.endsAt}
         onClose={() => setSub("main")}
         onSave={async (v) => {
           await api.patch(`/duties/blocks/${sub.edit.id}`, v);
@@ -440,6 +442,13 @@ export function ManageSheet({
           variant="danger"
           icon="trash"
           onClick={async () => {
+            const ok = await confirmDialog({
+              title: t`Delete game?`,
+              message: t`The game is deleted with everything entered for it (helper duties, responses, squad). This cannot be undone.`,
+              confirmLabel: t`Delete`,
+              danger: true,
+            });
+            if (!ok) return;
             await api.del(`/duties/games/${game.id}`);
             toast(t`Game deleted.`);
             onClose();

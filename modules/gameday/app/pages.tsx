@@ -111,15 +111,14 @@ function GameItem({ game: g }: { game: GamedayGame }) {
 export function AdminGamedayPage() {
   useDocumentTitle(t`Home game days`);
   const { data, error, reload } = useQuery<GamedaySettingsView>("/gameday/settings");
+  // Errors reach the switch and the choice, which show them instead of "Saved"
   const save = async (patch: Partial<GamedaySettings>) => {
     if (!data) return;
-    try {
-      await api.put("/gameday/settings", { enabled: data.enabled, minTeams: data.minTeams, hour: data.hour, ...patch });
-      await reload();
-    } catch (err) {
-      toast(errorMessage(err), "error");
-    }
+    await api.put("/gameday/settings", { enabled: data.enabled, minTeams: data.minTeams, hour: data.hour, ...patch });
+    await reload();
   };
+  // The stepper has no saving state of its own
+  const step = (patch: Partial<GamedaySettings>) => void save(patch).catch((err) => toast(errorMessage(err), "error"));
   const next = data?.next;
   const nextDate = next ? fullDate(next.date) : "";
   const sendDate = next ? fullDate(next.sendAt) : "";
@@ -151,13 +150,13 @@ export function AdminGamedayPage() {
                 </strong>
                 <div class="row-gap">
                   <div class="stepper" role="group" aria-label={t`Teams`}>
-                    <button type="button" class="icon-btn" aria-label={t`One team fewer`} disabled={data.minTeams <= 2} onClick={() => save({ minTeams: data.minTeams - 1 })}>
+                    <button type="button" class="icon-btn" aria-label={t`One team fewer`} disabled={data.minTeams <= 2} onClick={() => step({ minTeams: data.minTeams - 1 })}>
                       −
                     </button>
                     <span class="stepper-value" aria-live="polite">
                       {data.minTeams}
                     </span>
-                    <button type="button" class="icon-btn" aria-label={t`One team more`} disabled={data.minTeams >= 20} onClick={() => save({ minTeams: data.minTeams + 1 })}>
+                    <button type="button" class="icon-btn" aria-label={t`One team more`} disabled={data.minTeams >= 20} onClick={() => step({ minTeams: data.minTeams + 1 })}>
                       +
                     </button>
                   </div>
