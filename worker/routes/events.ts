@@ -921,6 +921,7 @@ eventRoutes.patch("/events/:id", async (c) => {
   return c.json(toDetail(fresh, await loadEventContext(c.env.DB, [fresh]), actor, Date.now()));
 });
 
+const REMIND_LOCK_MS = 15 * 60_000;
 const remindSchema = z.object({ personIds: z.array(z.number().int().positive()).max(60).optional() });
 
 eventRoutes.post("/events/:id/remind", async (c) => {
@@ -931,13 +932,18 @@ eventRoutes.post("/events/:id/remind", async (c) => {
   const open = (ctx.participants.get(event.id) ?? []).filter((p) => p.status === "open" && !p.optional).map((p) => p.person.id);
   const targets = personIds ? open.filter((id) => personIds.includes(id)) : open;
   if (!targets.length) return c.json({ sent: 0, persons: 0 });
-  // No more than one group reminder per event and quarter of an hour.
-  const key = `remind:${event.id}:${personIds ? targets.join(",") : "all"}`;
-  if (await c.env.KV.get(key)) throw conflict(t`A reminder was just sent. Please wait a few minutes.`, "rate_limited");
-  await c.env.KV.put(key, "1", { expirationTtl: 900 });
+  // At most one reminder per person and event in a quarter of an hour, whatever selection it comes with: one lock per
+  // event that holds who was reminded until when
+  const key = `remind:${event.id}`;
+  const now = Date.now();
+  const recent = Object.fromEntries(Object.entries((await c.env.KV.get<Record<string, number>>(key, "json")) ?? {}).filter(([, until]) => until > now));
+  const due = targets.filter((id) => !recent[id]);
+  if (!due.length) throw conflict(t`A reminder was just sent. Please wait a few minutes.`, "rate_limited");
+  for (const id of due) recent[id] = now + REMIND_LOCK_MS;
+  await c.env.KV.put(key, JSON.stringify(recent), { expirationTtl: REMIND_LOCK_MS / 1000 });
   const sent = await notifyPersons(
     c.env,
-    targets,
+    due,
     "reminders",
     (who) => {
       const label = event.kind === "training" ? t`Training` : eventTitle(event, teams);
@@ -952,7 +958,7 @@ eventRoutes.post("/events/:id/remind", async (c) => {
     },
     { teamIds: teams.map((tm) => tm.id) },
   );
-  return c.json({ sent, persons: targets.length });
+  return c.json({ sent, persons: due.length });
 });
 
 // Special events -----------------------------------------------------------------
