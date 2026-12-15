@@ -2,7 +2,7 @@
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "preact/hooks";
-import { api } from "../../../src/api";
+import { api, errorMessage } from "../../../src/api";
 import { clubShort } from "../../../src/club";
 import { fullDate, time } from "../../../src/format";
 import { Icon } from "../../../src/icons";
@@ -24,7 +24,14 @@ export function FollowPage() {
   const [clubButton, setClubButton] = useState(clubButtonEnabled);
   const short = clubShort();
   const toggle = async (tm: FollowTeam) => {
-    mutate(await api.put<FollowView>(`/fans/follows/${tm.id}`, { follow: !tm.following }));
+    let next: FollowView;
+    try {
+      next = await api.put<FollowView>(`/fans/follows/${tm.id}`, { follow: !tm.following });
+    } catch (err) {
+      toast(errorMessage(err), "error");
+      return;
+    }
+    mutate(next);
     const name = tm.name;
     toast(tm.following ? t`You no longer follow ${name}.` : t`You now follow ${name}.`);
     invalidate("/events", "/me/notifications");

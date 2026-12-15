@@ -7,6 +7,11 @@ Changes that are merged but not released yet go under *Unreleased*, one line eac
 ## Unreleased
 
 - Chat: a message a coach deletes loses its text, mentions and reactions at once; before, the text stayed stored until the season change (not visible). Existing deleted messages are cleared when the chat is next opened. Privacy texts updated.
+- Chat: a message the chat refuses (muted, too long, "Please slow down a little") no longer hangs on "sending …": the bubble goes, the text is back in the input field, and the reason is shown. The same for a message lost while the connection dropped. Removing a message as a moderator asks first.
+- Chat: a parent mentioned by name gets only the mention push, not also the chat push for the same message. A short database or queue error no longer loses a bundle of chat pushes (it is sent on the next try), and the unread marker of a chat can no longer jump back to an older message.
+- Chat: coaches can no longer mute other coaches or admins; an admin can mute a coach, nobody can mute an admin. Unmuting always works.
+- Accounts: a personal link can no longer be used twice by two requests at the same moment; only the owner of the installation can link parents to the owner; confirmation codes for an own e-mail address go to at most three different addresses per access and day.
+- App fixes: the "paid" checkbox of an order, "Not paid yet after all", removing an organiser, removing a public holiday, deleting a ride request and the fan star now show an error when saving fails and reset (before, nothing happened, or the checkbox stayed ticked); a failed photo upload after creating a poll no longer leads to the poll being created twice; the event list opened offline with a team or kind hidden shows the last loaded list instead of an error; a failed schedule sync in the coach hints shows as an error.
 
 ## v1.0.2
 

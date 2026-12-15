@@ -53,8 +53,8 @@ beforeEach(async () => {
   await guardian(mum, kid);
   pushes = [];
   vi.spyOn(env.PUSH_QUEUE, "sendBatch").mockImplementation(async (jobs) => {
-    pushes.push(...jobs.map((j) => j.body as PushJob));
-    return undefined as never;
+    pushes.push(...[...jobs].map((j) => j.body as PushJob));
+    return { metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } } } as unknown as QueueSendBatchResponse;
   });
 });
 

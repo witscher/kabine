@@ -6206,6 +6206,10 @@ msgstr "Read what it says: whether the database changes, and whether wrangler.js
 msgid "Replace"
 msgstr "Replace"
 
+#: src/pages/chat.tsx
+msgid "Nobody will see its text any more."
+msgstr "Nobody will see its text any more."
+
 #: src/help-texts.ts
 msgid "A hidden marker that only admins see. Full club members can help organise special events and take on duties with “Who helps: members”."
 msgstr "A hidden marker that only admins see. Full club members can help organise special events and take on duties with “Who helps: members”."
@@ -6286,6 +6290,7 @@ msgstr "Description (optional)"
 msgid "No core squad set yet. You can do that under <0>Team → Squad</0>."
 msgstr "No core squad set yet. You can do that under <0>Team → Squad</0>."
 
+#: worker/routes/join.ts
 #: worker/routes/join.ts
 msgid "This invitation link is no longer valid. Please ask for a new link."
 msgstr "This invitation link is no longer valid. Please ask for a new link."
@@ -7349,6 +7354,10 @@ msgstr "Reported as paid."
 msgid "Meet at"
 msgstr "Meet at"
 
+#: worker/routes/chat.ts
+msgid "Admins cannot be muted."
+msgstr "Admins cannot be muted."
+
 #: src/pages/join.tsx
 msgid "Your first name"
 msgstr "Your first name"
@@ -7679,6 +7688,10 @@ msgstr "Turn on"
 #: src/pages/team.tsx
 msgid "First add the players."
 msgstr "First add the players."
+
+#: worker/routes/chat.ts
+msgid "Only an admin can mute a coach."
+msgstr "Only an admin can mute a coach."
 
 #: modules/polls/app/pages.tsx
 msgid "For you as admin"
@@ -9683,6 +9696,7 @@ msgid "{duty} is still needed for the game {game}."
 msgstr "{duty} is still needed for the game {game}."
 
 #: modules/polls/app/pages.tsx
+#: modules/polls/app/pages.tsx
 msgid "A photo could not be saved. Try again with “Edit poll”."
 msgstr "A photo could not be saved. Try again with “Edit poll”."
 
@@ -10452,6 +10466,10 @@ msgstr "Change"
 #: src/coach-hints.tsx
 msgid "Game on {date}, {at}"
 msgstr "Game on {date}, {at}"
+
+#: src/pages/chat.tsx
+msgid "Remove message?"
+msgstr "Remove message?"
 
 #: worker/chat/room.ts
 msgid "Announcement in chat {teamName}"
@@ -12854,6 +12872,7 @@ msgstr "Shows all games of the club, your own ones as usual. Only on this device
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
+#: src/pages/chat.tsx
 #: src/pages/group.tsx
 #: src/pages/group.tsx
 #: src/pages/plans.tsx

@@ -17,7 +17,6 @@ import type { HomeListButton, HomeListPart, HomeListRow } from "../module-api";
 import { CoachHints } from "../coach-hints";
 import { NewsCard } from "../news";
 import { useMe } from "../session";
-import { useOffline } from "../offline";
 import { useQuery } from "../store";
 import { Button, CoachMark, Empty, ErrorBox, Segmented, StatusPill, useDocumentTitle } from "../ui";
 import { isLiveWindow, LiveCard } from "../live";
@@ -491,7 +490,6 @@ export function HomePage() {
   useDocumentTitle(t`Events`);
   const me = useMe();
   const modules = useActiveModules();
-  const offline = useOffline();
   const { query } = useLocation();
   const [when, setWhen] = useState<When>(query.zeit === "vergangen" ? "past" : "upcoming");
   const [pick, setPickState] = useState<ListPick>(readPick);
@@ -562,15 +560,16 @@ export function HomePage() {
   const team = !allOn ? joinNames(onTeams.map((t) => t.name)) : null;
 
   // Page by page from the server, which also filters by relevance, the team buttons and the kind (so "More events"
-  // stays right). Offline the last full list comes from storage and is filtered here.
+  // stays right). Offline the same address: the service worker keeps the answer per address, and the one last loaded
+  // with this selection is the one it has (a switch to "all teams" offline found nothing with a team or kind hidden).
   const limit = limits[when];
-  const teamsParam = takeover || allOn || offline ? "all" : onIds.size ? [...onIds].join(",") : "none";
+  const teamsParam = takeover || allOn ? "all" : onIds.size ? [...onIds].join(",") : "none";
   const moduleQuery = queryParts
     .flatMap((x) => Object.entries(x.part.query ?? {}).map(([k, v]) => `&${x.id}.${encodeURIComponent(k)}=${encodeURIComponent(v)}`))
     .join("");
   const path = nothing
     ? null
-    : `/events?limit=${limit}&teams=${teamsParam}${show !== "all" && !offline ? `&show=${show}` : ""}${when === "past" ? "&past=1" : ""}${moduleQuery}`;
+    : `/events?limit=${limit}&teams=${teamsParam}${show !== "all" ? `&show=${show}` : ""}${when === "past" ? "&past=1" : ""}${moduleQuery}`;
   const { data, error, loading, reload } = useQuery<EventPage>(path, { refreshMs: 60_000 });
   // While loading more, the previous list stays instead of briefly disappearing
   const kept = useRef<Partial<Record<When, EventPage>>>({});

@@ -5,7 +5,7 @@ import { Trans } from "@lingui/react/macro";
 import { useState } from "preact/hooks";
 import type { EventDetail } from "../../../shared/types";
 import type { CarpoolInfo, CarpoolOffer, CarpoolPersonRef, CarpoolRequest } from "../types";
-import { api } from "../../../src/api";
+import { api, errorMessage } from "../../../src/api";
 import { Icon } from "../../../src/icons";
 import { useMe } from "../../../src/session";
 import { invalidate } from "../../../src/store";
@@ -43,9 +43,13 @@ export function CarpoolCard({ event, carpool, onChanged }: { event: EventDetail;
     refresh();
   };
   const deleteRequest = async (r: CarpoolRequest) => {
-    await api.del(`${base}/requests/${r.playerId}`);
-    toast(t`Ride request deleted.`);
-    refresh();
+    try {
+      await api.del(`${base}/requests/${r.playerId}`);
+      toast(t`Ride request deleted.`);
+      refresh();
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    }
   };
 
   const drivers = carpool.offers.length;
