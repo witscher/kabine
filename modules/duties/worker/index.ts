@@ -3,6 +3,7 @@
 // of the core, because event lists, the event page and the calendar show one's duties.
 import { Hono } from "hono";
 import type { AppEnv } from "../../../worker/app";
+import { stmt } from "../../../worker/lib/db";
 import { defineWorkerModule } from "../../../worker/module-api";
 import manifest from "../module";
 import { dutyEventDetail } from "./event-page";
@@ -23,6 +24,12 @@ export default defineWorkerModule({
   cron: (env, now) => sendDutyNotifications(env, now),
   // Info for helpers, and from the start on who had which duty
   eventDetail: dutyEventDetail,
+  // Leaving the club frees the future duties and takes back the approvals (the person row stays until the season change)
+  personLeaves: (db, personId, nowLocal) => [
+    stmt(db, "DELETE FROM duties WHERE person_id = ? AND event_id IN (SELECT id FROM events WHERE starts_at > ?)", personId, nowLocal),
+    stmt(db, "DELETE FROM skill_grants WHERE person_id = ?", personId),
+    stmt(db, "DELETE FROM skill_consents WHERE account_id IN (SELECT id FROM accounts WHERE person_id = ?)", personId),
+  ],
   exportTables: [
     "duty_types",
     "duty_templates",
