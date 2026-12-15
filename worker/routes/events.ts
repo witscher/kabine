@@ -834,6 +834,8 @@ eventRoutes.patch("/events/:id", async (c) => {
   const moved =
     startsAt !== event.starts_at || (input.locationId !== undefined && input.locationId !== event.location_id) || endsAt !== event.ends_at;
   if (moved && localToInstant(event.starts_at) <= Date.now()) throw conflict(t`Past events cannot be moved.`);
+  // Not into the past either (the app's date picker prevents it; this is for direct calls)
+  if (startsAt !== event.starts_at && startsAt <= nowLocal()) throw badRequest(t`The event must be in the future.`);
 
   await run(
     c.env.DB,

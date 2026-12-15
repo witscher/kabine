@@ -7,7 +7,7 @@ import { api, errorMessage } from "../api";
 import { dutyLines, helperPath, neededText } from "../duties";
 import { EventDutyManager } from "../duty-manage";
 import { ElsewhereList } from "../elsewhere";
-import { longDate, personName, shortName, stamp, time, timeRange, weekdayPlural } from "../format";
+import { longDate, nowLocal, personName, shortName, stamp, time, timeRange, todayLocal, weekdayPlural } from "../format";
 import { Icon } from "../icons";
 import { LeagueTableCard } from "../league-table";
 import { ResultLine } from "../result";
@@ -875,7 +875,7 @@ function EditSheet({ event, onClose, onDone }: { event: EventDetail; onClose: ()
         </p>
       ) : (
         <>
-          <Field label={t`Date`}>{(id) => <input id={id} class="input" type="date" value={date} onInput={(e) => setDate((e.target as HTMLInputElement).value)} />}</Field>
+          <Field label={t`Date`}>{(id) => <input id={id} class="input" type="date" value={date} min={todayLocal()} onInput={(e) => setDate((e.target as HTMLInputElement).value)} />}</Field>
           <div class="grid-2">
             <Field label={t`Start time`}>{(id) => <input id={id} class="input" type="time" value={start} onInput={(e) => setStart((e.target as HTMLInputElement).value)} />}</Field>
             <Field label={t`End time (optional)`}>{(id) => <input id={id} class="input" type="time" value={end} onInput={(e) => setEnd((e.target as HTMLInputElement).value)} />}</Field>
@@ -917,6 +917,10 @@ function EditSheet({ event, onClose, onDone }: { event: EventDetail; onClose: ()
             toast(t`The end must be after the start.`, "error");
             return;
           }
+          if (!past && `${date}T${start}` !== event.startsAt && `${date}T${start}` <= nowLocal()) {
+            toast(t`The event must be in the future.`, "error");
+            return;
+          }
           await teams.save();
           const body: Record<string, unknown> = { title: title.trim(), notes: notes.trim() || null, ...modes };
           if (!past) Object.assign(body, { startsAt: `${date}T${start}`, endsAt: end ? `${date}T${end}` : null, locationId });
@@ -943,7 +947,7 @@ function MoveSheet({ event, onClose, onDone }: { event: EventDetail; onClose: ()
       <p class="muted">
         <Trans>Only this one event changes, the training schedule stays the same. Everyone involved will be notified.</Trans>
       </p>
-      <Field label={t`Date`}>{(id) => <input id={id} class="input" type="date" value={date} onInput={(e) => setDate((e.target as HTMLInputElement).value)} />}</Field>
+      <Field label={t`Date`}>{(id) => <input id={id} class="input" type="date" value={date} min={todayLocal()} onInput={(e) => setDate((e.target as HTMLInputElement).value)} />}</Field>
       <div class="grid-2">
         <Field label={t`Start time`}>{(id) => <input id={id} class="input" type="time" value={start} onInput={(e) => setStart((e.target as HTMLInputElement).value)} />}</Field>
         <Field label={t`End time`}>{(id) => <input id={id} class="input" type="time" value={end} onInput={(e) => setEnd((e.target as HTMLInputElement).value)} />}</Field>
@@ -962,6 +966,10 @@ function MoveSheet({ event, onClose, onDone }: { event: EventDetail; onClose: ()
         size="lg"
         block
         onClick={async () => {
+          if (`${date}T${start}` !== event.startsAt && `${date}T${start}` <= nowLocal()) {
+            toast(t`The event must be in the future.`, "error");
+            return;
+          }
           await api.patch(`/events/${event.id}`, { startsAt: `${date}T${start}`, endsAt: end ? `${date}T${end}` : null, locationId });
           toast(t`Event moved.`);
           onClose();

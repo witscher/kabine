@@ -105,4 +105,17 @@ describe("A training moved by the coach", () => {
     expect((await api(`/events/${big}`, { method: "PATCH", cookie, body: { startsAt: later, endsAt: addMinutesLocal(later, 90) } })).status).toBe(200);
     expect((await flags(big)).reminder_sent_at).toBeNull();
   });
+
+  it("cannot be moved into the past", async () => {
+    const start = addMinutesLocal(nowLocal(), 3 * 24 * 60);
+    const cookie = await loginAs(coach);
+    const id = await training(start, utcIso());
+    const yesterday = addMinutesLocal(nowLocal(), -24 * 60);
+    const res = await api(`/events/${id}`, { method: "PATCH", cookie, body: { startsAt: yesterday, endsAt: addMinutesLocal(yesterday, 90) } });
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toBe("Der Termin muss in der Zukunft liegen.");
+    expect((await one<{ starts_at: string }>("SELECT starts_at FROM events WHERE id = ?", id)).starts_at).toBe(start);
+    // Other changes of the event still work
+    expect((await api(`/events/${id}`, { method: "PATCH", cookie, body: { notes: "Halle B" } })).status).toBe(200);
+  });
 });

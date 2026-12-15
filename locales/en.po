@@ -15690,6 +15690,9 @@ msgstr "Invalid date."
 msgid "Your rights in this chat have changed."
 msgstr "Your rights in this chat have changed."
 
+#: src/pages/event.tsx
+#: src/pages/event.tsx
+#: worker/routes/events.ts
 #: worker/routes/events.ts
 msgid "The event must be in the future."
 msgstr "The event must be in the future."

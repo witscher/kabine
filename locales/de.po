@@ -17383,6 +17383,9 @@ msgstr "Ungültiges Datum."
 msgid "Your rights in this chat have changed."
 msgstr "Deine Rechte in diesem Chat haben sich geändert."
 
+#: src/pages/event.tsx
+#: src/pages/event.tsx
+#: worker/routes/events.ts
 #: worker/routes/events.ts
 msgid "The event must be in the future."
 msgstr "Der Termin muss in der Zukunft liegen."
