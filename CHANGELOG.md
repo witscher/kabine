@@ -7,6 +7,16 @@ Changes that are merged but not released yet go under *Unreleased*, one line eac
 ## Unreleased
 
 - Chat: a message a coach deletes loses its text, mentions and reactions at once; before, the text stayed stored until the season change (not visible). Existing deleted messages are cleared when the chat is next opened. Privacy texts updated.
+- Squads: a published squad with a player who became inactive afterwards can be saved again; the squad page shows that player as "inactive, still nominated: tap to remove".
+- Personal calendar: parents get the helper duties their children do themselves (e.g. youth referee), titled with the child's name, and organisers of a special event get it in their calendar as in the app.
+- Leaving the club frees the person's future helper duties at once and removes their duty approvals and mobile number (privacy texts updated).
+- Events can no longer be moved into the past, neither in the app nor through the API.
+- "Helpers wanted" for a special event of several teams reaches the parents and players of all its teams, each once.
+- Manual reminders: each person gets at most one per event in 15 minutes, whatever selection the coach sends it with; people not reminded yet can still be.
+- Games from a game schedule last the playing time of the team's age class instead of always 90 minutes; a CSV line without a start time is reported ("no start time") instead of creating the game at midnight.
+- The season change takes every player, also in clubs with more than 2,000.
+- Helper plan: "Delete game" asks first; the before/after choice of a task now moves it to the start or end of the event. Fewer places in a time slot and a driver's new number of seats can no longer clash with a sign-up at the same moment. A reminder or notice that fails to send is tried again in the next hour instead of being lost.
+- Home game days: a setting the server refuses shows the error instead of "Saved".
 
 ## v1.0.2
 
