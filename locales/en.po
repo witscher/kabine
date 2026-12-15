@@ -13663,6 +13663,10 @@ msgstr "Security: opening the sign-in page or an invitation link no longer uses 
 msgid "QR code for the banking app"
 msgstr "QR code for the banking app"
 
+#: src/pages/squad.tsx
+msgid "Inactive, still nominated: tap to remove"
+msgstr "Inactive, still nominated: tap to remove"
+
 #: src/pages/team.tsx
 msgid "Record leaving"
 msgstr "Record leaving"

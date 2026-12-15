@@ -15143,6 +15143,11 @@ msgstr "Sicherheit: Das Öffnen der Anmeldeseite oder eines Einladungslinks verb
 msgid "QR code for the banking app"
 msgstr "GiroCode für die Banking-App"
 
+# ai
+#: src/pages/squad.tsx
+msgid "Inactive, still nominated: tap to remove"
+msgstr "Inaktiv, noch nominiert: tippen zum Entfernen"
+
 #: src/pages/team.tsx
 msgid "Record leaving"
 msgstr "Austritt eintragen"
@@ -18365,3 +18370,4 @@ msgstr "Chat schreiben"
 #: worker/routes/events.ts
 msgid "In one time block the end is before the start."
 msgstr "Bei einem Zeitblock liegt das Ende vor dem Beginn."
+
