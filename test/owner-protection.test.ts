@@ -46,6 +46,9 @@ describe("Geschützter Eigentümer-Zugang", () => {
     blocked(await api(`/persons/${owner}/account`, otherCookie, "DELETE"));
     blocked(await api(`/persons/${owner}/leave`, otherCookie));
     blocked(await api(`/persons/${owner}/personal-link`, otherCookie, "POST", { revokeExisting: true }));
+    // As the owner's "parent" another admin would control the owner's picture and chat permissions
+    blocked(await api("/admin/guardianships", otherCookie, "POST", { guardianId: other, childId: owner }));
+    expect(await one<{ n: number }>("SELECT count(*) AS n FROM guardianships WHERE child_id = ?", owner)).toEqual({ n: 0 });
     await exec("INSERT INTO seasons (name, starts_on, ends_on) VALUES ('2027/28', '2027-07-01', '2028-06-30')");
     const next = await one<{ id: number }>("SELECT id FROM seasons WHERE name = '2027/28'");
     blocked(
@@ -61,6 +64,7 @@ describe("Geschützter Eigentümer-Zugang", () => {
 
   it("gegen andere Admins wirken die Wege weiter", async () => {
     expect((await api(`/admin/persons/${plain}`, otherCookie, "PATCH", { isAdmin: false })).status).toBe(200);
+    expect((await api("/admin/guardianships", otherCookie, "POST", { guardianId: other, childId: plain })).status).toBe(201);
     expect((await api(`/persons/${plain}/account`, otherCookie, "DELETE")).status).toBe(200);
   });
 

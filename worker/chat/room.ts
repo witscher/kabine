@@ -3,7 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 import { intlTag } from "../../shared/dates";
 import { enterClubContext } from "../domain/club";
 import { ensureInstanceSecrets } from "../lib/instance-secrets";
-import { enqueuePush, notifyPersons } from "../domain/notify";
+import { enqueuePush, recipientsForPersons } from "../domain/notify";
 import { currentLocale, withLocale } from "../i18n";
 import { all, first, run } from "../lib/db";
 import { CHILD_CHAT_OFF_SQL } from "../domain/child-limits";
@@ -512,7 +512,9 @@ export class ChatRoom extends DurableObject<Env> {
       await run(
         this.env.DB,
         `INSERT INTO chat_state (team_id, last_message_id, last_message_at) VALUES (?, ?, ?)
-         ON CONFLICT(team_id) DO UPDATE SET last_message_id = excluded.last_message_id, last_message_at = excluded.last_message_at`,
+         ON CONFLICT(team_id) DO UPDATE SET last_message_id = excluded.last_message_id, last_message_at = excluded.last_message_at
+           -- Two messages close together can finish in either order: the marker only moves forward
+           WHERE excluded.last_message_id > chat_state.last_message_id`,
         teamId,
         row.id,
         createdAt,
@@ -570,7 +572,13 @@ export class ChatRoom extends DurableObject<Env> {
         const recipients = await chatPushRecipients(this.env.DB, teamId, messageId, "mentions");
         await enqueuePush(this.env, [...new Set(recipients.map((r) => r.account_id))], payload, { exclude });
       } else {
-        await notifyPersons(this.env, persons, "mentions", payload, { teamIds: [teamId], exclude });
+        const accounts = (await recipientsForPersons(this.env.DB, persons, "mentions", [teamId])).filter((id) => !exclude.includes(id));
+        // The bundled chat push leaves out these accounts (alarm): a parent mentioned by name is in the chat for a child
+        this.sql.exec(
+          "INSERT INTO meta (key, value) VALUES ('mention_push', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+          JSON.stringify({ id: messageId, accounts }),
+        );
+        await enqueuePush(this.env, accounts, payload);
       }
     } catch (err) {
       console.warn("Mention", err);
@@ -608,18 +616,21 @@ export class ChatRoom extends DurableObject<Env> {
     switch (msg.type) {
       case "send": {
         const text = typeof msg.text === "string" ? msg.text.trim() : "";
+        // A refusal names the message, so the app takes its "sending" bubble away and puts the text back into the field
+        const clientId = typeof msg.clientId === "string" ? msg.clientId.slice(0, 40) : null;
+        const refuse = (message: string) => this.send(ws, { type: "error", message, clientId });
         if (!att.baseCanWrite || att.muted) {
-          this.send(ws, { type: "error", message: inLocale(att, () => (att.muted ? t`You are muted in this chat.` : t`You can only read in this chat.`)) });
+          refuse(inLocale(att, () => (att.muted ? t`You are muted in this chat.` : t`You can only read in this chat.`)));
           return;
         }
         if (!text) return;
         if (text.length > MAX_LENGTH) {
           const max = MAX_LENGTH;
-          this.send(ws, { type: "error", message: inLocale(att, () => t`Messages can be at most ${max} characters long.`) });
+          refuse(inLocale(att, () => t`Messages can be at most ${max} characters long.`));
           return;
         }
         if (!this.allowed(att.accountId)) {
-          this.send(ws, { type: "error", message: inLocale(att, () => t`Please slow down a little.`) });
+          refuse(inLocale(att, () => t`Please slow down a little.`));
           return;
         }
         // Only persons who may be mentioned, never oneself
@@ -717,13 +728,17 @@ export class ChatRoom extends DurableObject<Env> {
     }
   }
 
-  /** Bundled push to members who are not connected right now and have not read yet. */
+  /**
+   * Bundled push to members who are not connected right now and have not read yet. The bundle counts as pushed only
+   * once it is queued: if D1 or the queue fails on the way, the alarm throws and is tried again (Durable Object alarms
+   * retry by themselves), instead of losing the bundle.
+   */
   override async alarm(): Promise<void> {
     const teamId = this.teamId();
     if (!teamId) return;
     // Outside a request: the club's language for recipients without their own setting
     await ensureInstanceSecrets(this.env);
-      await enterClubContext(this.env.DB);
+    await enterClubContext(this.env.DB);
     const pushedUpTo = Number(this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'pushed_upto'").toArray()[0]?.value ?? 0);
     const fresh = this.sql
       .exec<MessageRow>(
@@ -735,8 +750,17 @@ export class ChatRoom extends DurableObject<Env> {
       .toArray();
     if (!fresh.length) return;
     const last = fresh[fresh.length - 1]!;
+    await this.pushBundle(teamId, fresh, last);
     this.sql.exec("INSERT INTO meta (key, value) VALUES ('pushed_upto', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", String(last.id));
+  }
 
+  private async pushBundle(teamId: number, fresh: MessageRow[], last: MessageRow): Promise<void> {
+    // Whoever was mentioned in the only new message already got a push of their own for it
+    const mentionedOnly = fresh.length === 1 && last.mentions ? new Set(JSON.parse(last.mentions) as number[]) : new Set<number>();
+    // With @all everyone has already got a push
+    if (mentionedOnly.has(ALL)) return;
+    // By account too: a parent's rows below stand for the child, while the mention went to the parent's own account
+    const mentionPush = mentionedOnly.size ? this.mentionPushAccounts(last.id) : new Set<number>();
     const connected = new Set<number>();
     for (const ws of this.ctx.getWebSockets()) {
       const att = ws.deserializeAttachment() as ChatAttachment | null;
@@ -744,15 +768,15 @@ export class ChatRoom extends DurableObject<Env> {
     }
     const authors = new Set(fresh.map((m) => m.person_id));
     const recipients = await chatPushRecipients(this.env.DB, teamId, last.id);
-    const team = await all<{ name: string }>(this.env.DB, "SELECT name FROM teams WHERE id = ?", teamId);
-    // Whoever was mentioned in the only new message already got a push of their own for it
-    const mentionedOnly = fresh.length === 1 && last.mentions ? new Set(JSON.parse(last.mentions) as number[]) : new Set<number>();
-    // With @all everyone has already got a push
-    if (mentionedOnly.has(ALL)) return;
     const targets = recipients.filter(
-      (r) => !connected.has(r.account_id) && !(authors.size === 1 && authors.has(r.person_id)) && !mentionedOnly.has(r.person_id),
+      (r) =>
+        !connected.has(r.account_id) &&
+        !(authors.size === 1 && authors.has(r.person_id)) &&
+        !mentionedOnly.has(r.person_id) &&
+        !mentionPush.has(r.account_id),
     );
     if (!targets.length) return;
+    const team = await all<{ name: string }>(this.env.DB, "SELECT name FROM teams WHERE id = ?", teamId);
     const teamName = team[0]?.name ?? "";
     const count = fresh.length;
     await enqueuePush(this.env, [...new Set(targets.map((r) => r.account_id))], () => {
@@ -765,6 +789,14 @@ export class ChatRoom extends DurableObject<Env> {
         tag: `chat-${teamId}`,
       };
     });
+  }
+
+  /** Accounts that got a mention push for this message (notifyMentions). */
+  private mentionPushAccounts(messageId: number): Set<number> {
+    const raw = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'mention_push'").toArray()[0]?.value;
+    if (!raw) return new Set();
+    const stored = JSON.parse(raw) as { id: number; accounts: number[] };
+    return stored.id === messageId ? new Set(stored.accounts) : new Set();
   }
 }
 

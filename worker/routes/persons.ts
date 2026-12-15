@@ -143,6 +143,8 @@ personRoutes.post("/admin/guardianships", async (c) => {
   requireAdmin(actor);
   const { guardianId, childId } = parse(guardianshipSchema, await readJson(c.req.raw));
   if (guardianId === childId) throw badRequest(t`A person cannot be their own parent.`);
+  // A parent controls a child's picture and chat permissions: only the owner gives themselves parents
+  await assertNotProtected(c.env.DB, actor, childId);
   const found = await all<{ id: number }>(c.env.DB, "SELECT id FROM persons WHERE id IN (?, ?) AND is_former = 0", guardianId, childId);
   if (found.length !== 2) throw notFound(t`This person does not exist.`);
   const reverse = await first(c.env.DB, "SELECT 1 AS x FROM guardianships WHERE guardian_id = ? AND child_id = ?", childId, guardianId);

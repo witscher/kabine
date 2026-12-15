@@ -190,8 +190,16 @@ chatRoutes.post("/chat/:teamId/mutes/:personId", async (c) => {
   if (!isCoachOf(actor, teamId)) throw forbidden(t`Only coaches and admins can mute people.`);
   if (personId === actor.personId) throw badRequest(t`You cannot mute yourself.`);
   const { muted } = parse(z.object({ muted: z.boolean() }), await readJson(c.req.raw));
-  const person = await first(c.env.DB, "SELECT 1 AS ok FROM persons WHERE id = ?", personId);
+  const person = await first<{ is_admin: number; coach: number }>(
+    c.env.DB,
+    "SELECT is_admin, EXISTS (SELECT 1 FROM team_memberships WHERE person_id = ?1 AND team_id = ?2 AND role = 'coach') AS coach FROM persons WHERE id = ?1",
+    personId,
+    teamId,
+  );
   if (!person) throw notFound();
+  // Moderators are not muted by their peers: coaches only by an admin, admins by nobody (unmuting always works)
+  if (muted && person.is_admin) throw forbidden(t`Admins cannot be muted.`);
+  if (muted && person.coach && !actor.isAdmin) throw forbidden(t`Only an admin can mute a coach.`);
   if (muted) await run(c.env.DB, "INSERT OR IGNORE INTO chat_mutes (team_id, person_id, muted_by) VALUES (?, ?, ?)", teamId, personId, actor.personId);
   else await run(c.env.DB, "DELETE FROM chat_mutes WHERE team_id = ? AND person_id = ?", teamId, personId);
   await setMuteInChat(c.env, teamId, personId, muted);

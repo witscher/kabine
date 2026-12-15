@@ -204,6 +204,24 @@ describe("Zugang über Einladungslink", () => {
     expect((await api("/join/options", { body: { token: thirdToken } })).status).toBe(200);
   });
 
+  it("a personal link is redeemed once, even by two requests at the same moment", async () => {
+    await loginAs(ida);
+    // On an existing access the link takes only the address it already has confirmed
+    await exec("UPDATE accounts SET email = 'ida@example.org', email_verified_at = '2026-01-01T00:00:00Z' WHERE person_id = ?", ida);
+    const link = await api(`/persons/${ida}/personal-link`, { cookie: await loginAs(coach), body: { revokeExisting: true } });
+    expect(link.status).toBe(201);
+    const token = String(link.body.url).split("#")[1]!;
+    const first = await api("/join/email", { body: { token, email: "ida@example.org" } });
+    const second = await api("/join/email", { body: { token, email: "ida@example.org" } });
+    expect([first.status, second.status]).toEqual([200, 200]);
+    const results = await Promise.all([
+      rawPost("/auth/email/verify", { requestId: first.body.requestId, code: codeOf(sent[0]!) }),
+      rawPost("/auth/email/verify", { requestId: second.body.requestId, code: codeOf(sent[1]!) }),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 410]);
+    expect(await rows("SELECT * FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE a.person_id = ?", ida)).toHaveLength(1);
+  });
+
   it("richtet den Zugang ohne Passkey per Code ein, die Adresse ist danach bestätigt", async () => {
     const token = await playerLinkToken();
     const start = await api("/join/email", { body: { token, personId: ida, email: "ida@example.org" } });
@@ -249,5 +267,20 @@ describe("Zugang über Einladungslink", () => {
     expect((await api("/me/security", { cookie })).body.emailVerified).toBe(true);
     // Ohne Passkey bleibt die Adresse der einzige Weg in die App
     expect((await api("/me/email", { cookie, method: "DELETE" })).status).toBe(409);
+  });
+
+  it("confirmation codes go to at most three different addresses per account and day", async () => {
+    const cookie = await loginAs(ida);
+    for (const email of ["a@example.org", "b@example.org", "c@example.org"]) {
+      expect((await api("/me/email", { cookie, method: "PUT", body: { email } })).status).toBe(200);
+    }
+    const fourth = await api("/me/email", { cookie, method: "PUT", body: { email: "d@example.org" } });
+    expect(fourth.status).toBe(409);
+    expect(fourth.body.error.code).toBe("rate_limited");
+    expect(sent.map((m) => m.to)).toEqual(["a@example.org", "b@example.org", "c@example.org"]);
+    // The same address again (a new code) is no new address
+    expect((await api("/me/email", { cookie, method: "PUT", body: { email: "b@example.org" } })).status).toBe(200);
+    // Another account has its own allowance
+    expect((await api("/me/email", { cookie: await loginAs(await person("Rosa")), method: "PUT", body: { email: "d@example.org" } })).status).toBe(200);
   });
 });
