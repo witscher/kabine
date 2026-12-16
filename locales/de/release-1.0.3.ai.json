@@ -1,0 +1,8 @@
+{
+  "Messages: admins write to the whole club or to selected teams under Administration → Messages, poll creators to everyone who voted. They replace the broadcast into the team chats.": "Mitteilungen: Admins schreiben unter Verwaltung → Mitteilungen an den ganzen Verein oder an ausgewählte Mannschaften, wer eine Umfrage angelegt hat, an alle, die abgestimmt haben. Sie ersetzen den Rundruf in die Mannschaftschats.",
+  "New: messages from the club appear under Profile → Messages, with a notification. The profile has a clearer order.": "Neu: Mitteilungen des Vereins stehen unter Profil → Mitteilungen, mit Benachrichtigung. Das Profil ist übersichtlicher sortiert.",
+  "Chat: a message that could not be sent comes back into the input field with the reason. A deleted message is removed completely at once.": "Chat: Eine Nachricht, die nicht gesendet werden konnte, kommt mit dem Grund zurück ins Eingabefeld. Eine gelöschte Nachricht wird sofort vollständig entfernt.",
+  "Parents get their children's helper duties in the personal calendar.": "Eltern bekommen die Helferdienste ihrer Kinder in den persönlichen Kalender.",
+  "Many fixes: errors are shown instead of nothing happening, imported games last the playing time of the age class, leaving the club frees future duties.": "Viele Korrekturen: Fehler werden angezeigt, statt dass nichts passiert, importierte Spiele dauern so lange wie die Spielzeit der Altersklasse, ein Austritt gibt künftige Dienste frei.",
+  "A player who became inactive no longer blocks saving the squad: the squad page shows \"inactive, still nominated\", tap to remove.": "Ein inaktiv gewordener Spieler blockiert das Speichern des Kaders nicht mehr: Die Kaderseite zeigt „inaktiv, noch nominiert“, Tippen entfernt ihn."
+}

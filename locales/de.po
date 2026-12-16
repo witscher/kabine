@@ -53,6 +53,11 @@ msgid "Your message"
 msgstr "Deine Nachricht"
 
 # ai
+#: shared/changelog.ts
+msgid "New: messages from the club appear under Profile → Messages, with a notification. The profile has a clearer order."
+msgstr "Neu: Mitteilungen des Vereins stehen unter Profil → Mitteilungen, mit Benachrichtigung. Das Profil ist übersichtlicher sortiert."
+
+# ai
 #: src/pages/setup-wizard.tsx
 msgid "Create the teams that start now. Coaches, players and training plans follow in each team; more teams can be added later."
 msgstr "Leg die Mannschaften an, die jetzt starten. Trainer, Spieler und Trainingspläne folgen in der jeweiligen Mannschaft, weitere Mannschaften kannst du später ergänzen."
@@ -848,6 +853,11 @@ msgstr "Erste Mannschaften"
 msgid "Responses by parents or child"
 msgstr "Rückmeldungen durch Eltern bzw. Kind"
 
+# ai
+#: shared/changelog.ts
+msgid "A player who became inactive no longer blocks saving the squad: the squad page shows \"inactive, still nominated\", tap to remove."
+msgstr "Ein inaktiv gewordener Spieler blockiert das Speichern des Kaders nicht mehr: Die Kaderseite zeigt „inaktiv, noch nominiert“, Tippen entfernt ihn."
+
 #: src/pages/admin.tsx
 msgid "over a year ago"
 msgstr "vor über einem Jahr"
@@ -1639,6 +1649,11 @@ msgstr "Du kannst danach neu abstimmen, solange die Umfrage läuft."
 #: shared/changelog.ts
 msgid "Only the owner of the installation changes the e-mail and SMS settings."
 msgstr "Die E-Mail- und SMS-Einstellungen ändert nur noch der Eigentümer der Installation."
+
+# ai
+#: shared/changelog.ts
+msgid "Chat: a message that could not be sent comes back into the input field with the reason. A deleted message is removed completely at once."
+msgstr "Chat: Eine Nachricht, die nicht gesendet werden konnte, kommt mit dem Grund zurück ins Eingabefeld. Eine gelöschte Nachricht wird sofort vollständig entfernt."
 
 #: worker/routes/events.ts
 msgid "Response: accepted"
@@ -6851,6 +6866,11 @@ msgid "– Choose duty –"
 msgstr "– Dienst wählen –"
 
 # ai
+#: shared/changelog.ts
+msgid "Messages: admins write to the whole club or to selected teams under Administration → Messages, poll creators to everyone who voted. They replace the broadcast into the team chats."
+msgstr "Mitteilungen: Admins schreiben unter Verwaltung → Mitteilungen an den ganzen Verein oder an ausgewählte Mannschaften, wer eine Umfrage angelegt hat, an alle, die abgestimmt haben. Sie ersetzen den Rundruf in die Mannschaftschats."
+
+# ai
 #: src/pages/home.tsx
 msgctxt "event kinds"
 msgid "Other"
@@ -7850,6 +7870,11 @@ msgstr "Die Altersklasse erlaubt schon weniger. Eine Mannschaft kann nur weiter 
 #: worker/cron.ts
 msgid "{title} on {date}, {time}. {ifNot}"
 msgstr "{title} am {date}, {time}. {ifNot}"
+
+# ai
+#: shared/changelog.ts
+msgid "Parents get their children's helper duties in the personal calendar."
+msgstr "Eltern bekommen die Helferdienste ihrer Kinder in den persönlichen Kalender."
 
 # ai
 #: src/list-import.tsx
@@ -16393,6 +16418,11 @@ msgstr "Gegner oder Turnier"
 #: src/pages/admin.tsx
 msgid "Also remove the e-mail address for sign-in"
 msgstr "Auch die E-Mail-Adresse für die Anmeldung entfernen"
+
+# ai
+#: shared/changelog.ts
+msgid "Many fixes: errors are shown instead of nothing happening, imported games last the playing time of the age class, leaving the club frees future duties."
+msgstr "Viele Korrekturen: Fehler werden angezeigt, statt dass nichts passiert, importierte Spiele dauern so lange wie die Spielzeit der Altersklasse, ein Austritt gibt künftige Dienste frei."
 
 # ai
 #: worker/routes/events.ts

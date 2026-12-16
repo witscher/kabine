@@ -35,6 +35,22 @@ export interface CoachNote {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: "1.0.3",
+    date: "2026-12-16",
+    items: () => [
+      t`Messages: admins write to the whole club or to selected teams under Administration → Messages, poll creators to everyone who voted. They replace the broadcast into the team chats.`,
+      everyone(t`New: messages from the club appear under Profile → Messages, with a notification. The profile has a clearer order.`),
+      everyone(t`Chat: a message that could not be sent comes back into the input field with the reason. A deleted message is removed completely at once.`),
+      everyone(t`Parents get their children's helper duties in the personal calendar.`),
+      t`Many fixes: errors are shown instead of nothing happening, imported games last the playing time of the age class, leaving the club frees future duties.`,
+    ],
+    coaches: () => [
+      {
+        text: t`A player who became inactive no longer blocks saving the squad: the squad page shows "inactive, still nominated", tap to remove.`,
+      },
+    ],
+  },
+  {
     version: "1.0.2",
     date: "2026-12-14",
     items: () => [
