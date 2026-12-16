@@ -6,6 +6,7 @@ Changes that are merged but not released yet go under *Unreleased*, one line eac
 
 ## Unreleased
 
+- Docs: when a club should take Cloudflare's paid plan (*docs/operation.md*, Free or paid Cloudflare plan): by size (the free plan up to about 200 people, the paid plan from about 400), for notifications to more than about 50 devices at once and for Cloudflare Email Sending, with the signs to watch for and how to switch. The install guide and the website no longer say that the free plan covers several hundred members.
 - Chat: a message a coach deletes loses its text, mentions and reactions at once; before, the text stayed stored until the season change (not visible). Existing deleted messages are cleared when the chat is next opened. Privacy texts updated.
 - Chat: a message the chat refuses (muted, too long, "Please slow down a little") no longer hangs on "sending …": the bubble goes, the text is back in the input field, and the reason is shown. The same for a message lost while the connection dropped. Removing a message as a moderator asks first.
 - Chat: a parent mentioned by name gets only the mention push, not also the chat push for the same message. A short database or queue error no longer loses a bundle of chat pushes (it is sent on the next try), and the unread marker of a chat can no longer jump back to an older message.

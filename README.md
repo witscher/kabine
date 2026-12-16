@@ -39,7 +39,7 @@ npm run dev                         # http://localhost:5173
 
 The first admin is set up at `/einrichtung#<ADMIN_BOOTSTRAP_TOKEN>` (see `.dev.vars`). `npm run check` runs the typecheck and all tests, `npm run e2e` the Playwright suite.
 
-To run it for a club, use the Deploy button above: it creates the copy and all resources, and the free plan is enough for a typical club. Step by step: [docs/install.md](docs/install.md); running it (backups, season change, updates): [docs/operation.md](docs/operation.md).
+To run it for a club, use the Deploy button above: it creates the copy and all resources, and the free plan is enough for a small club ([when the paid plan is worth it](docs/operation.md#free-or-paid-cloudflare-plan)). Step by step: [docs/install.md](docs/install.md); running it (backups, season change, updates): [docs/operation.md](docs/operation.md).
 
 ## Under the hood
 

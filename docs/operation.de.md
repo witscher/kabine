@@ -128,6 +128,44 @@ npm run deploy       # Wiederherstellungspunkt, Pause, Migrationen, Hochladen
 
 Beim ersten Update einer Kopie, die älter als v0.2.0 ist, schaltest du vor `npm run deploy` den Wartungsmodus ein (Schritt 3 oben).
 
+## Kostenloser oder bezahlter Cloudflare-Tarif
+
+Kabine läuft im kostenlosen Tarif von Cloudflare, und für einen kleinen Verein reicht er. Der bezahlte Tarif (Workers Paid) kostet zum Zeitpunkt des Schreibens 5 US-Dollar im Monat, für das ganze Cloudflare-Konto. Was er im Monat enthält, ist weit mehr, als ein Verein verbraucht, deshalb bleibt es bei diesem Betrag; im Dashboard lässt sich ein Ausgabenlimit setzen ([Preise von Cloudflare](https://developers.cloudflare.com/workers/platform/pricing/)).
+
+**Nach Größe.** Eine Faustregel, hochgerechnet aus Messungen an der Demo und aus dem Verein, in dem Kabine entstanden ist. Wie oft die Leute die App öffnen, zählt mehr als ihre Zahl; schau deshalb nach ein paar Wochen auf eure eigenen Werte (siehe die Anzeichen unten).
+
+| Personen mit Zugang | Empfehlung |
+| --- | --- |
+| bis etwa 200 | Der kostenlose Tarif reicht in der Regel, auch an einem vollen Wochenende. |
+| etwa 200 bis 400 | Reicht an gewöhnlichen Tagen. Ein Spieltag, an dem alle die App oft öffnen, kann das Tageskontingent der Datenbank aufbrauchen. Prüf eure Werte oder nimm den bezahlten Tarif. |
+| mehr als etwa 400 | Nimm den bezahlten Tarif. |
+
+**Unabhängig von der Größe** nimmst du den bezahlten Tarif, wenn eines davon zutrifft:
+
+- **Benachrichtigungen gehen an viele auf einmal.** Im kostenlosen Tarif darf ein Lauf der App 50 Anfragen nach außen stellen, und jedes Handy, das eine Benachrichtigung bekommt, ist eine davon. Eine Benachrichtigung an mehr als etwa 50 Geräte im selben Moment (eine Mitteilung an den ganzen Verein, ein Termin für den ganzen Verein, eine große Mannschaft mit allen Eltern) kommt nur bei einem Teil an; die anderen bekommen nichts, und niemand erfährt es. Benachrichtigungen an eine Mannschaft üblicher Größe kommen an.
+- **Ihr wollt Cloudflare Email Sending** statt des eigenen Mailservers des Vereins ([Kabine installieren, E-Mail](install.de.md#4-e-mail-optional-empfohlen)). Der bezahlte Tarif enthält 3.000 E-Mails im Monat.
+- **Im selben Cloudflare-Konto laufen andere Projekte.** Die Kontingente gelten für das Konto, nicht für Kabine allein.
+- **Die App darf am Spieltag nicht ausfallen.** Im kostenlosen Tarif heißt ein aufgebrauchtes Kontingent: Fehler bis zum nächsten Tag.
+
+**Was der kostenlose Tarif begrenzt.** Die Kontingente gelten pro Tag und für das ganze Konto. Sie beginnen um Mitternacht UTC neu (1 Uhr in Mitteleuropa, im Sommer 2 Uhr); bis dahin antwortet die App mit Fehlern.
+
+| Kontingent pro Tag | Was es in Kabine verbraucht |
+| --- | --- |
+| 5 Millionen gelesene Datenbankzeilen | Jede Terminliste, der stündliche Lauf, Kalender-Abos. Dieses Kontingent ist zuerst aufgebraucht. |
+| 100.000 Anfragen | Die App zu öffnen sind etwa 12, jede weitere Seite 1 bis 3. |
+| 10.000 Queue-Operationen | Benachrichtigungen: 3 je versandtem Text, und eine neue Nachricht in einem Mannschaftschat ist ein Text für die ganze Mannschaft. |
+
+Der kostenlose Tarif gibt außerdem 10 Millisekunden Rechenzeit pro Anfrage und duldet, dass eine Anfrage ab und zu mehr braucht. Die Terminliste von Kabine und der stündliche Lauf brauchen mehr (11 bis 47 Millisekunden in der Demo). Bricht Cloudflare sie ab, sehen die Leute „Error 1102“ oder Listen, die nicht laden, und Erinnerungen bleiben aus.
+
+**Anzeichen, dass es Zeit ist.**
+
+- `npm run d1:stats -- 7d` (oder im Dashboard: die D1-Datenbank, *Metrics → Row Metrics*) zeigt an einem gewöhnlichen Tag mehr als etwa 2,5 Millionen gelesene Zeilen. Ein voller Tag kann dann die Grenze erreichen.
+- Das Dashboard (*Workers & Pages → kabine → Metrics*) zeigt an einem gewöhnlichen Tag mehr als etwa 50.000 Anfragen oder Fehler der Art „Exceeded CPU Time Limits“.
+- Der Eigentümer bekommt an mehreren Tagen die Fehler-E-Mail (nächster Abschnitt), oder Leute berichten abends von „Gerade ist sehr viel los“.
+- Leute sagen, dass Benachrichtigungen oder Erinnerungen nicht ankommen.
+
+**Wechseln.** Den Tarif änderst du im Cloudflare-Dashboard unter *Workers & Pages*. An Kabine und an `wrangler.jsonc` ändert sich nichts, und Cloudflare hebt die Grenzen in der Regel innerhalb von Minuten auf. Der Verlauf der Datenbank zum Zurückgehen ([Sicherung](#sicherung)) reicht dann 30 Tage statt 7.
+
 ## Logs
 
 `npx wrangler tail` zeigt Anfragen und Fehler live. Mit `observability` in `wrangler.jsonc` hält das Dashboard Logs für einige Tage (*Workers & Pages → kabine → Observability*).

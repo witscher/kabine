@@ -128,6 +128,44 @@ npm run deploy       # restore point, pause, migrations, upload
 
 For the first update from a copy older than v0.2.0, switch maintenance mode on before `npm run deploy` (step 3 above).
 
+## Free or paid Cloudflare plan
+
+Kabine runs on Cloudflare's free plan, and for a small club that is enough. The paid plan (Workers Paid) costs 5 US dollars a month at the time of writing, for the whole Cloudflare account. What it includes each month is far more than a club uses, so the bill stays at that amount; a spending limit can be set in the dashboard ([Cloudflare's prices](https://developers.cloudflare.com/workers/platform/pricing/)).
+
+**By size.** A rule of thumb, extrapolated from measurements on the demo and from the club Kabine started in. How often people open the app counts more than how many they are, so look at your own numbers after a few weeks (see the signs below).
+
+| People with an access | Recommendation |
+| --- | --- |
+| up to about 200 | The free plan is usually enough, also on a busy weekend. |
+| about 200 to 400 | Enough on ordinary days. A game day on which everyone opens the app many times can use up the day's database allowance. Check your numbers, or take the paid plan. |
+| more than about 400 | Take the paid plan. |
+
+**Whatever the size**, take the paid plan when one of these applies:
+
+- **Notifications go to many people at once.** On the free plan one run of the app may make 50 outgoing requests, and every phone that gets a notification is one of them. A notification to more than about 50 devices at the same moment (a message to the whole club, an event for the whole club, a large team with all its parents) reaches only some of them; the others get nothing, and nobody is told. Notifications to a team of usual size arrive.
+- **You want Cloudflare Email Sending** instead of the club's own mail server ([Installing Kabine, E-mail](install.md#4-e-mail-optional-recommended)). The paid plan includes 3,000 e-mails a month.
+- **Other projects run in the same Cloudflare account.** The allowances apply to the account, not to Kabine alone.
+- **The app must not fail on a game day.** On the free plan a used-up allowance means errors until the next day.
+
+**What the free plan limits.** The allowances are per day and for the whole account. They start again at midnight UTC (1 am in Central Europe, 2 am in summer); until then the app answers with errors.
+
+| Allowance per day | What uses it in Kabine |
+| --- | --- |
+| 5 million database rows read | Every list of events, the hourly job, calendar subscriptions. This one runs out first. |
+| 100,000 requests | Opening the app is about 12, every further screen 1 to 3. |
+| 10,000 queue operations | Notifications: 3 per text sent, and a new message in a team chat is one text for the whole team. |
+
+The free plan also grants 10 milliseconds of computing time per request, and tolerates a request that needs more now and then. Kabine's list of events and its hourly job need more (11 to 47 milliseconds on the demo). If Cloudflare starts cutting them off, people see "Error 1102" or lists that do not load, and reminders stop.
+
+**Signs that it is time.**
+
+- `npm run d1:stats -- 7d` (or the dashboard: the D1 database, *Metrics → Row Metrics*) shows more than about 2.5 million rows read on an ordinary day. A busy day can then reach the limit.
+- The dashboard (*Workers & Pages → kabine → Metrics*) shows more than about 50,000 requests on an ordinary day, or errors of the kind "Exceeded CPU Time Limits".
+- The owner gets the error e-mail (next section) on several days, or people report "Things are very busy right now" in the evening.
+- People say that notifications or reminders do not arrive.
+
+**Switching.** Change the plan in the Cloudflare dashboard under *Workers & Pages*. Nothing changes in Kabine or in `wrangler.jsonc`, and Cloudflare lifts the limits within minutes as a rule. The database history for going back ([Backup](#backup)) then reaches 30 days instead of 7.
+
 ## Logs
 
 `npx wrangler tail` shows requests and errors live. With `observability` enabled in `wrangler.jsonc`, the dashboard keeps logs for a few days (*Workers & Pages → kabine → Observability*).

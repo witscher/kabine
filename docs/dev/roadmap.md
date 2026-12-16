@@ -89,6 +89,6 @@ Released as v1.0.0 on 28 November 2026, the first stable release, after four rel
 - Home screen icons from the club logo: render them in the browser from logo and colours (canvas) when the logo is saved, store in KV, point the manifest to them. Until then the neutral Kabine icons are used. (K7)
 - AGPL source offer: done, the club profile has a source code link (empty: the Kabine repository), shown under Help.
 - Owner handover: exists in the API (`PUT /api/admin/club/owner`) and as the break-glass command with `--owner` (`docs/operation.md`), but there is no screen in the app yet.
-
+- Push on the free plan: one run of the push queue may make 50 outgoing requests there, but holds up to 20 jobs of 50 accounts today, so a notification to more than about 50 devices at once is cut off. Until one run stays below the limit (one job per run, fewer devices per job, badge counts in one batch), the docs recommend the paid plan for that (`docs/dev/decisions.md`, "Free or paid plan").
 - Explainer videos: generate from the demo with Playwright in both languages instead of recording real data.
 - Federation of club teams across installations (later).

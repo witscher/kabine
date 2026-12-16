@@ -1,6 +1,6 @@
 # Kabine installieren
 
-Kabine läuft im eigenen Cloudflare-Konto deines Vereins. Niemand sonst hostet eure Daten, und der kostenlose Tarif reicht für einen typischen Verein mit einigen hundert Mitgliedern. Diese Anleitung dauert etwa 30 Minuten. Es gibt auch eine [englische Fassung](install.md).
+Kabine läuft im eigenen Cloudflare-Konto deines Vereins. Niemand sonst hostet eure Daten, und für einen kleinen Verein reicht der kostenlose Tarif von Cloudflare (größere Vereine: 5 US-Dollar im Monat, siehe [Kosten und Grenzen](#kosten-und-grenzen)). Diese Anleitung dauert etwa 30 Minuten. Es gibt auch eine [englische Fassung](install.md).
 
 ## Was du brauchst
 
@@ -100,6 +100,6 @@ Dann weiter mit Schritt 2.
 
 ## Kosten und Grenzen
 
-Der kostenlose Tarif von Cloudflare Workers reicht für einen Verein mit mehreren hundert Mitgliedern: Anfragen, D1-Lese- und Schreibzugriffe, KV, Durable Objects und Queues haben jeweils Tageskontingente. Kabine ist so gebaut, dass es deutlich darunter bleibt (siehe `docs/dev/design.md`, Database read load). Die aktuellen Grenzen stehen auf den Preisseiten von Cloudflare. Ist eine Grenze erreicht, antwortet die App bis zum nächsten Tag mit Fehlern; der kostenpflichtige Tarif (zum Zeitpunkt des Schreibens 5 US-Dollar im Monat) nimmt dieses Risiko. In einem Checkout deiner Kopie zeigt `npm run d1:stats -- 7d` die gelesenen Zeilen pro Tag im Vergleich zur kostenlosen Grenze und welche Abfragen am meisten lesen.
+Kabine selbst ist kostenlos. Der kostenlose Tarif von Cloudflare reicht für einen kleinen Verein, bis etwa 200 Personen mit Zugang. Größere Vereine, Vereine, die Benachrichtigungen an viele auf einmal schicken, und Vereine, die Cloudflare Email Sending wollen, nehmen besser den bezahlten Tarif (Workers Paid, zum Zeitpunkt des Schreibens 5 US-Dollar im Monat). Im kostenlosen Tarif gelten die Kontingente pro Tag: Ist eines aufgebraucht, antwortet die App bis zum nächsten Tag mit Fehlern. Wann sich der bezahlte Tarif lohnt, wie du eure eigenen Werte prüfst und wie du wechselst: [Kabine betreiben, Kostenloser oder bezahlter Cloudflare-Tarif](operation.de.md#kostenloser-oder-bezahlter-cloudflare-tarif).
 
 SMS kosten beim Anbieter (seven.io) Geld pro Nachricht. Das Modul ist ab Werk aus.

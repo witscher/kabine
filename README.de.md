@@ -39,7 +39,7 @@ npm run dev                         # http://localhost:5173
 
 Der erste Admin wird unter `/einrichtung#<ADMIN_BOOTSTRAP_TOKEN>` eingerichtet (siehe `.dev.vars`). `npm run check` führt Typprüfung und alle Tests aus, `npm run e2e` die Playwright-Tests.
 
-Für einen Verein nimmst du den Deploy-Knopf oben: Er legt die Kopie und alle Ressourcen an, und der kostenlose Tarif reicht für einen üblichen Verein. Schritt für Schritt: [docs/install.md](docs/install.md); Betrieb (Sicherung, Saisonwechsel, Updates): [docs/operation.md](docs/operation.md).
+Für einen Verein nimmst du den Deploy-Knopf oben: Er legt die Kopie und alle Ressourcen an, und der kostenlose Tarif reicht für einen kleinen Verein ([wann sich der bezahlte lohnt](docs/operation.de.md#kostenloser-oder-bezahlter-cloudflare-tarif)). Schritt für Schritt: [docs/install.md](docs/install.md); Betrieb (Sicherung, Saisonwechsel, Updates): [docs/operation.md](docs/operation.md).
 
 ## Unter der Haube
 

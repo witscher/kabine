@@ -77,7 +77,7 @@ ${section(
   "Es gibt keinen zentralen Kabine-Server. Jeder Verein installiert seine eigene Kopie im eigenen Cloudflare-Konto, mit eigener Datenbank und eigener Adresse, zum Beispiel app.dein-verein.de.",
   ticks([
     ["Die Daten bleiben beim Verein.", "Die Entwickler von Kabine haben auf keine Vereinsdaten Zugriff. Der Verein ist Verantwortlicher, Cloudflare Auftragsverarbeiter im Konto des Vereins."],
-    ["Kein Server zu pflegen.", "Die Plattform spielt Sicherheitsupdates selbst ein. Für einen üblichen Verein reicht der kostenlose Tarif."],
+    ["Kein Server zu pflegen.", "Die Plattform spielt Sicherheitsupdates selbst ein. Für einen kleinen Verein reicht der kostenlose Tarif, größere zahlen zurzeit 5 US-Dollar im Monat."],
     ["Updates, wann der Verein will.", "Updates werden bereitgestellt, aber der Verein bestimmt, ob und wann."],
     ["Aufhören ist einfach.", "Daten exportieren, Ressourcen im eigenen Konto löschen, fertig. Niemand muss gekündigt oder um Löschung gebeten werden."],
   ]) + links([["/docs/installation/", "Installationsanleitung"], ["/vorstand-datenschutz/", "Für Vorstand und Datenschutz"]]),
@@ -148,7 +148,7 @@ ${section(
   "There is no central Kabine server. Every club installs its own copy in its own Cloudflare account, with its own database and its own address, for example app.your-club.org.",
   ticks([
     ["The data stays with the club.", "The developers of Kabine have no access to any club's data. The club is the controller, Cloudflare the processor in the club's account."],
-    ["No server to maintain.", "The platform applies security updates itself. The free plan is enough for a typical club."],
+    ["No server to maintain.", "The platform applies security updates itself. The free plan is enough for a small club; larger ones currently pay 5 US dollars a month."],
     ["Updates when the club wants.", "Updates are provided, but the club decides whether and when."],
     ["Leaving is easy.", "Export the data, delete the resources in your own account, done. Nobody to cancel with or to ask for deletion."],
   ]) + links([["/en/docs/install/", "Installation guide"], ["/en/club-board-privacy/", "For the board and privacy"]]),
@@ -538,7 +538,7 @@ ${section(
   cards("g3", [
     ["Schutz vor Überlastungsangriffen", "DDoS-Schutz ist in allen Tarifen enthalten, auch im kostenlosen, und wird nicht nach Menge berechnet. Angriffe werden automatisch erkannt und abgewehrt; laut Cloudflare hat das Netzwerk über 500 Tbit/s Kapazität."],
     ["Kein Server zum Pflegen", "Betriebssystem, Webserver und Sicherheitsupdates betreut die Plattform. Es gibt keinen offenen Port, keinen vergessenen Patch und kein Admin-Passwort für einen Server."],
-    ["Weitgehend kostenlos", "Für einen üblichen Verein mit einigen hundert Mitgliedern reicht der kostenlose Tarif. Wer mehr Spielraum will, zahlt zurzeit 5 US-Dollar im Monat."],
+    ["Weitgehend kostenlos", "Für einen kleinen Verein, bis etwa 200 Personen in der App, reicht der kostenlose Tarif. Größere Vereine nehmen den Bezahltarif, zurzeit 5 US-Dollar im Monat."],
     ["Geprüft und zertifiziert", "Cloudflare ist unter anderem nach ISO 27001 und SOC 2 zertifiziert; die Nachweise stehen im Trust Hub."],
     ["Wiederherstellung eingebaut", "Die Datenbank hat eine Historie (Time Travel), mit der sich ein Fehler auf einen früheren Stand zurückdrehen lässt."],
     ["Daten in der EU", "Datenbank und Mannschaftschat liegen in der EU-Jurisdiktion. Anfragen bearbeitet Cloudflare an Standorten in der Nähe der Nutzer."],
@@ -588,7 +588,7 @@ ${section(
   "Was Vorstände vor dem Start fragen.",
   "",
   faq([
-    ["Was kostet Kabine?", "Die Software ist kostenlos (AGPL-3.0). Für einen üblichen Verein reicht der kostenlose Tarif von Cloudflare; SMS kosten nur, wenn das SMS-Modul eingeschaltet ist."],
+    ["Was kostet Kabine?", "Die Software ist kostenlos (AGPL-3.0). Für einen kleinen Verein reicht der kostenlose Tarif von Cloudflare, größere zahlen zurzeit 5 US-Dollar im Monat; SMS kosten nur, wenn das SMS-Modul eingeschaltet ist."],
     ["Wer hat Zugriff auf unsere Daten?", "Nur der Verein. Die Entwickler von Kabine haben keinen Zugriff auf die Daten irgendeines Vereins."],
     ["Was passiert, wenn wir aufhören?", "Daten exportieren, Worker, Datenbank, Speicher und Warteschlange im eigenen Konto löschen. Dann sind die Daten weg."],
     ["Ersetzt Kabine unsere Vereinsverwaltung?", "Nein. Mitgliederverwaltung, Beiträge, Buchhaltung und Website bleiben, wo sie sind. Kabine organisiert die Mannschaften."],
@@ -646,7 +646,7 @@ ${section(
   cards("g3", [
     ["Protection against overload attacks", "DDoS protection is included in every plan, the free one too, and is not billed by volume. Attacks are detected and mitigated automatically; according to Cloudflare the network has more than 500 Tbps of capacity."],
     ["No server to maintain", "Operating system, web server and security updates are the platform's job. No open port, no forgotten patch, no admin password for a server."],
-    ["Largely free", "The free plan is enough for a typical club with a few hundred members. More headroom currently costs 5 US dollars a month."],
+    ["Largely free", "The free plan is enough for a small club, up to about 200 people in the app. Larger clubs take the paid plan, currently 5 US dollars a month."],
     ["Audited and certified", "Cloudflare is certified under ISO 27001 and SOC 2, among others; the reports are in its Trust Hub."],
     ["Recovery built in", "The database keeps a history (Time Travel) to roll a mistake back to an earlier state."],
     ["Data in the EU", "Database and team chat are in the EU jurisdiction. Cloudflare handles requests at locations near the users."],
@@ -696,7 +696,7 @@ ${section(
   "What boards ask before starting.",
   "",
   faq([
-    ["What does Kabine cost?", "The software is free (AGPL-3.0). The free Cloudflare plan is enough for a typical club; SMS cost money only if the SMS module is switched on."],
+    ["What does Kabine cost?", "The software is free (AGPL-3.0). The free Cloudflare plan is enough for a small club, larger ones currently pay 5 US dollars a month; SMS cost money only if the SMS module is switched on."],
     ["Who can access our data?", "Only the club. The developers of Kabine have no access to any club's data."],
     ["What happens if we stop?", "Export the data, delete the Worker, database, storage and queue in your own account. Then the data is gone."],
     ["Does Kabine replace our club management software?", "No. Membership, fees, accounting and the website stay where they are. Kabine organises the teams."],

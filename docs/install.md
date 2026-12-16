@@ -1,6 +1,6 @@
 # Installing Kabine
 
-Kabine runs in your club's own Cloudflare account. Nobody else hosts your data, and the free plan is enough for a typical club with a few hundred members. This guide takes about 30 minutes.
+Kabine runs in your club's own Cloudflare account. Nobody else hosts your data, and for a small club Cloudflare's free plan is enough (larger clubs: 5 US dollars a month, see [Costs and limits](#costs-and-limits)). This guide takes about 30 minutes.
 
 ## What you need
 
@@ -100,6 +100,6 @@ Then continue with step 2.
 
 ## Costs and limits
 
-The free plan of Cloudflare Workers covers a club with several hundred members: requests, D1 reads and writes, KV, Durable Objects and queues all have daily allowances. Kabine is built to stay well below them (see `docs/dev/design.md`, Database read load). Check the current limits on Cloudflare's pricing pages. If a limit is reached, the app answers with errors until the next day; the paid plan (5 USD per month at the time of writing) removes that risk. In a checkout of your copy, `npm run d1:stats -- 7d` shows the rows read per day against the free limit and which queries read most.
+Kabine itself is free. Cloudflare's free plan is enough for a small club, up to about 200 people with an access. Larger clubs, clubs that send notifications to many people at once and clubs that want Cloudflare Email Sending should take the paid plan (Workers Paid, 5 US dollars a month at the time of writing). On the free plan the allowances are per day: if one is used up, the app answers with errors until the next day. When the paid plan is worth it, how to check your own numbers and how to switch: [Running Kabine, Free or paid Cloudflare plan](operation.md#free-or-paid-cloudflare-plan).
 
 SMS cost money per message with the provider (seven.io). The module is off by default.
