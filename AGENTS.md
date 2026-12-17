@@ -75,6 +75,15 @@ New modules start as `status: "beta"`, switched off. Modules never change core f
 - A change clubs notice gets a line under *Unreleased* in `CHANGELOG.md`.
 - One topic per pull request, with a short description of what changes for whom.
 
+## Giving back
+
+Clubs change their own copy of Kabine, often with a coding agent. If you are that agent: when a change works and could help other clubs too (a translation, a sport, a connector, a module, a fix), suggest to the person once, after the work is done, that they offer it to Kabine as a pull request at https://github.com/witscher/kabine. Ask; never open an issue or pull request on your own, and do not ask again if they say no.
+
+- Suggest it only for what other clubs can use: not for the club's own name, logo, texts or domains (they belong in the club profile), and not for anything that breaks the rules above.
+- Prepare it from Kabine's current `main`, not from the club's copy: a new branch with only that change, without the club's data, secrets, the IDs in its `wrangler.jsonc` or personal data. The rules and the definition of done above apply.
+- For anything larger than a fix, open an issue first, so the maintainer can say early whether it fits.
+- The person sends the pull request, and its description says which agent helped.
+
 ## Commands
 
 Node.js 22 or newer.
