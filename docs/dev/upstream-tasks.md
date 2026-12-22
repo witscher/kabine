@@ -8,7 +8,10 @@ Format per entry: date, title, what changed and why, where in the code (file and
 
 ## Open
 
-Nothing open.
+- **2026-12-22 Attendance after an event: calm list with a dialog, new mark "Late".** The list showed a segmented control with every option for every person. While scrolling on a phone it was easy to hit one by accident and mark somebody absent. Now each row shows only the name and the current status; tapping a person opens a small dialog with the options and a short explanation of each. No toast after saving, because it covered the next names in the list.
+  - *New mark:* a coach asked for "late": the person was there, but not on time. It counts as present everywhere (counts of the event, attendance rate) and is additionally shown as its own number in the statistics (own statistics and team statistics, separately for training and games). Players see their own mark on the past event and in their statistics, not that of others. Yellow, not red like an absence.
+  - *Data:* `attendance_marks.status` accepts `delayed`, `attendance.is_delayed`, `season_stats.training_delayed` and `game_delayed`. The CHECK on `status` means rebuilding `attendance_marks` (and `season_stats`). The import in Kabine receives `delayed` as `present` from the club app's export until Kabine knows the mark; adjust both then.
+  - *Code:* migration `0052_attendance_delayed.sql`, `worker/domain/attendance.ts` (`wasThere`), `worker/domain/stats.ts`, `worker/domain/events.ts` (`countsOf`), `worker/routes/events.ts`, `src/pages/event.tsx` (`AttendanceList`, `AttendanceSheet`), `src/pages/stats.tsx`, `src/styles.css` (`.stat-tiles.five`), `test/attendance-marks.test.ts`.
 
 ## Parked
 
