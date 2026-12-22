@@ -343,6 +343,23 @@ describe("deletion", () => {
       expect(storage.alarm).toBeNull();
     }
   });
+
+  it("an answer still on its way does not bring a deleted chat back", async () => {
+    const storage = memoryStorage();
+    const { env } = fakeEnv(SCORES.question!);
+    const models = env.AI.run;
+    let visitor: KabineChatVisitor;
+    // The visitor deletes the chat while the language model writes
+    env.AI.run = async (model, input, options) => {
+      if (model === core.MODELS.answer) await visitor.forget();
+      return models(model, input, options);
+    };
+    const budget = { idFromName: (n: string) => n, get: () => openBudget() };
+    visitor = Object.assign(Object.create(KabineChatVisitor.prototype) as KabineChatVisitor, { ctx: { storage }, env: { ...env, CHAT_BUDGET: budget }, deletions: 0, busy: false });
+    expect((await visitor.send({ message: "Backups?", lang: "en" })).route).toBe("answer");
+    expect(storage.data.size).toBe(0);
+    expect(storage.alarm).toBeNull();
+  });
 });
 
 describe("the endpoints", () => {

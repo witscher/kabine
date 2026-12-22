@@ -16,6 +16,7 @@ export type AuditAction =
   | "admin_removed"
   | "member_added"
   | "member_removed"
+  | "main_team"
   | "set_inactive"
   | "set_active"
   | "guardian_set"

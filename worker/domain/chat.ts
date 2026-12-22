@@ -17,7 +17,8 @@ export function chatStub(env: Env, teamId: number) {
   }
 }
 
-async function callRoom(env: Env, teamId: number, path: string, body: unknown): Promise<void> {
+/** Resolves to whether the room did it; a failure is logged, never thrown. */
+async function callRoom(env: Env, teamId: number, path: string, body: unknown): Promise<boolean> {
   try {
     const res = await chatStub(env, teamId).fetch(`https://chat.internal${path}`, {
       method: "POST",
@@ -25,8 +26,10 @@ async function callRoom(env: Env, teamId: number, path: string, body: unknown): 
       body: JSON.stringify(body),
     });
     if (!res.ok) console.warn(`Chat ${path} for team ${teamId}: ${res.status}`);
+    return res.ok;
   } catch (err) {
     console.warn(`Chat ${path} for team ${teamId} failed`, err);
+    return false;
   }
 }
 
@@ -65,6 +68,16 @@ export async function closeChildConnections(env: Env, teamId: number, personIds:
 
 export async function clearChats(env: Env, teamIds: number[]): Promise<void> {
   await Promise.all(teamIds.map((teamId) => callRoom(env, teamId, "/clear", {})));
+}
+
+/**
+ * The chat of a team or group that is deleted: history gone, everyone disconnected. The next team created may get the
+ * same number and with it this room. False when the room did not answer.
+ */
+export async function endChat(env: Env, teamId: number): Promise<boolean> {
+  const cleared = await callRoom(env, teamId, "/clear", {});
+  await callRoom(env, teamId, "/kick", { all: true });
+  return cleared;
 }
 
 /**

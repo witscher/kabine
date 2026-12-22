@@ -135,6 +135,15 @@ function inLocale<T>(viewer: ChatAttachment, fn: () => T): T {
   return withLocale(viewer.locale, fn);
 }
 
+/**
+ * Closes a connection whose rights ended. Closing only starts the closing handshake: frames of a client that ignores it
+ * still arrive, so the rights stored with the connection go first (webSocketMessage ignores it then).
+ */
+function disconnect(ws: WebSocket, code: number, reason: string): void {
+  ws.serializeAttachment(null);
+  ws.close(code, reason);
+}
+
 export class ChatRoom extends DurableObject<Env> {
   private sql: SqlStorage;
   private rate = new Map<number, number[]>();
@@ -275,7 +284,7 @@ export class ChatRoom extends DurableObject<Env> {
         // From now on the team is run without parents
         for (const ws of this.ctx.getWebSockets()) {
           const att = ws.deserializeAttachment() as ChatAttachment | null;
-          if (att?.viaChildren) ws.close(4003, inLocale(att, () => t`Parents are not involved in this team.`));
+          if (att?.viaChildren) disconnect(ws, 4003, inLocale(att, () => t`Parents are not involved in this team.`));
         }
         return Response.json({ ok: true });
       case "/children-off": {
@@ -283,7 +292,7 @@ export class ChatRoom extends DurableObject<Env> {
         const ids = new Set(body.personIds as number[]);
         for (const ws of this.ctx.getWebSockets()) {
           const att = ws.deserializeAttachment() as ChatAttachment | null;
-          if (att && !att.viaChildren && !att.isMod && ids.has(att.personId)) ws.close(4004, inLocale(att, () => t`Your rights in this chat have changed.`));
+          if (att && !att.viaChildren && !att.isMod && ids.has(att.personId)) disconnect(ws, 4004, inLocale(att, () => t`Your rights in this chat have changed.`));
         }
         return Response.json({ ok: true });
       }
@@ -293,7 +302,7 @@ export class ChatRoom extends DurableObject<Env> {
         const ids = body.all === true ? null : new Set(body.personIds as number[]);
         for (const ws of this.ctx.getWebSockets()) {
           const att = ws.deserializeAttachment() as ChatAttachment | null;
-          if (att && (!ids || ids.has(att.personId))) ws.close(4004, inLocale(att, () => t`Your rights in this chat have changed.`));
+          if (att && (!ids || ids.has(att.personId))) disconnect(ws, 4004, inLocale(att, () => t`Your rights in this chat have changed.`));
         }
         return Response.json({ ok: true });
       }
@@ -324,6 +333,8 @@ export class ChatRoom extends DurableObject<Env> {
           );
           imported++;
         }
+        // The old history is not news: the push after the first new message counts from here
+        this.sql.exec("INSERT INTO meta (key, value) SELECT 'pushed_upto', max(id) FROM messages WHERE true HAVING max(id) IS NOT NULL ON CONFLICT(key) DO UPDATE SET value = excluded.value");
         for (const a of chat.authors) {
           const id = person(a.person_id);
           if (id == null || typeof a.name !== "string") continue;

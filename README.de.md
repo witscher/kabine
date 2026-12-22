@@ -6,6 +6,8 @@
 
 **Eine Mannschafts-App für Amateursportvereine zum Selbstbetreiben, die komplett auf Cloudflare läuft: kein eigener Server, und im kostenlosen Tarif fallen keine Kosten an.**
 
+Kabine wird aktiv in Zusammenarbeit mit einem deutschen Handballverein entwickelt, in dem mehr als 400 aktive Nutzer Feedback geben. Es ist keine theoretische Lösung, sondern hilft echten Menschen im Vereinsalltag.
+
 Training und Spiele mit Zu- und Absagen, Kader, Mannschaftschat, Push-Benachrichtigungen, Helferdienste und Fahrgemeinschaften, für Spieler, Eltern und Trainer. Jeder Verein richtet mit einem Klick seine eigene Kopie im eigenen Cloudflare-Konto ein.
 
 **Demo ausprobieren, ohne Anmeldung:** [als Spielerin](https://handball.kabine.dev/api/demo/login/player?lang=de) · [als Elternteil](https://handball.kabine.dev/api/demo/login/parent?lang=de) · [als Trainerin](https://handball.kabine.dev/api/demo/login/coach?lang=de) · [als Admin](https://handball.kabine.dev/api/demo/login/admin?lang=de)
@@ -25,7 +27,7 @@ Training und Spiele mit Zu- und Absagen, Kader, Mannschaftschat, Push-Benachrich
   </tr>
 </table>
 
-Entstanden ist sie als App eines Handballvereins, in dem sie mehrere hundert Spieler, Eltern und Trainer jeden Tag nutzen. Demo und Bilder zeigen einen erfundenen Verein; mehr in [docs/screenshots](docs/screenshots/de).
+Entstanden ist sie als App dieses Vereins. Demo und Bilder zeigen einen erfundenen Verein; mehr in [docs/screenshots](docs/screenshots/de).
 
 ## Schnellstart
 
@@ -72,7 +74,7 @@ Gebaut mit TypeScript, [Hono](https://hono.dev), [Preact](https://preactjs.com) 
 - **Trainer** legen einmal pro Saison Trainingspläne an (Schulferien werden ausgelassen), nominieren Kader, sagen Trainings mit einer Benachrichtigung ab oder verlegen sie, laden Spieler und Eltern per Link ein und sehen, wer noch nicht erreichbar ist.
 - **Admins** richten den Verein mit einem Assistenten ein, übernehmen Mannschaften und Personen aus Excel- oder CSV-Listen und führen einmal im Jahr den Saisonwechsel durch.
 
-Zuschaltbare Module: Helferdienste (mit Jugendschiedsrichtern und anderen Diensten, die ein Admin freigibt), Fahrgemeinschaften, Spielpläne von handball4all und handball.net, Codes und Erinnerungen per SMS.
+Zuschaltbare Module: Helferdienste (mit Jugendschiedsrichtern und anderen Diensten, die ein Admin freigibt), Fahrgemeinschaften, Spielpläne von handball4all, handball.net und SAMS (Volleyball), Codes und Erinnerungen per SMS.
 
 ## Für Vereine und Datenschutzbeauftragte
 

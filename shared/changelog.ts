@@ -35,6 +35,23 @@ export interface CoachNote {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: "1.0.4",
+    date: "2026-12-22",
+    items: () => [
+      t`Security update: personal links, notifications after signing out, chats and polls are better protected. Please install it soon.`,
+      t`New: a main team for players in several teams. Its coaches look after the access and the parents. Please confirm the suggestions once under Administration → People.`,
+      t`New sport: volleyball, with results in sets, the team as referees and game schedules from SAMS (module, off by default).`,
+      everyone(t`Signing out ends the notifications on that device and removes what the app had stored there.`),
+      everyone(t`A new e-mail address or mobile number counts only once it is confirmed; until then the old one stays valid.`),
+      t`Many fixes: a game schedule that comes back empty no longer cancels all games, whoever leaves a team leaves its squads ahead, and settings no longer reset each other.`,
+    ],
+    coaches: () => [
+      {
+        text: t`Players in several teams now have a main team. Its coaches look after the access, the parent links and leaving the club; in the other teams you see which team that is.`,
+      },
+    ],
+  },
+  {
     version: "1.0.3",
     date: "2026-12-16",
     items: () => [

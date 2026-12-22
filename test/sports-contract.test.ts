@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { LOCALES } from "../shared/i18n";
 import { MODULES } from "../shared/modules";
-import type { AgeClassTemplate } from "../shared/sport-api";
+import type { AgeClassTemplate, SportProfile } from "../shared/sport-api";
 import { SPORT_LIST, SPORTS } from "../shared/sports";
 
 describe.each(SPORT_LIST.map((s) => [s.id, s] as const))("sport %s", (id, sport) => {
@@ -49,12 +49,23 @@ describe.each(SPORT_LIST.map((s) => [s.id, s] as const))("sport %s", (id, sport)
     const codes = new Set(sport.dutyTypes.map((d) => d.code));
     expect(codes.size, "duty codes unique").toBe(sport.dutyTypes.length);
     for (const d of sport.dutyTypes) for (const l of LOCALES) expect(d.name[l], `${d.code}: name.${l}`).toBeTruthy();
-    for (const item of [...sport.homeTemplate, ...sport.awayTemplate]) {
+    const extra = (sport as SportProfile).extraHomeTemplates ?? [];
+    const classCodes = new Set<string>(sport.ageClasses.map((a) => a.code));
+    for (const x of extra) {
+      for (const l of LOCALES) expect(x.name[l], `extra template: name.${l}`).toBeTruthy();
+      for (const code of x.ageClasses) expect(classCodes.has(code), `extra template "${x.name.en}" names unknown age class "${code}"`).toBe(true);
+    }
+    for (const item of [...sport.homeTemplate, ...sport.awayTemplate, ...extra.flatMap((x) => x.items)]) {
       expect(codes.has(item.duty), `template uses unknown duty "${item.duty}"`).toBe(true);
       expect(item.slots).toBeGreaterThan(0);
       expect(item.before).toBeGreaterThanOrEqual(0);
       expect(item.after).toBeGreaterThanOrEqual(0);
     }
+  });
+
+  it("says how a game is scored (goals, sets or points) and when a loss is close", () => {
+    expect(["goals", "sets", "points"]).toContain(sport.scoring.unit);
+    expect(Number.isInteger(sport.scoring.closeMargin) && sport.scoring.closeMargin >= 1).toBe(true);
   });
 
   it("has short team codes of at most 3 characters, each word once", () => {

@@ -461,6 +461,7 @@ function PeopleStep({ onNext }: { onNext: () => void }) {
   const [admin, setAdmin] = useState(false);
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const created = useRef<{ key: string; id: number } | null>(null);
   const teamList = (teams.data?.teams ?? []).filter((x) => x.kind === "team");
   // Everyone with a role here except oneself
   const people = (persons.data?.persons ?? []).filter(
@@ -470,9 +471,13 @@ function PeopleStep({ onNext }: { onNext: () => void }) {
   const add = async () => {
     setProblem(null);
     try {
-      const { id } = await api.post<{ id: number }>("/admin/persons", { firstName: firstName.trim(), lastName: lastName.trim() || null });
+      const key = `${firstName.trim()}|${lastName.trim()}`;
+      // A step after creating failed and "Create" is tapped again: go on with the same person instead of a second one
+      const id = created.current?.key === key ? created.current.id : (await api.post<{ id: number }>("/admin/persons", { firstName: firstName.trim(), lastName: lastName.trim() || null })).id;
+      created.current = { key, id };
       for (const teamId of teamIds) await api.post(`/teams/${teamId}/members`, { personId: id, role: "coach" });
       if (admin) await api.patch(`/admin/persons/${id}`, { isAdmin: true, adminEmail: email.trim() || null });
+      created.current = null;
       const name = firstName.trim();
       toast(t`${name} is created. Now send the personal link.`);
       setFirstName("");

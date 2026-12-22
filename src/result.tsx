@@ -3,6 +3,8 @@
 // (mascot module). The word only where the league has a table (GameInfo.inTable); without a known side only the score.
 import { t } from "@lingui/core/macro";
 import { type Outcome, outcome } from "../shared/result";
+import { scoringOf } from "../shared/sports";
+import { useClub } from "./club";
 import { useMascotImage } from "./modules";
 import { useMe } from "./session";
 
@@ -37,7 +39,7 @@ export function ResultLine({
   /** "page": larger, on the game page and the fan game page */
   size?: "list" | "page";
 }) {
-  const o = outcome(home, guest, isHome);
+  const o = outcome(home, guest, isHome, scoringOf(useClub().sport).closeMargin);
   // Faces only for users under 14 (the server sends only the flag), and only while the mascot has one for this outcome
   const young = useMe().young;
   const face = useMascotImage(o ?? "win");

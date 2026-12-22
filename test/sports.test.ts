@@ -21,4 +21,15 @@ describe("Sportarten", () => {
     expect(birthYears(d, 2026)).toEqual({ min: 2014, max: 2015 });
     expect(birthYears(SPORTS.handball.ageClasses.at(-1)!, 2026)).toEqual({ min: null, max: 2007 });
   });
+
+  it("Jahrgänge im Volleyball 2026/27 nach DVV (Stichtag 1. Januar): U20 ab 2008, U16 2012–2013, U12 ab 2016", () => {
+    const years = (code: string) => birthYears(SPORTS.volleyball.ageClasses.find((c) => c.code === code)!, 2026);
+    expect(years("U20")).toEqual({ min: 2008, max: 2009 });
+    expect(years("U18")).toEqual({ min: 2010, max: 2011 });
+    expect(years("U16")).toEqual({ min: 2012, max: 2013 });
+    expect(years("U14")).toEqual({ min: 2014, max: 2014 });
+    expect(years("U13")).toEqual({ min: 2015, max: 2015 });
+    expect(years("U12")).toEqual({ min: 2016, max: null });
+    expect(years("Adults")).toEqual({ min: null, max: 2007 });
+  });
 });

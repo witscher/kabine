@@ -184,6 +184,7 @@ export const connector: FixtureConnector = {
     label: t`Link to the team at ${vendor}`,
     hint: t`Open the team at ${vendor} and paste the link from the address bar, or the link of "Subscribe to calendar".`,
     placeholder: "https://www.handball.net/team/…",
+    site: { name: "handball.net", url: "https://www.handball.net" },
   }),
   parseLink: (input) => parseTeamLink(input),
   describe: (source) => {

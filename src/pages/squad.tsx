@@ -1,6 +1,6 @@
 import { plural, select, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { EventSummary, ParticipationStatus, PersonRef } from "../../shared/types";
 import { api } from "../api";
 import { CandidateList, type CandidateTeam, candidateTeams } from "../candidates";
@@ -40,12 +40,22 @@ export function SquadPage({ id }: { id: string }) {
   const { data, error, loading, reload } = useQuery<SquadData>(`/events/${id}/squad`);
   const [picked, setPicked] = useState<number[] | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  /** Nominated as of the last answer of the server */
+  const known = useRef(new Set<number>());
 
   useEffect(() => {
-    if (!data || picked) return;
+    if (!data) return;
     const nominated = data.candidates.filter((c) => c.nominated).map((c) => c.person.id);
+    const added = nominated.filter((pid) => !known.current.has(pid));
+    known.current = new Set(nominated);
+    if (picked) {
+      // Nominated since the page loaded, e.g. a stand-in who accepted: otherwise saving would take them out again
+      if (added.some((pid) => !picked.includes(pid))) setPicked([...new Set([...picked, ...added])]);
+      return;
+    }
     const active = new Set(data.candidates.filter((c) => c.isActive).map((c) => c.person.id));
-    setPicked(data.published ? nominated : data.coreIds.filter((pid) => active.has(pid)));
+    // Not published yet: the core squad, and whoever is nominated already (stand-ins who accepted)
+    setPicked(data.published ? nominated : [...new Set([...data.coreIds.filter((pid) => active.has(pid)), ...nominated])]);
   }, [data]);
 
   const max = data?.team.maxSquad ?? 20;
@@ -87,7 +97,7 @@ export function SquadPage({ id }: { id: string }) {
     <main class="page">
       <header class="topbar" style={{ flexDirection: "column", alignItems: "stretch", gap: "14px", paddingLeft: "16px", paddingRight: "16px" }}>
         <div class="row-gap">
-          <button type="button" class="icon-btn" aria-label={t`Back`} onClick={() => history.back()} style={{ marginLeft: "-8px" }}>
+          <button type="button" class="icon-btn" aria-label={t`Back`} onClick={() => (history.length > 1 ? history.back() : location.assign(`/termine/${id}`))} style={{ marginLeft: "-8px" }}>
             <Icon name="back" size={24} stroke={2.2} />
           </button>
           <h1 style={{ fontSize: "28px" }}>

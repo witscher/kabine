@@ -259,6 +259,8 @@ export function ageClassJson(r: AgeClassDbRow, required: Map<number, number[]>) 
 
 export const ageClassSchema = z.object({
   code: z.string().trim().min(1).max(10),
+  /** The class's code when the page loaded it: another one now means renamed, and its teams move along */
+  was: z.string().max(10).optional(),
   name: z.string().trim().min(1).max(60),
   rank: z.number().int().min(0).max(20),
   isYouth: z.boolean(),
@@ -277,17 +279,17 @@ type AgeClassInput = z.infer<typeof ageClassSchema>;
  * Writes the age classes of a season anew. Without children's limits (an older app version) the previous ones
  * of the class with the same code stay, otherwise everything is allowed.
  */
-export async function writeAgeClasses(db: D1Database, seasonId: number, ageClasses: AgeClassInput[]): Promise<void> {
+export async function writeAgeClasses(db: D1Database, seasonId: number, ageClasses: AgeClassInput[], also: D1PreparedStatement[] = []): Promise<void> {
   const previous = await all<AgeClassDbRow>(db, "SELECT * FROM age_classes WHERE season_id = ?", seasonId);
   const before = new Map(previous.map((r) => [r.code, toLimits(r)]));
   const requiredBefore = await requiredDuties(db, seasonId);
-  const requiredOf = (a: AgeClassInput) => a.requiredDuties ?? requiredBefore.get(previous.find((r) => r.code === a.code)?.id ?? 0) ?? [];
+  const requiredOf = (a: AgeClassInput) => a.requiredDuties ?? requiredBefore.get(previous.find((r) => r.code === (a.was ?? a.code))?.id ?? 0) ?? [];
   // Duty types taken by approved people from all teams: the previous release reads them as youth_referee
   const qualified = new Set((await all<{ id: number }>(db, "SELECT id FROM duty_types WHERE who_referees = 1")).map((r) => r.id));
   await db.batch([
     stmt(db, "DELETE FROM age_classes WHERE season_id = ?", seasonId),
     ...ageClasses.map((a) => {
-      const l = a.childLimits ?? before.get(a.code) ?? FULL_LIMITS;
+      const l = a.childLimits ?? before.get(a.was ?? a.code) ?? before.get(a.code) ?? FULL_LIMITS;
       return stmt(
         db,
         `INSERT INTO age_classes (season_id, code, name, rank, is_youth, birth_year_min, birth_year_max, game_minutes, youth_referee,
@@ -321,6 +323,39 @@ export async function writeAgeClasses(db: D1Database, seasonId: number, ageClass
         ),
       ),
     ),
+    ...also,
+  ]);
+}
+
+/**
+ * Teams find their class, and with it what children may do, by the code. A code that disappears would lift those limits
+ * without anyone noticing: a renamed class takes its teams along (`rename`), otherwise the codes in use must stay.
+ */
+export async function keepTeamsInClasses(db: D1Database, seasonId: number, ageClasses: AgeClassInput[], rename: boolean): Promise<D1PreparedStatement[]> {
+  const codes = new Set(ageClasses.map((a) => a.code));
+  const renamed = new Map(rename ? ageClasses.filter((a) => a.was && a.was !== a.code && !codes.has(a.was)).map((a) => [a.was!, a.code]) : []);
+  const lost = await all<{ name: string; age_class_code: string }>(
+    db,
+    `SELECT name, age_class_code FROM teams WHERE kind = 'team' AND age_class_code IN (SELECT code FROM age_classes WHERE season_id = ?1)
+        AND age_class_code NOT IN (SELECT value FROM json_each(?2)) ORDER BY name`,
+    seasonId,
+    JSON.stringify([...codes, ...renamed.keys()]),
+  );
+  if (lost.length) {
+    const teams = lost.map((x) => `${x.name} (${x.age_class_code})`).join(", ");
+    throw conflict(t`These teams belong to an age group that would no longer exist: ${teams}. Please keep its code or give the teams another age group first.`, "age_class_in_use");
+  }
+  return [...renamed].flatMap(([was, code]) => [
+    stmt(db, "UPDATE teams SET age_class_code = ? WHERE age_class_code = ? AND kind = 'team'", code, was),
+    // A next season already prepared keeps the same codes
+    stmt(
+      db,
+      `UPDATE age_classes SET code = ?1 WHERE code = ?2 AND season_id <> ?3 AND season_id IN (SELECT id FROM seasons WHERE starts_on > (SELECT starts_on FROM seasons WHERE id = ?3))
+          AND NOT EXISTS (SELECT 1 FROM age_classes o WHERE o.season_id = age_classes.season_id AND o.code = ?1)`,
+      code,
+      was,
+      seasonId,
+    ),
   ]);
 }
 
@@ -337,7 +372,8 @@ adminRoutes.put("/age-classes", async (c) => {
   }
   const season = await first<{ id: number }>(c.env.DB, "SELECT id FROM seasons WHERE is_current = 1");
   if (!season) throw conflict(t`There is no current season.`);
-  await writeAgeClasses(c.env.DB, season.id, ageClasses);
+  const moveTeams = await keepTeamsInClasses(c.env.DB, season.id, ageClasses, true);
+  await writeAgeClasses(c.env.DB, season.id, ageClasses, moveTeams);
   // What children of an age class may do in the chat may have changed: every chat reconnects
   c.executionCtx.waitUntil(reconnectChats(c.env));
   // Without children's access and without parents only the coach could respond there: a hint for the admin

@@ -286,6 +286,8 @@ The migration `202611092330_core_qualifications.sql` turned the youth referee ro
 
 ## Players in two teams
 
+One of the teams is the main team (`team_memberships.is_main`): its coaches and admins look after the access, the parents and leaving the club (security.md, rule 21; reasons in decisions.md, Main team). The squad list names it for players whose main team is another one, the player page explains it. Admins change it under *Administration → People → person → Teams and groups*.
+
 When a coach adds a player from another team, the candidates are players of other teams of the same age group (any level) and of the next younger age group with a matching gender, as for stand-ins but without the level restriction. Older players are not offered, so nobody is moved down by mistake. The player's current coaches are informed.
 
 If two games overlap, both squads stay and nothing decides automatically. The nomination shows all overlapping games with team and time. The reminder three days before goes to each person only once per time window (±3 hours).

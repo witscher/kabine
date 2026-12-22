@@ -499,3 +499,37 @@ The install guide, the README and the website said the free plan covers a club w
 - **Per run, push:** the free plan allows 50 outgoing requests per invocation. One run of the push queue holds up to 20 jobs of up to 50 accounts (`wrangler.jsonc`, `enqueueEach`), one request per device; from the 51st the request fails, is logged and not retried. Derived from the documented limit and the code, not observed in a free account.
 
 Decision (maintainer): publish guidance for the people who run a club's installation rather than rebuild for the free plan first. *docs/operation.md*, "Free or paid Cloudflare plan", says by size (free up to about 200 people, paid from about 400, in between check the numbers), names the cases that need the paid plan at any size (notifications to more than about 50 devices at once, Cloudflare Email Sending, a shared account, no failure on a game day) and the signs to watch for. The sizes are a rule of thumb with a wide margin (a small demo club, extrapolated); measurements from a real installation should replace them. The texts that promised "a few hundred members" say "a small club" now. Keeping one queue run below 50 requests stays an open point (docs/dev/roadmap.md).
+
+## Volleyball: the team referees itself, results in sets (December 2026)
+
+Researched in the associations' rules (docs/dev/plan-volleyball-basketball.md): below the top regional leagues a volleyball team provides the whole referee team (two referees, scorer, two line judges) at match days where it does not play, at home and away; the referees are its own players or coaches with a licence, not approved people from all teams as handball's youth referee. So the profile's referee, scorer and line judge are duties of the game's team (`whoPlayers`, `whoCoaches` in the duty template, the columns existed already), and "Referee team" is a template no team gets by default: the coach applies it to the game where the team referees. Automatically only once a schedule source names the refereeing team.
+
+Results: each profile has `scoring` (unit and close margin) instead of the fixed "up to 4 goals". Volleyball counts sets (2:3 close), football one goal; the league table shows sets won and lost for volleyball and never computes points itself, because youth point systems differ by association. One sport per installation stays: a multi-sport club runs one installation per department.
+
+## Review of the whole code: what changed in behaviour (December 2026)
+
+A review of server and app for security holes and bugs. Most fixes are invisible; these change what people see:
+
+- **Replacing an access:** removing an access follows rule 21 like a personal link, and parents linked less than 30 days ago do not replace the access of a child in several teams. Otherwise a coach of one team could take over the access of a child other coaches are responsible for too. The main team's coaches or an admin do it instead (next section); children in one team are not affected.
+- **Push ends at sign-out.** A signed-out or lost phone kept getting a family's notifications. The device that signs in again registers by itself as long as the browser still allows notifications.
+- **A sync that returns no games cancels nothing** (422 `empty_schedule`). A wrong or expired link looked the same as "all games dropped" and cancelled the season with a push to everyone. A single remaining game that is dropped has to be cancelled by hand.
+- **An order reported as paid is not withdrawn**, like one confirmed as paid: the report would be lost.
+- **"Adults only" also holds for duties of approved people** (referee and the like), as the module's README always said.
+- **What a child may do holds for events of the whole club too**, by the teams the child plays in.
+- **Age groups:** a code teams use cannot disappear; renaming it takes the teams along. Before, those teams lost their playing time, their duties and the limits for children.
+- **Leaving a team** removes the person from its squads ahead, unless another team of that game or an accepted stand-in request brings them there.
+- **An e-mail address or number stays valid until the new one is confirmed**, so a typo locks nobody out.
+
+Left as it is on purpose: helper slots past midnight (would extend a function) and the token of an invitation staying in the address bar (needed for "open again").
+
+## Main team (December 2026)
+
+Players in several teams used to belong to all of them equally, so nobody knew who looks after their access, their parents and their leaving. The maintainer decided on a main team.
+
+Researched in the associations' rules (handball DHB via BWHV and handball-world, basketball DBB, volleyball, football wfv): one team plus helping out in another is the normal case, but playing regularly in two teams is provided for everywhere, above all in youth (own and next older age class). So the second membership stays, and one of them is the main team.
+
+- **It says who is responsible, not who may play.** The right to play is not checked: the rules differ by sport and association, and in handball the first right to play can lie with another team after helping out once.
+- **What it decides:** access, parent links, leaving the club (security.md, rule 21). Events, responses, squads, chat, statistics and helper duties of both teams stay as they are. Name, birth year and "active" can still be changed by the coaches of every team the person plays in.
+- **Set by itself where it is clear**, with triggers, so no way of adding or removing a member can forget it. At the update, players of several teams have none: guessing would hand rights to one coach. *Administration → People* suggests the team of the own age class (otherwise the one they joined first) and an admin confirms them all at once.
+- **In lists and at the season change** the first team named is the main team.
+- **Not covered:** a parent who joins through the *team's* parent link is still approved by the coaches of that team, also for a child whose main team is another one. That is how parents of the second team get in; the protocol records it.

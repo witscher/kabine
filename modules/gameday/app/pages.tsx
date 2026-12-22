@@ -114,7 +114,7 @@ export function AdminGamedayPage() {
   // Errors reach the switch and the choice, which show them instead of "Saved"
   const save = async (patch: Partial<GamedaySettings>) => {
     if (!data) return;
-    await api.put("/gameday/settings", { enabled: data.enabled, minTeams: data.minTeams, hour: data.hour, ...patch });
+    await api.put("/gameday/settings", patch);
     await reload();
   };
   // The stepper has no saving state of its own

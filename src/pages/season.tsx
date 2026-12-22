@@ -118,7 +118,7 @@ export function SeasonChangePage() {
           <Notice kind="yellow">
             <Trans>
               <strong>Next steps:</strong> Under teams, assign the coaches again; then the coaches create their training plans and link their team's new
-              handball4all link.
+              game schedule.
             </Trans>
           </Notice>
           <a class="btn btn-primary" href="/verwaltung/mannschaften">
@@ -267,7 +267,12 @@ export function SeasonChangePage() {
                           ))}
                           <option value="former">{t`Former (will be deleted)`}</option>
                         </select>
-                        {/* Players in two teams (e.g. wC1 and wC2) */}
+                        {/* Players in two teams (e.g. wC1 and wC2): the first one is the main team */}
+                        {!choice.former && choice.teamIds.length > 1 ? (
+                          <p class="small muted">
+                            <Trans>Above: the main team, whose coaches look after the access and the parents.</Trans>
+                          </p>
+                        ) : null}
                         {!choice.former
                           ? choice.teamIds.slice(1).map((teamId, i) => (
                               <div class="row-gap">

@@ -235,7 +235,8 @@ export function HelpersPage() {
   const openSlots = (g: Game) => g.blocks.reduce((n, b) => n + (b.referee && !isReferee ? 0 : free(b)), 0);
   const allUpcoming = (data?.games ?? []).filter((g) => !g.isPast);
   const upcoming = onlyOpen ? allUpcoming.filter((g) => !g.cancelled && openSlots(g) > 0) : allUpcoming;
-  const mine = upcoming.flatMap((g) => g.blocks.flatMap((b) => b.entries.filter((e) => e.mine || e.forMyChild).map((e) => ({ g, b, e }))));
+  // Own duties stay in view with "only open": a full block has no open slot
+  const mine = allUpcoming.flatMap((g) => g.blocks.flatMap((b) => b.entries.filter((e) => e.mine || e.forMyChild).map((e) => ({ g, b, e }))));
   const skillHint = upcoming.some((g) => !g.cancelled && g.blocks.some((b) => b.skillMissing && b.roles.length && free(b) > 0));
   const managed = manage == null ? null : (data?.games.find((g) => g.id === manage) ?? null);
 

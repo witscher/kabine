@@ -9,10 +9,9 @@ import { isOwner, requireOwner } from "../../../worker/auth/owner";
 import { audit } from "../../../worker/domain/audit";
 import { tellOwnerSettingsChanged } from "../../../worker/domain/settings-notice";
 import { relyingParty } from "../../../worker/auth/webauthn";
-import { bookUnknownAddress, issueEmailCode } from "../../../worker/domain/email-login";
+import { bookUnknownAddress, expireVerifyCodes, issueEmailCode } from "../../../worker/domain/email-login";
 import { loadSmsSettings, saveSmsSettings, sendSmsTo } from "./settings";
-import { randomToken } from "../../../worker/lib/crypto";
-import { first, run } from "../../../worker/lib/db";
+import { batch, first, run, stmt } from "../../../worker/lib/db";
 import { ApiError, badRequest, conflict, parse, readJson } from "../../../worker/lib/http";
 import { normalizePhone, SmsError, validSender } from "./provider";
 
@@ -81,25 +80,21 @@ smsRoutes.post("/auth/sms/start", async (c) => {
       WHERE a.phone = ? AND a.phone_verified_at IS NOT NULL AND a.disabled_at IS NULL AND p.is_former = 0`,
     phone,
   );
+  // Counts against the same limits as a known number, so "too many" does not tell who is in the club
   if (!known?.n) {
-    // Counts against the same limits as a known number, so "too many" does not tell who is in the club
-    await bookUnknownAddress(c.env, { address: phone, channel: "sms", ip: c.req.header("cf-connecting-ip") ?? null });
-    return c.json({ requestId: randomToken(18) });
+    return c.json({ requestId: await bookUnknownAddress(c.env, { address: phone, channel: "sms", ip: c.req.header("cf-connecting-ip") ?? null }) });
   }
-  try {
-    const requestId = await issueEmailCode(c.env, {
-      purpose: "login",
-      channel: "sms",
-      email: phone,
-      origin: relyingParty(c.env, c.req.raw).origin,
-      ip: c.req.header("cf-connecting-ip") ?? null,
-    });
-    return c.json({ requestId });
-  } catch (err) {
-    if (err instanceof ApiError) throw err;
-    console.error("Sign-in SMS not sent", err instanceof SmsError ? err.message : err);
-    return c.json({ requestId: randomToken(18) });
-  }
+  const requestId = await issueEmailCode(c.env, {
+    purpose: "login",
+    channel: "sms",
+    email: phone,
+    origin: relyingParty(c.env, c.req.raw).origin,
+    ip: c.req.header("cf-connecting-ip") ?? null,
+    // Neither the time the provider takes nor a failure shows in the answer
+    background: (sending) =>
+      c.executionCtx.waitUntil(sending.catch((err: unknown) => console.error("Sign-in SMS not sent", err instanceof SmsError ? err.message : err))),
+  });
+  return c.json({ requestId });
 });
 
 /** Sets the own mobile number; it counts after confirming the code sent to it. */
@@ -108,7 +103,11 @@ smsRoutes.put("/me/phone", async (c) => {
   const { phone } = parse(z.object({ phone: phoneSchema }), await readJson(c.req.raw));
   const current = await first<{ phone: string | null; phone_verified_at: string | null }>(c.env.DB, "SELECT phone, phone_verified_at FROM accounts WHERE id = ?", actor.accountId);
   if (current?.phone === phone && current.phone_verified_at) return c.json({ ok: true, verified: true });
-  await run(c.env.DB, "UPDATE accounts SET phone = ?, phone_verified_at = NULL WHERE id = ?", phone, actor.accountId);
+  // A confirmed number stays until the new one is confirmed (as for the e-mail address)
+  await batch(c.env.DB, [
+    stmt(c.env.DB, "UPDATE accounts SET phone = ? WHERE id = ? AND phone_verified_at IS NULL", phone, actor.accountId),
+    expireVerifyCodes(c.env.DB, actor.accountId, { channel: "sms", except: phone }),
+  ]);
   const requestId = await issueEmailCode(c.env, {
     purpose: "verify",
     channel: "sms",

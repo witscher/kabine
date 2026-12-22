@@ -26,7 +26,13 @@ export interface Source {
   /** Upcoming games from the team's source; they stay, unsynced, when the source changes. */
   linkedGames: number;
   /** Sources a coach can choose (switched-on fixture modules); a team has one or none. */
-  connectors: { id: string; name: string; link: { label: string; hint: string; placeholder: string } }[];
+  connectors: {
+    id: string;
+    name: string;
+    link: { label: string; hint: string; placeholder: string; about?: string; site?: { name: string; url: string } };
+    fetchFrom: "device" | "worker";
+    autoSync: { days: number | null; results: boolean } | null;
+  }[];
 }
 
 export interface ImportSummary {
@@ -94,8 +100,22 @@ function useFixturesOn(): boolean {
 }
 
 /** How a source that syncs by itself does it (Team → Settings). */
-function autoSyncText(auto: { days: number | null; results: boolean }): string {
+function autoSyncText(auto: { days: number | null; results: boolean }, fetchFrom: "device" | "worker"): string {
   const days = auto.days ?? 0;
+  // Sources the server fetches (e.g. SAMS): a coach's app starts it, the server fetches
+  if (fetchFrom === "worker") {
+    if (auto.results && days) {
+      return plural(days, {
+        one: "The app's server syncs by itself when a coach opens the app: after each game and every day. By hand only when a game was moved or cancelled at short notice.",
+        other: "The app's server syncs by itself when a coach opens the app: after each game and every # days. By hand only when a game was moved or cancelled at short notice.",
+      });
+    }
+    if (auto.results) return t`The app's server syncs by itself after each game when a coach opens the app. By hand only when a game was moved or cancelled at short notice.`;
+    return plural(days, {
+      one: "The app's server syncs by itself every day when a coach opens the app. By hand only when a game was moved or cancelled at short notice.",
+      other: "The app's server syncs by itself every # days when a coach opens the app. By hand only when a game was moved or cancelled at short notice.",
+    });
+  }
   if (auto.results && days) {
     return plural(days, {
       one: "The app syncs by itself on a coach's device: after each game and every day. By hand only when a game was moved or cancelled at short notice.",
@@ -159,6 +179,13 @@ export function ScheduleSection({ team, onChanged }: { team: TeamRef; onChanged:
   // The choice: what the coach picked, else the linked source, else the only one there is
   const choice = picked ?? linked?.id ?? (data.connectors.length === 1 ? data.connectors[0]!.id : "");
   const chosen = data.connectors.find((c) => c.id === choice) ?? null;
+  // How the linked source syncs, or the chosen one once it is linked
+  const syncs =
+    linked && choice === linked.id && data.autoSync
+      ? { auto: data.autoSync, fetchFrom: linked.fetchFrom }
+      : chosen?.autoSync && (!linked || choice !== linked.id)
+        ? { auto: chosen.autoSync, fetchFrom: chosen.fetchFrom }
+        : null;
   const description = data.description ?? "";
   const importedDate = data.importedAt ? fullDate(isoToLocalDate(data.importedAt)) : "";
   const reload = () => {
@@ -222,6 +249,17 @@ export function ScheduleSection({ team, onChanged }: { team: TeamRef; onChanged:
           )}
         </Field>
       ) : null}
+      {chosen && (!linked || choice !== linked.id) && (chosen.link.about || chosen.link.site) ? (
+        <p class="small">
+          {chosen.link.about}
+          {chosen.link.about && chosen.link.site ? " " : null}
+          {chosen.link.site ? (
+            <a href={chosen.link.site.url} target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">
+              {chosen.link.site.name}
+            </a>
+          ) : null}
+        </p>
+      ) : null}
       {chosen ? (
         <Field label={chosen.link.label} hint={chosen.link.hint}>
           {(id) => (
@@ -267,7 +305,7 @@ export function ScheduleSection({ team, onChanged }: { team: TeamRef; onChanged:
         ) : null}
       </div>
       {linked && choice === linked.id ? <SourceBar team={team} /> : null}
-      <p class="small muted">{linked && choice === linked.id && data.autoSync ? autoSyncText(data.autoSync) : <Trans>Syncing only happens at the press of a button, on a coach's or admin's device or by the app's server, never automatically.</Trans>}</p>
+      <p class="small muted">{syncs ? autoSyncText(syncs.auto, syncs.fetchFrom) : <Trans>Syncing only happens at the press of a button, on a coach's or admin's device or by the app's server, never automatically.</Trans>}</p>
     </section>
   );
 }

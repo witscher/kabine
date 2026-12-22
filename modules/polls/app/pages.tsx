@@ -233,7 +233,7 @@ function PollForm({ teamId: given, edit }: { teamId: number | null | undefined; 
     });
   }, [kind]);
 
-  const setOption = (i: number, patch: Partial<DraftOption>) => setOptions(options.map((o, j) => (j === i ? { ...o, ...patch } : o)));
+  const setOption = (i: number, patch: Partial<DraftOption>) => setOptions((list) => list.map((o, j) => (j === i ? { ...o, ...patch } : o)));
   const back = edit ? `/umfragen/${edit.poll.id}` : given ? `/umfragen?team=${given}` : given === null ? "/umfragen?verein" : "/umfragen";
   const memberLabel = isGroup ? t`Members` : t`Players`;
   const coachLabel = isGroup ? t`Leads` : t`Coaches`;
@@ -572,7 +572,7 @@ function PollPreview({ detail, onClose }: { detail: PollDetail; onClose: () => v
         </p>
         <PollHeader detail={detail} />
         {detail.options.length ? (
-          <BallotCard detail={detail} unit={unit} onSaved={() => undefined} preview />
+          <BallotCard detail={detail} unit={unit} onSaved={() => undefined} showInfo={() => undefined} preview />
         ) : (
           <p class="small muted">
             <Trans>No answers entered yet.</Trans>
@@ -663,6 +663,7 @@ export function PollPage({ id }: { id: string }) {
   useDocumentTitle(t`Poll`);
   const { route } = useLocation();
   const { data, error, loading, reload, mutate } = useQuery<PollDetail>(`/polls/${id}`);
+  const [showInfo, infoSheet] = useInfoSheet();
   if (loading && !data) return <Spinner />;
   if (error || !data) {
     return (
@@ -692,9 +693,10 @@ export function PollPage({ id }: { id: string }) {
       <TopBar title={kindLabel(poll.kind)} kicker={teamText(poll.teamName)} back={() => (history.length > 1 ? history.back() : route("/"))} />
       <div class="content">
         <PollHeader detail={data} />
+        {infoSheet}
 
         {data.myUnits.map((u) => (
-          <BallotCard key={`${u.unitId}-${u.updatedAt ?? ""}`} detail={data} unit={u} onSaved={update} />
+          <BallotCard key={`${u.unitId}-${u.updatedAt ?? ""}`} detail={data} unit={u} onSaved={update} showInfo={showInfo} />
         ))}
 
         {/* Orders: totals only for creator, coaches and admins; participants see only their own order */}
@@ -757,14 +759,14 @@ function unitTitle(kind: PollKind, unit: PollUnit): string {
   return t`For ${name}`;
 }
 
-function BallotCard({ detail, unit, onSaved, preview }: { detail: PollDetail; unit: PollUnit; onSaved: (d: PollDetail) => void; preview?: boolean }) {
+/** `showInfo`: of the page, since saving replaces this card (its key carries the time of the vote). */
+function BallotCard({ detail, unit, onSaved, showInfo, preview }: { detail: PollDetail; unit: PollUnit; onSaved: (d: PollDetail) => void; showInfo: (info: { title: string; message: string }) => void; preview?: boolean }) {
   const { poll, options } = detail;
   const money = (cents: number) => formatMoney(cents, poll.currency);
   const initial = new Map((unit.answers ?? []).map((a) => [`${a.optionId}|${a.size}`, a.value]));
   const [values, setValues] = useState(initial);
   const [editing, setEditing] = useState(unit.answers == null);
   const [photo, setPhoto] = useState<PollOption | null>(null);
-  const [showInfo, infoSheet] = useInfoSheet();
   const get = (optionId: number, size = "") => values.get(`${optionId}|${size}`) ?? (poll.kind === "schedule" ? -1 : 0);
   const set = (optionId: number, size: string, value: number) => {
     const next = new Map(poll.kind === "choice" && !poll.multiple ? [] : values);
@@ -991,7 +993,6 @@ function BallotCard({ detail, unit, onSaved, preview }: { detail: PollDetail; un
           <Trans>The poll has ended.</Trans>
         </p>
       ) : null}
-      {infoSheet}
     </section>
   );
 }

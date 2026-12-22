@@ -36,6 +36,10 @@ export interface DutyTypeTemplate {
   name: Record<Locale, string>;
   mode: "onsite" | "task";
   whoParents: boolean;
+  /** Players of the game's team take it themselves (e.g. volleyball: the team provides its own referees). */
+  whoPlayers?: boolean;
+  /** Coaches of the game's team take it. */
+  whoCoaches?: boolean;
   /** Taken by the people an admin approved for it, from all teams (e.g. youth referees); implies an admin approval. */
   whoQualified?: boolean;
   noteAllowed?: boolean;
@@ -56,10 +60,13 @@ export interface SportProfile {
   homeTemplate: TemplateItem[];
   awayTemplate: TemplateItem[];
   /**
-   * Further home game templates, e.g. a smaller one for adults. The setup gives them to the teams of
-   * `ageClasses` (codes); coaches choose another one in the team settings.
+   * Further templates, e.g. a smaller home game template for adults. The setup gives them to the teams of
+   * `ageClasses` (codes) as home template; coaches choose another one in the team settings. With no age classes
+   * the template is only offered, e.g. volleyball's "Referee team", which a coach applies to a game.
    */
   extraHomeTemplates?: { name: Record<Locale, string>; ageClasses: string[]; items: TemplateItem[] }[];
+  /** How a game is scored: what the numbers count and up to which margin a loss counts as close. */
+  scoring: Scoring;
   /**
    * Where the sport is played: the app says "hall" (handball, basketball, volleyball), "pitch" (football,
    * hockey on grass) or, for "venue", a neutral word. Texts pick their wording with ICU select (venueOf).
@@ -71,6 +78,16 @@ export interface SportProfile {
    * every language. Without a match teamShort() falls back to initials.
    */
   teamShorts?: TeamShortWord[];
+}
+
+/**
+ * How a game is scored. unit: what the result counts (handball and football goals, volleyball sets, basketball points):
+ * the league table names its difference column after it. closeMargin: a loss by at most this many is close (the word and
+ * the mascot's face next to the result, shared/result.ts).
+ */
+export interface Scoring {
+  unit: "goals" | "sets" | "points";
+  closeMargin: number;
 }
 
 /** A word at the start of a team name and its short form (at most 3 characters). */

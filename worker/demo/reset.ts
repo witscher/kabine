@@ -1,6 +1,7 @@
 // Public demo installation (APP_ENV "demo"): every night at 3:00 the database, the logo and the chats are
 // wiped and filled again with the invented club of seed/demo.sql plus a few scenes (games, responses,
 // squads, helper duties, carpool, chat), made through the app's own API like real use.
+import { MODULES } from "../../modules";
 import demoSeed from "../../seed/demo.sql?raw";
 import { createSession, SESSION_COOKIE } from "../auth/session";
 import { clearChats, postChatMessage } from "../domain/chat";
@@ -9,6 +10,9 @@ import { ensureGenerated } from "../domain/generate";
 import { all, batch, run } from "../lib/db";
 import { addDays, todayLocal } from "../lib/time";
 import { splitSql } from "./split-sql";
+
+/** Game schedule sources load data from third parties, partly in the visitor's browser: none in the demo. */
+export const DEMO_MODULES_OFF: readonly string[] = MODULES.filter((m) => m.kind === "fixtures").map((m) => m.id);
 
 /** People with a sign-in link on the website (the roles) and the people who answer in the scenes. */
 export const DEMO_ROLES = {
@@ -79,10 +83,10 @@ async function seed(env: Env, now: number): Promise<void> {
   await env.DB.batch([
     env.DB.prepare("INSERT INTO persons (id, first_name, last_name, is_admin) VALUES (?, 'Alex', 'Admin', 1)").bind(ADMIN),
     env.DB.prepare("UPDATE app_meta SET value = json_set(value, '$.ownerPersonId', ?) WHERE key = 'club'").bind(ADMIN),
-    // No game schedules from handball4all: they would make visitors' browsers load data from a third party
+    // No game schedules from associations' systems: they would load data from a third party
     env.DB.prepare(
-      `UPDATE app_meta SET value = json_set(value, '$.modules', json_patch(coalesce(json_extract(value, '$.modules'), '{}'), '{"handball4all":false}')) WHERE key = 'club'`,
-    ),
+      "UPDATE app_meta SET value = json_set(value, '$.modules', json_patch(coalesce(json_extract(value, '$.modules'), '{}'), ?)) WHERE key = 'club'",
+    ).bind(JSON.stringify(Object.fromEntries(DEMO_MODULES_OFF.map((id) => [id, false])))),
     // The demo is run by the Kabine project: its legal notice and privacy policy are on kabine.dev
     env.DB.prepare("UPDATE app_meta SET value = json_set(value, '$.legalNoticeUrl', ?, '$.privacyUrl', ?) WHERE key = 'club'").bind(DEMO_LEGAL_NOTICE, DEMO_PRIVACY),
     env.DB.prepare("UPDATE teams SET helper_plan = 1 WHERE id IN (1, 2)"),

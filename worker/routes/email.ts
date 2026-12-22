@@ -5,10 +5,9 @@ import { z } from "zod";
 import { type AppEnv, requireActor } from "../app";
 import { createSession, sessionCookie } from "../auth/session";
 import { relyingParty } from "../auth/webauthn";
-import { bookUnknownAddress, checkEmailCode, type EmailCodeRow, emailSchema, issueEmailCode, markEmailCodeUsed } from "../domain/email-login";
-import { randomToken } from "../lib/crypto";
-import { all, first, run } from "../lib/db";
-import { ApiError, badRequest, conflict, gone, parse, readJson } from "../lib/http";
+import { bookUnknownAddress, checkEmailCode, type EmailCodeRow, emailSchema, expireVerifyCodes, issueEmailCode, mailErrorText, markEmailCodeUsed } from "../domain/email-login";
+import { all, batch, first, run, stmt } from "../lib/db";
+import { badRequest, conflict, gone, parse, readJson } from "../lib/http";
 import { recordServerError } from "../lib/server-errors";
 import { MailNotConfigured } from "../domain/mail";
 import { utcIso } from "../lib/time";
@@ -29,21 +28,24 @@ emailRoutes.post("/auth/email/start", async (c) => {
       WHERE a.email = ? AND a.email_verified_at IS NOT NULL AND a.disabled_at IS NULL AND p.is_former = 0`,
     email,
   );
-  if (!known?.n) {
-    // Counts against the same limits as a known address, so "too many" does not tell who is in the club
-    await bookUnknownAddress(c.env, { address: email, ip: ipOf(c.req.raw) });
-    return c.json({ requestId: randomToken(18) });
-  }
-  try {
-    const requestId = await issueEmailCode(c.env, { purpose: "login", email, origin: relyingParty(c.env, c.req.raw).origin, ip: ipOf(c.req.raw) });
-    return c.json({ requestId });
-  } catch (err) {
-    if (err instanceof ApiError) throw err;
-    console.error("Sign-in e-mail not sent", err);
-    // Sending that is not set up is a setting of the club, not a server error
-    if (!(err instanceof MailNotConfigured)) await recordServerError(c.env, "Sign-in e-mail", err);
-    return c.json({ requestId: randomToken(18) });
-  }
+  // Counts against the same limits as a known address, so "too many" does not tell who is in the club
+  if (!known?.n) return c.json({ requestId: await bookUnknownAddress(c.env, { address: email, ip: ipOf(c.req.raw) }) });
+  const requestId = await issueEmailCode(c.env, {
+    purpose: "login",
+    email,
+    origin: relyingParty(c.env, c.req.raw).origin,
+    ip: ipOf(c.req.raw),
+    // A failed e-mail does not show in the answer either
+    background: (sending) =>
+      c.executionCtx.waitUntil(
+        sending.catch(async (err: unknown) => {
+          console.error("Sign-in e-mail not sent", mailErrorText(err));
+          // Sending that is not set up is a setting of the club, not a server error
+          if (!(err instanceof MailNotConfigured)) await recordServerError(c.env, "Sign-in e-mail", new Error(mailErrorText(err)));
+        }),
+      ),
+  });
+  return c.json({ requestId });
 });
 
 const verifySchema = z.union([
@@ -96,20 +98,24 @@ emailRoutes.post("/auth/email/verify", async (c) => {
     return c.json({ ok: true, kind: "join" });
   }
 
-  // Confirm the address or phone number
+  // Confirm the address or phone number: only now does it replace the one confirmed before. Codes for an address
+  // changed or removed since then are expired (expireVerifyCodes).
   await markEmailCodeUsed(c.env.DB, row.id);
   const res = await run(
     c.env.DB,
-    sms ? "UPDATE accounts SET phone_verified_at = ? WHERE id = ? AND phone = ?" : "UPDATE accounts SET email_verified_at = ? WHERE id = ? AND email = ?",
+    sms ? "UPDATE accounts SET phone = ?1, phone_verified_at = ?2 WHERE id = ?3" : "UPDATE accounts SET email = ?1, email_verified_at = ?2 WHERE id = ?3",
+    row.email,
     utcIso(),
     row.account_id,
-    row.email,
   );
   if (!res.meta.changes) throw gone(t`The address has been changed in the meantime. Please confirm the new address.`, "code_invalid");
   return c.json({ ok: true, kind: "verify" });
 });
 
-/** Set or change the own address. It applies to sign-in only after confirmation. */
+/**
+ * Set or change the own address. It applies to sign-in only after confirmation; until then a confirmed one stays, so a
+ * typo or a mail that does not arrive locks nobody out.
+ */
 emailRoutes.put("/me/email", async (c) => {
   const actor = requireActor(c);
   const { email } = parse(z.object({ email: emailSchema }), await readJson(c.req.raw));
@@ -119,7 +125,10 @@ emailRoutes.put("/me/email", async (c) => {
     actor.accountId,
   );
   if (current?.email === email && current.email_verified_at) return c.json({ ok: true, verified: true });
-  await run(c.env.DB, "UPDATE accounts SET email = ?, email_verified_at = NULL WHERE id = ?", email, actor.accountId);
+  await batch(c.env.DB, [
+    stmt(c.env.DB, "UPDATE accounts SET email = ? WHERE id = ? AND email_verified_at IS NULL", email, actor.accountId),
+    expireVerifyCodes(c.env.DB, actor.accountId, { channel: "email", except: email }),
+  ]);
   const requestId = await issueEmailCode(c.env, {
     purpose: "verify",
     email,
@@ -134,6 +143,9 @@ emailRoutes.delete("/me/email", async (c) => {
   const actor = requireActor(c);
   const passkeys = await first<{ n: number }>(c.env.DB, "SELECT count(*) AS n FROM passkeys WHERE account_id = ?", actor.accountId);
   if (!passkeys?.n) throw conflict(t`Without a passkey, the e-mail address is your only way into the app. Set up a passkey first.`);
-  await run(c.env.DB, "UPDATE accounts SET email = NULL, email_verified_at = NULL WHERE id = ?", actor.accountId);
+  await batch(c.env.DB, [
+    stmt(c.env.DB, "UPDATE accounts SET email = NULL, email_verified_at = NULL WHERE id = ?", actor.accountId),
+    expireVerifyCodes(c.env.DB, actor.accountId, { channel: "email" }),
+  ]);
   return c.json({ ok: true });
 });

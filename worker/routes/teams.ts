@@ -4,7 +4,7 @@ import { z } from "zod";
 import { type AppEnv, intParam, requireActor } from "../app";
 import { requireAdmin, requireCoach } from "../auth/actor";
 import { syncAutoSquads } from "../domain/auto-squad";
-import { closeChildConnections, closeParentConnections, revalidateChatAccess } from "../domain/chat";
+import { closeChildConnections, closeParentConnections, endChat, revalidateChatAccess } from "../domain/chat";
 import { elsewhereFor } from "../domain/elsewhere";
 import { listExtraEvents } from "../domain/extra-events";
 import { requireTeam, syncAutoGroups, teamKind } from "../domain/groups";
@@ -16,10 +16,11 @@ import { helpCandidates, teamCandidates } from "./squad";
 import { notifyCoaches } from "../domain/notify";
 import { ageWarning } from "./squad";
 import { all, first, list, run, stmt } from "../lib/db";
+import { moduleParticipantsDropped } from "../modules";
 import { ApiError, badRequest, conflict, lineText, notFound, parse, readJson } from "../lib/http";
 import { addDays, nowLocal, todayLocal, utcIso } from "../lib/time";
 import { relyingParty } from "../auth/webauthn";
-import { adminCreatesLinkText, otherResponsibleTeams } from "../auth/access-links";
+import { accessNotManaged, assertManagesPerson, personNotManaged } from "../auth/access-links";
 import { audit, auditStmt } from "../domain/audit";
 import { approveJoin, declineJoin, groupLinkCounts, groupLinksOn, teamJoinRequests, waitingSql } from "../domain/join-requests";
 import { teamSetUp } from "../../shared/invites";
@@ -209,14 +210,20 @@ teamRoutes.get("/teams/:id", async (c) => {
       has_account: number;
       has_push: number;
       home_team: string | null;
+      main_id: number | null;
+      main_name: string | null;
+      plays_in: number;
     }>(
       db,
-      `SELECT tm.person_id, tm.role, tm.helper_trainings, p.first_name, p.last_name, p.birth_year, p.is_active,
+      `SELECT tm.person_id, tm.role, tm.helper_trainings, mt.id AS main_id, mt.name AS main_name, p.first_name, p.last_name, p.birth_year, p.is_active,
               EXISTS (SELECT 1 FROM accounts a WHERE a.person_id = p.id AND a.disabled_at IS NULL) AND NOT ${waitingSql("p.id")} AS has_account,
               EXISTS (SELECT 1 FROM accounts a JOIN push_subscriptions ps ON ps.account_id = a.id WHERE a.person_id = p.id AND a.disabled_at IS NULL) AS has_push,
+              (SELECT count(*) FROM team_memberships m3 JOIN teams t3 ON t3.id = m3.team_id AND t3.kind = 'team'
+                WHERE m3.person_id = p.id AND m3.role = 'player') AS plays_in,
               (SELECT group_concat(name, ' · ') FROM (SELECT t2.name FROM team_memberships m2 JOIN teams t2 ON t2.id = m2.team_id
                 WHERE m2.person_id = p.id AND m2.role = 'player' AND m2.team_id <> tm.team_id AND t2.kind = 'team' ORDER BY t2.name)) AS home_team
          FROM team_memberships tm JOIN persons p ON p.id = tm.person_id
+         LEFT JOIN team_memberships mm ON mm.person_id = p.id AND mm.is_main = 1 LEFT JOIN teams mt ON mt.id = mm.team_id
         WHERE tm.team_id = ? AND p.is_former = 0
         ORDER BY p.first_name, p.last_name, p.id`,
       teamId,
@@ -259,19 +266,21 @@ teamRoutes.get("/teams/:id", async (c) => {
   ]);
 
   const origin = relyingParty(c.env, c.req.raw).origin;
-  const [limits, classLimits, foreign, counts, joinRequests, linksOn] = await Promise.all([
+  const people = [
+    ...members.filter((m) => m.role !== "coach").map((m) => ({ id: m.person_id, firstName: m.first_name })),
+    ...guardians.map((g) => ({ id: g.guardian_id, firstName: g.first_name })),
+  ];
+  const [limits, classLimits, linkHints, manageHints, counts, joinRequests, linksOn] = await Promise.all([
     teamLimits(db, teamId),
     ageClassChildLimits(db, team),
-    otherResponsibleTeams(db, actor, [...members.filter((m) => m.role !== "coach").map((m) => m.person_id), ...guardians.map((g) => g.guardian_id)]),
+    accessNotManaged(db, actor, people),
+    personNotManaged(db, actor, members.filter((m) => m.role === "player").map((m) => ({ id: m.person_id, firstName: m.first_name }))),
     groupLinkCounts(db, teamId),
     teamJoinRequests(db, teamId),
     groupLinksOn(db),
   ]);
-  /** Where a coach's personal link would replace an access other coaches are responsible for too: the hint instead (auth/access-links.ts) */
-  const adminCreatesLink = (personId: number, firstName: string) => {
-    const teams = foreign.get(personId);
-    return teams?.length ? adminCreatesLinkText(firstName, teams) : null;
-  };
+  /** Where other coaches or an admin look after the access: the hint instead of the link (auth/access-links.ts) */
+  const adminCreatesLink = (personId: number) => linkHints.get(personId) ?? null;
   const inviteView = async (kind: "player" | "parent") => {
     if (kind === "parent" && team.parents_enabled !== 1) return null;
     if (kind === "player" && !limits.account) return null;
@@ -320,7 +329,7 @@ teamRoutes.get("/teams/:id", async (c) => {
         person: { id: m.person_id, firstName: m.first_name, lastName: m.last_name },
         hasAccount: m.has_account === 1,
         hasPush: m.has_push === 1,
-        adminCreatesLink: adminCreatesLink(m.person_id, m.first_name),
+        adminCreatesLink: adminCreatesLink(m.person_id),
       })),
     players: players.map((m) => ({
       person: { id: m.person_id, firstName: m.first_name, lastName: m.last_name },
@@ -328,7 +337,11 @@ teamRoutes.get("/teams/:id", async (c) => {
       isActive: m.is_active === 1,
       hasAccount: m.has_account === 1,
       hasPush: m.has_push === 1,
-      adminCreatesLink: adminCreatesLink(m.person_id, m.first_name),
+      adminCreatesLink: adminCreatesLink(m.person_id),
+      /** Plays in other teams too: which one is the main team (null: an admin has not decided yet) */
+      severalTeams: m.plays_in > 1 ? { main: m.main_id != null ? { id: m.main_id, name: m.main_name! } : null } : null,
+      /** Parent links and leaving the club are looked after elsewhere: the hint instead of the buttons */
+      managedElsewhere: manageHints.get(m.person_id) ?? null,
       isCore: coreIds.has(m.person_id),
       unexcused: unexcused.get(m.person_id) ?? 0,
       ageWarning: ageWarning(m.birth_year, ac),
@@ -340,14 +353,14 @@ teamRoutes.get("/teams/:id", async (c) => {
           lastName: g.last_name,
           hasAccount: g.has_account === 1,
           hasPush: g.has_push === 1,
-          adminCreatesLink: adminCreatesLink(g.guardian_id, g.first_name),
+          adminCreatesLink: adminCreatesLink(g.guardian_id),
         })),
     })),
     helpers: members
       .filter((m) => m.role === "helper")
       .map((m) => ({
         person: { id: m.person_id, firstName: m.first_name, lastName: m.last_name },
-        homeTeam: m.home_team,
+        homeTeam: m.main_name ?? m.home_team,
         trainings: m.helper_trainings === 1,
         isActive: m.is_active === 1,
         isCore: coreIds.has(m.person_id),
@@ -425,6 +438,12 @@ teamRoutes.patch("/teams/:id", async (c) => {
   if (team.kind === "group" && team.auto_skill != null && input.parentsEnabled) {
     throw badRequest(t`The members of this group are determined automatically.`, "auto_members");
   }
+  if (input.ageClassCode && input.ageClassCode !== team.age_class_code) {
+    // The children's limits hang on the class: a code that does not exist would lift them
+    const known = await first(c.env.DB, "SELECT 1 AS ok FROM age_classes WHERE code = ? AND season_id = (SELECT id FROM seasons WHERE is_current = 1)", input.ageClassCode);
+    if (!known) throw badRequest(t`This age group does not exist.`, "unknown_age_class");
+  }
+  const limitsBefore = await teamLimits(c.env.DB, teamId);
   let child: { account: number | null; respond: number | null; chat: string | null; help: number | null } | null = null;
   if (input.childLimits !== undefined) {
     const classLimits = await ageClassChildLimits(c.env.DB, team);
@@ -481,7 +500,6 @@ teamRoutes.patch("/teams/:id", async (c) => {
     throw err;
   }
   if (child) {
-    const before = await teamLimits(c.env.DB, teamId);
     await run(
       c.env.DB,
       "UPDATE teams SET child_account = ?, child_respond = ?, child_chat = ?, child_help = ? WHERE id = ?",
@@ -491,6 +509,10 @@ teamRoutes.patch("/teams/:id", async (c) => {
       child.help,
       teamId,
     );
+  }
+  // The team's own limits or another age class: what children may do changed
+  if (child || input.ageClassCode) {
+    const before = limitsBefore;
     const after = await teamLimits(c.env.DB, teamId);
     // Without own access: player links of the team stop working
     if (before.account && !after.account) {
@@ -525,6 +547,7 @@ teamRoutes.delete("/teams/:id", async (c) => {
   const { kind } = await teamKind(c.env.DB, teamId);
   const members = await first<{ n: number }>(c.env.DB, "SELECT count(*) AS n FROM team_memberships WHERE team_id = ?", teamId);
   if (kind === "team" && (members?.n ?? 0) > 0) throw conflict(t`The team still has members. Please remove all of them first.`);
+  if (!(await endChat(c.env, teamId))) throw new ApiError(503, "chat_unavailable", t`The chat could not be deleted right now. Please try again in a moment.`);
   await c.env.DB.batch([
     auditStmt(c.env.DB, actor, "team_deleted", { teamId, detail: { group: kind === "group" } }),
     stmt(
@@ -536,6 +559,8 @@ teamRoutes.delete("/teams/:id", async (c) => {
     ),
     stmt(c.env.DB, "DELETE FROM teams WHERE id = ?", teamId),
   ]);
+  // Again: whoever was connected could write until the team was gone
+  await endChat(c.env, teamId);
   return c.json({ ok: true });
 });
 
@@ -680,6 +705,24 @@ teamRoutes.post("/teams/:id/members", async (c) => {
   return c.json({ ok: true }, 201);
 });
 
+/**
+ * No longer in the team: also out of its published squads ahead, which the automatic squad does not touch when a coach
+ * set them by hand. Not where the person plays in another way: for another team of the game or as an accepted stand-in.
+ */
+async function leaveSquads(db: D1Database, teamId: number, personId: number): Promise<void> {
+  const games = `SELECT e.id, ?1 FROM events e JOIN event_teams own ON own.event_id = e.id AND own.team_id = ?2
+      WHERE e.kind = 'game' AND e.starts_at > ?3
+        AND NOT EXISTS (SELECT 1 FROM event_teams et JOIN team_memberships tm ON tm.team_id = et.team_id
+                         WHERE et.event_id = e.id AND tm.person_id = ?1 AND tm.role IN ('player', 'helper'))
+        AND NOT EXISTS (SELECT 1 FROM help_requests h WHERE h.event_id = e.id AND h.person_id = ?1 AND h.status = 'accepted')`;
+  const params = [personId, teamId, nowLocal()];
+  await db.batch([
+    stmt(db, `DELETE FROM responses WHERE (event_id, person_id) IN (${games})`, ...params),
+    ...moduleParticipantsDropped(db, { select: games, params }),
+    stmt(db, `DELETE FROM nominations WHERE (event_id, person_id) IN (${games})`, ...params),
+  ]);
+}
+
 teamRoutes.delete("/teams/:id/members/:personId", async (c) => {
   const actor = requireActor(c);
   const teamId = intParam(c, "id");
@@ -703,13 +746,15 @@ teamRoutes.delete("/teams/:id/members/:personId", async (c) => {
     ),
   ]);
   if (!res[0]!.meta.changes) throw notFound(t`This assignment does not exist.`);
+  if (role === "player" || role === "helper") await leaveSquads(c.env.DB, teamId, personId);
   await syncAutoSquads(c.env.DB, [teamId]);
   // The person and the parents who read along through them lose (or change) access to this chat
   c.executionCtx.waitUntil(revalidateChatAccess(c.env, { personIds: [personId], teamIds: [teamId], withGuardians: true }));
   return c.json({ ok: true });
 });
 
-const coreSchema = z.object({ personIds: z.array(z.number().int().positive()).max(40) });
+const CORE_MAX = 40;
+const coreSchema = z.object({ personIds: z.array(z.number().int().positive()).max(CORE_MAX) });
 
 teamRoutes.put("/teams/:id/core-squad", async (c) => {
   const actor = requireActor(c);
@@ -729,6 +774,25 @@ teamRoutes.put("/teams/:id/core-squad", async (c) => {
     stmt(c.env.DB, "DELETE FROM core_squad WHERE team_id = ?", teamId),
     ...[...new Set(personIds)].map((id) => stmt(c.env.DB, "INSERT INTO core_squad (team_id, person_id) VALUES (?, ?)", teamId, id)),
   ]);
+  await syncAutoSquads(c.env.DB, [teamId]);
+  return c.json({ ok: true });
+});
+
+/** One person in or out of the core squad (the switches on the team page: two in quick succession must not undo each other). */
+teamRoutes.post("/teams/:id/core-squad/:personId", async (c) => {
+  const actor = requireActor(c);
+  const teamId = intParam(c, "id");
+  const personId = intParam(c, "personId");
+  requireCoach(actor, teamId);
+  await requireTeam(c.env.DB, teamId);
+  const { core } = parse(z.object({ core: z.boolean() }), await readJson(c.req.raw));
+  if (core) {
+    const member = await first(c.env.DB, "SELECT 1 AS ok FROM team_memberships WHERE team_id = ? AND person_id = ? AND role IN ('player', 'helper')", teamId, personId);
+    if (!member) throw badRequest(t`The core squad may only contain players of this team.`);
+    const size = await first<{ n: number }>(c.env.DB, "SELECT count(*) AS n FROM core_squad WHERE team_id = ? AND person_id <> ?", teamId, personId);
+    if ((size?.n ?? 0) >= CORE_MAX) throw badRequest(t`At most ${CORE_MAX} players in the core squad.`);
+    await run(c.env.DB, "INSERT OR IGNORE INTO core_squad (team_id, person_id) VALUES (?, ?)", teamId, personId);
+  } else await run(c.env.DB, "DELETE FROM core_squad WHERE team_id = ? AND person_id = ?", teamId, personId);
   await syncAutoSquads(c.env.DB, [teamId]);
   return c.json({ ok: true });
 });
@@ -861,14 +925,15 @@ teamRoutes.post("/teams/:id/invites", async (c) => {
   if (personId != null) {
     // A parent link for one child: only for a player of this team, whose parents may still link (rule 20)
     if (kind !== "parent") throw badRequest(t`Only a parent link can be made for one player.`);
-    const player = await first(
+    const player = await first<{ first_name: string }>(
       c.env.DB,
-      `SELECT 1 AS ok FROM team_memberships tm JOIN persons p ON p.id = tm.person_id
+      `SELECT p.first_name FROM team_memberships tm JOIN persons p ON p.id = tm.person_id
         WHERE tm.team_id = ? AND tm.person_id = ? AND tm.role = 'player' AND p.is_former = 0`,
       teamId,
       personId,
     );
     if (!player) throw notFound(t`This person does not belong to this team.`);
+    await assertManagesPerson(c.env.DB, actor, { id: personId, firstName: player.first_name });
     await assertGuardianCapacity(c.env.DB, [personId], null);
   }
   if (kind === "player" && !(await teamLimits(c.env.DB, teamId)).account) throw conflict(NO_CHILD_ACCOUNT(), "no_child_account");
@@ -936,7 +1001,7 @@ teamRoutes.delete("/invites/:id", async (c) => {
 
 export { nameField, birthYearField };
 
-/** Team → events: this team's upcoming special events and games without handball4all. */
+/** Team → events: this team's upcoming special events and games created by hand. */
 teamRoutes.get("/teams/:id/extra-events", async (c) => {
   const actor = requireActor(c);
   const teamId = intParam(c, "id");

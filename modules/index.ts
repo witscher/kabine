@@ -10,6 +10,7 @@ import polls from "./polls/module";
 import fans from "./fans/module";
 import gameday from "./gameday/module";
 import mascot from "./mascot/module";
+import sams from "./sams/module";
 
 export const MODULES = [
   duties,
@@ -21,5 +22,6 @@ export const MODULES = [
   fans,
   gameday,
   mascot,
+  sams,
   // new modules: above this line
 ] as const;

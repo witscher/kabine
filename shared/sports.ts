@@ -1,6 +1,6 @@
 // Registry of the sport profiles (one file each in sports/). Types and helpers: shared/sport-api.ts.
 import { SPORT_LIST } from "../sports";
-import { type SportProfile, teamShort, type VenueKind } from "./sport-api";
+import { type Scoring, type SportProfile, teamShort, type VenueKind } from "./sport-api";
 
 export * from "./sport-api";
 export { SPORT_LIST };
@@ -18,6 +18,11 @@ export const SPORTS = Object.fromEntries(SPORT_LIST.map((s): [SportId, SportProf
  */
 export function venueOf(sport: string): VenueKind {
   return SPORTS[sport as SportId]?.venue ?? "venue";
+}
+
+/** How the club's sport is scored (result word, league table); unknown sports like "other". */
+export function scoringOf(sport: string): Scoring {
+  return (SPORTS[sport as SportId] ?? SPORTS.other).scoring;
 }
 
 /** Short code of a team for small labels, with the words of the club's sport profile (shared/sport-api.ts, teamShort). */

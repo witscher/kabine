@@ -17,6 +17,7 @@ export declare function handleMessage(input: {
   message: string;
   lang: "de" | "en";
   now?: number;
+  forgotten?: () => boolean;
 }): Promise<ChatReply>;
 export declare function takeBudget(storage: ChatStorage, kind: "triage" | "answer", now?: number): Promise<boolean>;
 export declare class KabineChatVisitor {

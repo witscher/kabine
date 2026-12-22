@@ -272,8 +272,9 @@ describe("Pushes of a sync", () => {
   it("in the recipient's language", async () => {
     await exec("UPDATE accounts SET locale = 'de' WHERE person_id = ?", coach);
     const g1 = game("1", addDays(todayLocal(), 10), "14:00", "TV Heimverein", "HSG Andere");
-    await importGames(env, await teamRow(), payload([g1]));
-    await importGames(env, await teamRow(), payload([]));
+    const g2 = game("2", addDays(todayLocal(), 17), "14:00", "TV Heimverein", "SV Dritte");
+    await importGames(env, await teamRow(), payload([g1, g2]));
+    await importGames(env, await teamRow(), payload([g2]));
     expect(pushes.map((p) => p.payload.title).sort()).toEqual(["Game cancelled (wD)", "Spiel abgesagt (wD)"]);
   });
 });
@@ -288,5 +289,32 @@ describe("Migration", () => {
     await exec("INSERT INTO league_tables (team_id, connector, rows, fetched_at) VALUES (1, 'handball4all', '[]', '2026-11-27T10:00:00Z')");
     await exec("DELETE FROM teams WHERE id = 1");
     expect(await rows("SELECT * FROM league_tables")).toEqual([]);
+  });
+});
+
+describe("A game between two own teams", () => {
+  it("moved by one team's sync: the other team hears of it too", async () => {
+    const pushes: PushJob[] = [];
+    vi.spyOn(env.PUSH_QUEUE, "sendBatch").mockImplementation(async (jobs) => {
+      pushes.push(...[...jobs].map((j) => j.body as PushJob));
+      return { metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } } } as any;
+    });
+    vi.spyOn(env.PUSH_QUEUE, "send").mockImplementation(async (job) => {
+      pushes.push(job as PushJob);
+      return { metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } } } as any;
+    });
+    const d = addDays(todayLocal(), 4);
+    await importGames(env, await teamRow(), payload([game("1", d, "14:00", "TV Heimverein", "HSG Andere")]));
+    const { id } = await one<{ id: number }>("SELECT id FROM events WHERE external_ref = 'handball4all:1'");
+    const wd2 = await team("wD 2", "wD", { level: 2 });
+    const mia = await person("Mia", { birthYear: 2015 });
+    await member(mia, wd2);
+    await loginAs(mia);
+    await exec("INSERT INTO push_subscriptions (account_id, endpoint, p256dh, auth) SELECT id, 'https://push.example/' || id, 'k', 'a' FROM accounts WHERE person_id = ?", mia);
+    await exec("INSERT INTO event_teams (event_id, team_id) VALUES (?, ?)", id, wd2);
+    pushes.length = 0;
+    await importGames(env, await teamRow(), payload([game("1", d, "16:00", "TV Heimverein", "HSG Andere")]));
+    const account = (await one<{ id: number }>("SELECT id FROM accounts WHERE person_id = ?", mia)).id;
+    expect(pushes.filter((p) => p.accountIds.includes(account))).toHaveLength(1);
   });
 });

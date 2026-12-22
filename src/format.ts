@@ -168,7 +168,8 @@ export function dayLabel(iso: string): string {
   const diff = daysBetween(day, todayLocal());
   if (diff === 0) return t`Today`;
   if (diff === 1) return t`Yesterday`;
-  return `${shortDate(`${day}T00:00`)}${day.slice(0, 4) !== todayLocal().slice(0, 4) ? day.slice(0, 4) : ""}`;
+  const year = day.slice(0, 4);
+  return year === todayLocal().slice(0, 4) ? shortDate(`${day}T00:00`) : `${shortDate(`${day}T00:00`)} ${year}`;
 }
 
 /** "3 hrs ago" for UTC timestamps */

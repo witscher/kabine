@@ -4,7 +4,27 @@ Release notes per version. The update workflow of a club's copy (`.github/workfl
 
 Changes that are merged but not released yet go under *Unreleased*, one line each, written for the people who run a club's installation. On a release the section becomes `## vX.Y.Z`, with an entry in `shared/changelog.ts` for the app (`test/changelog.test.ts`); items players and parents notice go in `everyone(…)` so that they also appear under *Help → What's new*.
 
-## Unreleased
+## v1.0.4
+
+**Security release:** fixes ways around the rules for personal links, notifications that went on after signing out, chat rights and votes in polls. Install it soon.
+
+- New sport: volleyball (German associations, DVV age classes U12–U20 with the 1 January cut-off). The team provides its own referees: referee, scorer and line judge are duties of the players (and coaches, parents with a licence), and the template "Referee team" is applied to any game, at home or away, where the team referees. Results count sets: 2:3 is a close loss, and league tables show sets won and lost.
+- Volleyball: game schedules from SAMS (new module, beta, off by default). A coach pastes the link of the team's calendar ("ics export") or page on the association's website; the club's server then syncs games and halls at the press of a button and once a week. SAMS's calendar has no results or referee teams. Not for Bavaria. Privacy texts updated.
+- Football: a loss by one goal counts as close (before: up to four goals, as in handball). Each sport profile now says how its games are scored.
+- Texts no longer assume handball4all: "games created by hand" instead of "games without handball4all", and the example club name has no sport.
+- **Main team:** players can still play in several teams, but one of them is their main team. Its coaches and the admins look after the access, the parent links and leaving the club; coaches of the other teams can only take the player out of their own team. For players of one team nothing changes. **After the update**, *Administration → People* lists the players of several teams with a suggestion; confirm it once. Until then only admins look after these players' access. New column on `team_memberships` (migration).
+- Access: the access of players in several teams is better protected. Parents linked less than 30 days ago ask an admin for a new personal link for such a child. A personal link a coach created stops working once the person became a coach or admin, or has an access.
+- Signing out ends the notifications on that device, also when it is signed out from another one. What the browser keeps (offline content, start page choices, an unfinished list import) goes too, also when somebody else signs in on a shared device. Privacy texts updated.
+- A new e-mail address or mobile number replaces the confirmed one only once it is confirmed, so a typo locks nobody out. The sign-in page no longer hints whether an address belongs to the club.
+- Chat: someone removed from a chat cannot send over a connection still open, and the chat of a deleted team or group is deleted with it.
+- Polls: in anonymous polls the order of names says nothing about the votes; votes of a deleted person do not pass to a new one; when a parent link is removed, the family's vote stays with whoever voted. An order reported as paid can no longer be withdrawn, only changed.
+- Profile pictures: parents approve the picture they have seen, not one replaced in the meantime.
+- Game schedules: a source that returns no games no longer cancels the whole schedule; an error asks to check the link. When two teams of the club play each other, both hear of a change, and each coach sets the own team's squad.
+- Age groups: a renamed code takes its teams along, and one that teams use cannot be removed. Limits for children now also hold for events of the whole club.
+- Helper duties: "adults only" also holds for duties of approved people; an approval counts for whoever does the duty; a moved special event takes its time slots along.
+- Squads: whoever leaves a team leaves its squads ahead; two coaches changing the core squad at once no longer undo each other; a request to help out that was withdrawn can no longer be accepted.
+- Lists: team names that differ only in capitals become one team, and long ones are shortened instead of being refused.
+- Many smaller fixes in the app: the back button after opening a page from a notification, errors that were not shown, settings that reset each other, the squad page after a stand-in accepted.
 
 ## v1.0.3
 

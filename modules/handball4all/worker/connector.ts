@@ -236,6 +236,7 @@ export const handball4all: FixtureConnector = {
     label: t`Link from the handball4all portal`,
     hint: t`Open the team in the portal and paste the link from the address bar. It contains ogId, lId and tId.`,
     placeholder: "https://www.handball4all.de/home/portal/…#/league?ogId=…",
+    site: { name: "handball4all.de", url: "https://www.handball4all.de" },
   }),
   parseLink: (input) => {
     const found = parsePortalUrl(input);

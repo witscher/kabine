@@ -78,7 +78,7 @@ export function SpecialEventPage({ id }: { id?: string }) {
             />
             <p class="small muted">
               {kind === "game"
-                ? t`A game that is not on handball4all, e.g. a friendly or a tournament. With squad, meeting point and helper duties like every game.`
+                ? t`A game that is not in the game schedule, e.g. a friendly or a tournament. With squad, meeting point and helper duties like every game.`
                 : t`E.g. a photo shoot, a party or a parents' evening. Everyone in the team is invited and accepts or declines.`}
             </p>
           </>

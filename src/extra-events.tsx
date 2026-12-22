@@ -1,4 +1,4 @@
-// List of manually created events (special events, games without handball4all):
+// List of manually created events (special events, games created by hand):
 // Administration → Special events and games, and Team → Events.
 import { t } from "@lingui/core/macro";
 import { shortDate, timeRange } from "./format";

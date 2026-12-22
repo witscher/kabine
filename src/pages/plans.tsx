@@ -563,6 +563,7 @@ export function PlanEditorPage({ id, planId }: { id: string; planId: string }) {
     />
   ) : null;
 
+  const goBack = () => (history.length > 1 ? history.back() : location.assign(`/team/${id}`));
   const saveRule = async (r: DraftRule) => {
     if (isNew) {
       setRules(editing != null && editing >= 0 ? rules.map((x, i) => (i === editing ? r : x)) : [...rules, r]);
@@ -581,7 +582,7 @@ export function PlanEditorPage({ id, planId }: { id: string; planId: string }) {
   return (
     <main class="page">
       <header class="topbar">
-        <button type="button" class="icon-btn" aria-label={isNew ? t`Cancel` : t`Back`} onClick={() => history.back()}>
+        <button type="button" class="icon-btn" aria-label={isNew ? t`Cancel` : t`Back`} onClick={goBack}>
           <Icon name={isNew ? "x" : "back"} size={22} stroke={2.2} />
         </button>
         <div style={{ flex: 1 }}>
@@ -690,9 +691,10 @@ export function PlanEditorPage({ id, planId }: { id: string; planId: string }) {
           </h2>
           {rules.map((r, i) =>
             editing === i ? (
-              <RuleEditor key={`edit-${i}`} title={t`Edit training time`} initial={r} ownTeamId={ownTeamId} allTeams={allTeams} onSave={saveRule} onCancel={() => setEditing(null)} />
+              <RuleEditor key={`edit-${r.id ?? i}`} title={t`Edit training time`} initial={r} ownTeamId={ownTeamId} allTeams={allTeams} onSave={saveRule} onCancel={() => setEditing(null)} />
             ) : (
               <RuleCard
+                key={`card-${r.id ?? i}`}
                 rule={{
                   id: r.id ?? -1,
                   weekday: r.weekday,
@@ -709,10 +711,13 @@ export function PlanEditorPage({ id, planId }: { id: string; planId: string }) {
                 onDelete={async () => {
                   if (isNew) {
                     setRules(rules.filter((_, j) => j !== i));
+                    // The open editor belongs to a position in the list: the ones after it move up
+                    setEditing(editing != null && editing > i ? editing - 1 : editing);
                     return;
                   }
                   if (!(await confirmDialog({ title: t`Remove training time?`, message: t`All future events of this training time and their responses will be deleted.`, confirmLabel: t`Remove`, danger: true }))) return;
                   await api.del(`/rules/${r.id}`);
+                  setEditing(null);
                   invalidate("/events", `/teams/${id}/plans`);
                   await reload();
                 }}
@@ -739,7 +744,7 @@ export function PlanEditorPage({ id, planId }: { id: string; planId: string }) {
 
         {isNew ? (
           <div class="btn-row">
-            <Button size="lg" onClick={() => history.back()}>
+            <Button size="lg" onClick={goBack}>
               <Trans>Cancel</Trans>
             </Button>
             <Button variant="accent" size="lg" style={{ flex: 2 }} onClick={savePlan}>

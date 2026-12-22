@@ -34,6 +34,7 @@ import {
   resetTeamDuties,
   publicHelperTeam,
   loadSkills,
+  isMinor,
   qualifiedRoles,
   REQUIRED_DUTIES_SQL,
   rolesFor,
@@ -186,6 +187,9 @@ async function rotationConflicts(db: D1Database, blocks: BlockOut[], names: Map<
   return out;
 }
 
+/** Who does the duty in this role: the child when it helps out ("Helpers from"), otherwise the one signing up. */
+const doerOf = (role: HelperRole, actor: Actor): number => (role.doer && role.childId != null ? role.childId : actor.personId);
+
 /** A block for the client: duty type, time, places, entries and whether/as whom one can sign up. */
 export function blockView(
   b: BlockOut,
@@ -196,12 +200,11 @@ export function blockView(
 ) {
   const childIds = new Set(actor.children.map((ch) => ch.id));
   const source = helperSource(b);
-  const teamRoles = type.whoQualified ? qualifiedRoles(actor, opts.skills, type.id) : blockRoles(actor, opts.team ? [opts.team] : [], type, source);
+  const teamRoles = type.whoQualified ? approvedRoles(actor, opts.skills, type) : blockRoles(actor, opts.team ? [opts.team] : [], type, source);
   const teamName = (id: number) => opts.names?.get(id) ?? "?";
-  // Approved by an admin: in a team the one signing up does the duty, so they need the approval (for types taken
-  // from all teams qualifiedRoles already holds only the approved people); coaches still enter anyone
+  // Approved by an admin: whoever does the duty needs the approval (for types taken from all teams qualifiedRoles already holds only the approved people); coaches still enter anyone
   const byAdmin = type.needsSkill && type.skillGrant === "admin";
-  const roles = byAdmin && !type.whoQualified && !mayTake(type, opts.skills, actor.personId) ? [] : teamRoles;
+  const roles = byAdmin && !type.whoQualified ? teamRoles.filter((r) => mayTake(type, opts.skills, doerOf(r, actor))) : teamRoles;
   return {
     id: b.id,
     dutyTypeId: type.id,
@@ -316,10 +319,12 @@ async function teamDutyGames(
 }
 
 /** Approved by an admin: only visible to the approved people, managers and those with an entry (own or a child's). */
-export function visibleBlock(type: DutyType, b: { id: number }, entries: EntryRow[], actor: Actor, skills: Skills, canManage: boolean): boolean {
+export function visibleBlock(type: DutyType, b: { id: number } & HelperColumns, entries: EntryRow[], actor: Actor, skills: Skills, canManage: boolean): boolean {
   if (!type.needsSkill || type.skillGrant !== "admin" || type.whoQualified || canManage) return true;
   if (entries.some((x) => x.event_duty_id === b.id && (x.person_id === actor.personId || (x.child_id != null && actor.children.some((ch) => ch.id === x.child_id))))) return true;
-  return mayTake(type, skills, actor.personId);
+  if (mayTake(type, skills, actor.personId)) return true;
+  // "Helpers from" other teams: the child does the duty, so the child's approval counts
+  return blockRoles(actor, [], type, helperSource(b)).some((r) => r.doer && mayTake(type, skills, doerOf(r, actor)));
 }
 
 const EVENT_COLUMNS = `e.id, e.kind, e.starts_at, e.ends_at, e.is_home, e.home_team, e.guest_team, e.title, e.cancelled_at, e.duty_hidden, e.external_ref,
@@ -626,7 +631,7 @@ dutyRoutes.post("/duties", async (c) => {
       personId = actor.personId;
       childId = input.childId ?? roles.find((r) => r.childId != null && !r.doer)?.childId ?? null;
     }
-    if (!mayTake(type, await loadSkills(db, actor), actor.personId)) {
+    if (!mayTake(type, await loadSkills(db, actor), doer?.childId ?? actor.personId)) {
       const duty = type.name;
       throw type.skillGrant === "admin"
         ? badRequest(t`Only people approved by an admin can take on ${duty}.`, "skill_missing")
@@ -676,6 +681,12 @@ async function insertEntry(
  * Sign up for a type taken by qualified people from all teams (e.g. youth referee): only with the type's approval
  * (oneself or a child), regardless of the team.
  */
+/** Whom the actor signs up for a duty of approved people: "adults only" counts for whoever does it, the child itself. */
+function approvedRoles(actor: Actor, skills: Skills, type: DutyType) {
+  const roles = qualifiedRoles(actor, skills, type.id);
+  return type.adultsOnly ? roles.filter((r) => !isMinor(r.childId != null ? actor.childBirthYears.get(r.childId) : actor.birthYear)) : roles;
+}
+
 async function qualifiedSignup(
   c: Context<AppEnv>,
   actor: Actor,
@@ -696,10 +707,13 @@ async function qualifiedSignup(
     else {
       const granted = await first(db, "SELECT 1 AS ok FROM skill_grants WHERE person_id = ? AND duty_type_id = ?", input.onBehalfPersonId!, type.id);
       if (!granted) throw badRequest(t`This person is not approved for ${duty}.`, "not_qualified");
+      if (type.adultsOnly && !(await first(db, `SELECT 1 AS ok WHERE ${adultSql("?")}`, input.onBehalfPersonId!))) throw badRequest(t`Only adults take on ${duty}.`, "adults_only");
       personId = input.onBehalfPersonId!;
     }
   } else {
-    const roles = qualifiedRoles(actor, await loadSkills(db, actor), type.id);
+    const skills = await loadSkills(db, actor);
+    const roles = approvedRoles(actor, skills, type);
+    if (!roles.length && qualifiedRoles(actor, skills, type.id).length) throw forbidden(t`Only adults take on ${duty}.`, "adults_only");
     const role = input.childId != null ? roles.find((r) => r.childId === input.childId) : roles.length === 1 ? roles[0] : roles.find((r) => r.childId == null);
     if (!role) {
       throw roles.length ? badRequest(t`Who are you signing up for?`, "child_required") : forbidden(t`Only people approved for ${duty} can sign up.`, "not_qualified");
@@ -817,6 +831,8 @@ dutyRoutes.post("/duties/events/:id/blocks", async (c) => {
     source.mode,
     source.mode === "default" ? null : JSON.stringify(source.teams),
   );
+  // A game that moves takes its blocks along (ensureEventDuties), also when a team has only blocks made by hand
+  await run(db, "UPDATE events SET duties_anchor = starts_at WHERE id = ? AND kind = 'game' AND duties_anchor IS NULL", event.id);
   notifyDutyHubs(c.env, event.teamIds, (p) => c.executionCtx.waitUntil(p));
   return c.json({ id: row!.id }, 201);
 });

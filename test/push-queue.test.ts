@@ -74,6 +74,15 @@ describe("Push queue", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("does not send again when only the bookkeeping afterwards fails", async () => {
+    await subscribe(ida, "https://fcm.googleapis.com/fcm/send/ida");
+    await exec("CREATE TRIGGER t_fail BEFORE UPDATE ON push_subscriptions BEGIN SELECT RAISE(ABORT, 'busy'); END");
+    const m = message({ accountIds: [(await one<{ id: number }>("SELECT id FROM accounts")).id], payload: { title: "Training", body: "Heute", url: "/" } });
+    await handleQueue({ messages: [m], queue: "kabine-push", ackAll: () => {}, retryAll: () => {} } as unknown as MessageBatch<PushJob>, env);
+    expect(calls).toHaveLength(1);
+    expect(m).toMatchObject({ acked: true, retried: false });
+  });
+
   it("gives up after three attempts", async () => {
     await subscribe(ida, "https://fcm.googleapis.com/fcm/send/ida");
     failing.add("https://fcm.googleapis.com/fcm/send/ida");

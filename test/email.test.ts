@@ -71,7 +71,15 @@ describe("Anmeldung per E-Mail", () => {
     expect(unverified.status).toBe(200);
     expect(typeof unknown.body.requestId).toBe("string");
     expect(sent).toHaveLength(0);
-    expect((await api("/auth/email/verify", { body: { requestId: unknown.body.requestId, code: "123456" } })).status).toBe(410);
+    // Ein falscher Code: dieselbe Antwort wie bei einer bekannten Adresse, fünfmal, dann gesperrt
+    const known = await person("Nele");
+    await withEmail(known, "nele@example.org");
+    const real = await api("/auth/email/start", { body: { email: "nele@example.org" } });
+    const wrong = codeOf(sent[0]!) === "123456" ? "654321" : "123456";
+    for (let i = 0; i < 6; i++) {
+      const [a, b] = await Promise.all([unknown, real].map((r) => api("/auth/email/verify", { body: { requestId: r.body.requestId, code: wrong } })));
+      expect([a!.status, a!.body.error.code, a!.body.error.message]).toEqual([b!.status, b!.body.error.code, b!.body.error.message]);
+    }
   });
 
   it("sperrt den Code nach fünf Fehlversuchen", async () => {
@@ -133,11 +141,11 @@ describe("Anmeldung per E-Mail", () => {
     const known = await statuses("mara@example.org");
     expect(known).toEqual([200, 200, 200, 200, 200, 409]);
     expect(await statuses("niemand@example.org")).toEqual(known);
-    // An die fremde Adresse geht nichts, und sie steht nirgends: nur ein Hash, schon abgelaufen
+    // An die fremde Adresse geht nichts, und sie steht nirgends: nur ein Hash
     expect(sent.filter((m) => m.to !== "mara@example.org")).toHaveLength(0);
-    const stored = await rows<{ email: string; expired: number }>("SELECT email, expires_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now') AS expired FROM email_codes WHERE email <> 'mara@example.org'");
+    const stored = await rows<{ email: string }>("SELECT email FROM email_codes WHERE email <> 'mara@example.org'");
     expect(stored).toHaveLength(5);
-    expect(stored.every((r) => r.email.startsWith("unknown:") && !r.email.includes("niemand") && r.expired === 1)).toBe(true);
+    expect(stored.every((r) => r.email.startsWith("unknown:") && !r.email.includes("niemand"))).toBe(true);
   });
 
   it("höchstens fünf Codes pro Adresse und Stunde und zehn pro Tag, auch bei gleichzeitigen Anfragen", async () => {

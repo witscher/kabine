@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { clubName } from "../club";
+import { HOME_LIST } from "../device-data";
 import { type ComponentChildren, Fragment } from "preact";
 import { useLocation } from "preact-iso";
 import { useRef, useState } from "preact/hooks";
@@ -438,7 +439,7 @@ interface ListPick {
   /** The modules' parts of the selection (hook homeList), by module id */
   modules?: Record<string, unknown>;
 }
-const LIST_PICK = "kabine-home-list";
+const LIST_PICK = HOME_LIST;
 const DEFAULT_PICK: ListPick = { hidden: [], show: "all" };
 const SHOWS: EventShow[] = ["all", "training", "game", "other"];
 
@@ -541,7 +542,9 @@ export function HomePage() {
   const takeover = queryParts.find((x) => x.part.takeover)?.part.takeover;
   const moduleOn = queryParts.some((x) => x.part.active);
   // Team buttons: own teams on by default, a new team is on (only switched-off ones are stored)
-  const onTeams = takeover ? [] : ownTeams.filter((t) => !pick.hidden.includes(t.id));
+  // One team and no other button: there are no buttons to switch it on again, so it is always on
+  const onlyTeam = ownTeams.length === 1 && !queryParts.some((x) => x.part.buttons?.length);
+  const onTeams = takeover ? [] : ownTeams.filter((t) => onlyTeam || !pick.hidden.includes(t.id));
   const onIds = new Set(onTeams.map((t) => t.id));
   const allOn = !takeover && onTeams.length === ownTeams.length;
   const nothing = ownTeams.length > 0 && !onTeams.length && !moduleOn && !takeover;

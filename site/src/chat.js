@@ -314,6 +314,8 @@
   }
 
   var pending = false;
+  // Counts "Delete chat": an answer that arrives after it is not shown any more
+  var cleared = 0;
   function send(text) {
     text = text.trim();
     if (!text || pending || text.length > MAX) return;
@@ -327,8 +329,10 @@
     log.appendChild(typing);
     log.scrollTop = log.scrollHeight;
     status.textContent = T.typing;
+    var before = cleared;
     post("/api/chat", { id: visitorId(true), message: text })
       .then(function (r) {
+        if (before !== cleared) return;
         // Refused for personal data: the message is gone from the chat and back in the field for editing
         if (r && r.route === "personal_data") {
           mine.remove();
@@ -340,11 +344,11 @@
         addMessage("bot", r && r.reply ? r.reply : T.offline, r);
       })
       .catch(function () {
-        addMessage("bot", T.offline);
+        if (before === cleared) addMessage("bot", T.offline);
       })
       .then(function () {
         typing.remove();
-        status.textContent = "";
+        if (before === cleared) status.textContent = "";
         pending = false;
         sendBtn.disabled = false;
       });
@@ -417,6 +421,7 @@
     if (!window.confirm(T.confirmClear)) return;
     var id = visitorId(false);
     var done = function () {
+      cleared++;
       forgetId();
       log.textContent = "";
       welcome();

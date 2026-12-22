@@ -39,7 +39,7 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("21: personal links for an existing access", () => {
-  it("only from a coach responsible for the person alone, otherwise from an admin", async () => {
+  it("only from the coaches of the main team, otherwise from an admin", async () => {
     // Lina plays in wC and was taken into wD as well; she and her mother have an access
     const lina = await person("Lina", { lastName: "Lauf" });
     const pia = await person("Pia", { lastName: "Lauf" });
@@ -61,14 +61,16 @@ describe("21: personal links for an existing access", () => {
     const detail = await api(`/teams/${wd}`, { cookie: coachDCookie });
     const row = detail.body.players.find((p: any) => p.person.id === lina);
     expect(row.adminCreatesLink).toBe(
-      "Lina ist auch in wC. Einen neuen Zugang für ein bestehendes Konto richtet hier ein Admin ein, weil auch andere Trainer für Lina zuständig sind.",
+      "Die Stammmannschaft von Lina ist wC. Um den Zugang kümmern sich deren Trainer oder ein Admin.",
     );
     expect(row.guardians[0].adminCreatesLink).toContain("Pia ist auch in wC.");
 
     // An admin creates it
     const admin = await person("Anke", { admin: true });
     expect((await api(`/persons/${lina}/personal-link`, { cookie: await loginAs(admin), body: {} })).status).toBe(201);
-    // A coach of both teams too
+    // The main team's coach too, although Lina also plays in wD
+    expect((await api(`/persons/${lina}/personal-link`, { cookie: await loginAs(coachC), body: {} })).status).toBe(201);
+    // And a coach of both teams
     await member(coachD, wc, "coach");
     expect((await api(`/persons/${lina}/personal-link`, { cookie: await loginAs(coachD), body: {} })).status).toBe(201);
   });
@@ -79,7 +81,7 @@ describe("21: personal links for an existing access", () => {
     await member(mara, wd);
     await loginAs(mara);
     expect((await api(`/persons/${mara}/personal-link`, { cookie: coachDCookie, body: {} })).status).toBe(201);
-    // In two teams, but without an access yet: the link takes nothing away from anyone
+    // In two teams, this one is the main team
     const nele = await person("Nele", { lastName: "Nord" });
     await member(nele, wd);
     await member(nele, wc);

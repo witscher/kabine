@@ -98,8 +98,10 @@ const minuteCount = (times, now) => times.filter((t) => t > now - 60_000).length
 /**
  * One message of a visitor, from the rate limit to the reply: { reply, route, steps: [{ step, ms }] }.
  * storage is the visitor's Durable Object storage, budget the global counter (take("triage" | "answer")).
+ * forgotten() tells whether the visitor deleted the chat since: then nothing of this message is stored any more
+ * (it would have no alarm left to delete it).
  */
-export async function handleMessage({ storage, env, budget, message, lang, now = Date.now() }) {
+export async function handleMessage({ storage, env, budget, message, lang, now = Date.now(), forgotten = () => false }) {
   const fixed = FIXED[lang];
   const steps = [];
   const timed = async (step, fn) => {
@@ -132,6 +134,7 @@ export async function handleMessage({ storage, env, budget, message, lang, now =
   const history = (await storage.get("history")) ?? [];
   const finish = async (reply, route, extra = {}) => {
     const latest = (await storage.get("history")) ?? [];
+    if (forgotten()) return { reply, route, steps, ...extra };
     latest.push({ role: "user", text: message, at: now, ...(route === "blocked" ? { blocked: true } : {}) });
     latest.push({ role: "assistant", text: reply, route, at: Date.now(), ...(route === "blocked" ? { blocked: true } : {}) });
     await storage.put("history", latest.slice(-LIMITS.history));
@@ -190,6 +193,8 @@ export async function handleMessage({ storage, env, budget, message, lang, now =
 /** One visitor's chat. Its name is the random id the browser created with the first message. */
 export class KabineChatVisitor extends DurableObject {
   busy = false;
+  /** Counts deletions, so that an answer still on its way does not bring a deleted chat back. */
+  deletions = 0;
 
   async send({ message, lang }) {
     // One message at a time per visitor
@@ -197,7 +202,9 @@ export class KabineChatVisitor extends DurableObject {
     this.busy = true;
     try {
       const budget = this.env.CHAT_BUDGET.get(this.env.CHAT_BUDGET.idFromName("global"));
-      return await handleMessage({ storage: this.ctx.storage, env: this.env, budget: { take: (kind) => budget.take(kind) }, message, lang });
+      const deletions = this.deletions;
+      const forgotten = () => this.deletions !== deletions;
+      return await handleMessage({ storage: this.ctx.storage, env: this.env, budget: { take: (kind) => budget.take(kind) }, message, lang, forgotten });
     } finally {
       this.busy = false;
     }
@@ -211,6 +218,7 @@ export class KabineChatVisitor extends DurableObject {
 
   /** "Delete chat" in the panel: everything of this visitor, at once. */
   async forget() {
+    this.deletions++;
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
   }

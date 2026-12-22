@@ -337,7 +337,7 @@ interface AdminPerson {
   isClubMember: boolean;
   /** Last activity of the account (local date), null = never used or no account. */
   lastSeenOn: string | null;
-  teams: { id: number; name: string; role: string; isGroup: boolean; parentsEnabled: boolean }[];
+  teams: { id: number; name: string; role: string; isGroup: boolean; parentsEnabled: boolean; isMain: boolean }[];
   children: string | null;
   /** Teams of the children (parents). */
   childTeams: string[];
@@ -740,6 +740,7 @@ export function AdminPersonsPage() {
         <TopBar title={t`People`} kicker={t`Administration`} back="/verwaltung" />
         <div class="content">
           <GroupLinksSwitch />
+          <OpenMainTeams onChanged={reload} />
           <div class="row-gap">
             <div style={{ flex: 1 }}>
               <TextField label={t`Search`} value={filter} onInput={setFilter} placeholder={t`Name`} />
@@ -953,7 +954,7 @@ function FamilySection({ p, all, onChanged }: { p: AdminPerson; all: AdminPerson
     .sort((a, b) => (picking === "child" ? Number(b.teams.some((m) => m.role === "player")) - Number(a.teams.some((m) => m.role === "player")) : 0))
     .slice(0, 30);
 
-  const row = (x: AdminPerson | undefined, onRemove: () => void) =>
+  const row = (x: AdminPerson | undefined, onRemove: () => Promise<void>) =>
     x ? (
       <li class="list-row">
         <span class="main">
@@ -996,7 +997,7 @@ function FamilySection({ p, all, onChanged }: { p: AdminPerson; all: AdminPerson
                 <button
                   type="button"
                   class="list-row"
-                  onClick={() => (picking === "child" ? link(p.person.id, x.person.id) : link(x.person.id, p.person.id))}
+                  onClick={() => void (picking === "child" ? link(p.person.id, x.person.id) : link(x.person.id, p.person.id)).catch((err) => toast(errorMessage(err), "error"))}
                 >
                   <span class="main">
                     <span class="title">{personName(x.person)}</span>
@@ -1085,6 +1086,15 @@ function TeamsSection({ p, onChanged }: { p: AdminPerson; onChanged: () => void 
       setBusy(false);
     }
   };
+  // Plays in several teams: one is the main team, whose coaches look after the access and the parents
+  const several = p.teams.filter((m) => m.role === "player" && !m.isGroup).length > 1;
+  const makeMain = async (id: number, teamName: string) => {
+    await api.put("/admin/main-teams", { choices: [{ personId: p.person.id, teamId: id }] });
+    const firstName = p.person.firstName;
+    toast(t`${teamName} is now ${firstName}'s main team.`);
+    invalidate("/admin/main-teams");
+    done();
+  };
   const remove = async (name: string, r: string, isGroup: boolean) => {
     const id = idOf.get(name);
     if (!id) return;
@@ -1112,8 +1122,16 @@ function TeamsSection({ p, onChanged }: { p: AdminPerson; onChanged: () => void 
             <li class="list-row">
               <span class="main">
                 <span class="title">{m.name}</span>
-                <span class="sub">{m.isGroup ? `${t`Group`} · ${roleLabel(m.role, true)}` : roleLabel(m.role, false)}</span>
+                <span class="sub">
+                  {m.isGroup ? `${t`Group`} · ${roleLabel(m.role, true)}` : roleLabel(m.role, false)}
+                  {several && m.isMain ? ` · ${t`Main team`}` : ""}
+                </span>
               </span>
+              {several && !m.isMain && m.role === "player" && !m.isGroup ? (
+                <Button size="sm" variant="ghost" onClick={() => makeMain(m.id, m.name)}>
+                  <Trans>Make main team</Trans>
+                </Button>
+              ) : null}
               <Button size="sm" variant="ghost" onClick={() => remove(m.name, m.role, m.isGroup)}>
                 <Trans>Remove</Trans>
               </Button>
@@ -1163,7 +1181,90 @@ function TeamsSection({ p, onChanged }: { p: AdminPerson; onChanged: () => void 
       <p class="small muted">
         <Trans>Coaches add stand-ins in their own team.</Trans>
       </p>
+      {several ? (
+        <p class="small muted">
+          <Trans>The coaches of the main team look after the access, the parents and leaving the club. The associations' rules on who may play where are not checked.</Trans>
+        </p>
+      ) : null}
     </section>
+  );
+}
+
+interface OpenMainTeam {
+  person: PersonRef;
+  birthYear: number | null;
+  teams: { id: number; name: string }[];
+  suggestedTeamId: number;
+}
+
+/** Administration → People: players of several teams whose main team is still open, with suggestions to confirm. */
+function OpenMainTeams({ onChanged }: { onChanged: () => void }) {
+  const { data, reload } = useQuery<{ open: OpenMainTeam[] }>("/admin/main-teams");
+  const [open, setOpen] = useState(false);
+  const [choices, setChoices] = useState<Record<number, number>>({});
+  const list = data?.open ?? [];
+  const count = list.length;
+  if (!count) return null;
+  const chosen = (x: OpenMainTeam) => (x.teams.some((m) => m.id === choices[x.person.id]) ? choices[x.person.id]! : x.suggestedTeamId);
+  return (
+    <>
+      <Notice kind="warn">
+        <p style={{ marginBottom: "10px" }}>
+          {plural(count, { one: "# player plays in several teams without a main team.", other: "# players play in several teams without a main team." })}{" "}
+          <Trans>Until then only admins look after their access and parents.</Trans>
+        </p>
+        <Button size="sm" onClick={() => setOpen(true)}>
+          <Trans>Choose main teams</Trans>
+        </Button>
+      </Notice>
+      {open ? (
+        <Sheet open onClose={() => setOpen(false)} title={t`Choose main teams`}>
+          <p class="small muted">
+            <Trans>The coaches of the main team look after the access, the parents and leaving the club. The other teams stay as they are.</Trans>
+          </p>
+          {list.map((x) => {
+            const name = personName(x.person);
+            const year = x.birthYear;
+            return (
+              <Field key={x.person.id} label={name} hint={year ? t`Born ${year}` : undefined}>
+                {(id) => (
+                  <select
+                    id={id}
+                    class="select"
+                    value={String(chosen(x))}
+                    onChange={(e) => {
+                      const teamId = Number((e.target as HTMLSelectElement).value);
+                      setChoices((c) => ({ ...c, [x.person.id]: teamId }));
+                    }}
+                  >
+                    {x.teams.map((m) => (
+                      <option value={String(m.id)}>{m.name}</option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+            );
+          })}
+          <Button
+            variant="primary"
+            size="lg"
+            block
+            onClick={async () => {
+              const all = list.map((x) => ({ personId: x.person.id, teamId: chosen(x) }));
+              // The server takes 500 at a time
+              for (let i = 0; i < all.length; i += 500) await api.put("/admin/main-teams", { choices: all.slice(i, i + 500) });
+              toast(t`Main teams saved.`);
+              setOpen(false);
+              invalidate("/teams");
+              await reload();
+              onChanged();
+            }}
+          >
+            <Trans>Save</Trans>
+          </Button>
+        </Sheet>
+      ) : null}
+    </>
   );
 }
 
@@ -1534,7 +1635,8 @@ export function AdminAgeClassesPage() {
   useEffect(() => {
     if (!data || seededFor.current === path) return;
     seededFor.current = path;
-    setRows(data.ageClasses);
+    // The code as saved: renaming it takes the teams of the class along
+    setRows(data.ageClasses.map((a) => ({ ...a, was: a.code })));
   }, [data, path]);
 
   const update = (i: number, patch: Partial<AgeClass>) => setRows((r) => r!.map((x, j) => (j === i ? { ...x, ...patch } : x)));
@@ -1617,7 +1719,7 @@ export function AdminAgeClassesPage() {
                           <input class="input" style={{ width: "72px" }} inputMode="numeric" value={r.birthYearMax ?? ""} aria-label={t`Youngest year of birth`} onInput={(e) => update(i, { birthYearMax: num((e.target as HTMLInputElement).value) })} />
                         </td>
                         <td>
-                          <input class="input" style={{ width: "64px" }} inputMode="numeric" value={r.gameMinutes} aria-label={t`Game duration in minutes`} onInput={(e) => update(i, { gameMinutes: Number((e.target as HTMLInputElement).value) || 90 })} />
+                          <input class="input" style={{ width: "64px" }} inputMode="numeric" value={r.gameMinutes} aria-label={t`Game duration in minutes`} onChange={(e) => update(i, { gameMinutes: Number((e.target as HTMLInputElement).value) || 90 })} />
                         </td>
                         {requiredChoices.map((dt) => {
                           const duty = dt.name;
@@ -2086,7 +2188,7 @@ export function AdminExtraEventsPage() {
         <div class="content">
           <p class="small muted">
             <Trans>
-              All upcoming special events and games without handball4all of all teams. Tap to open the event, where you can edit, cancel or delete it.
+              All upcoming special events and games created by hand of all teams. Tap to open the event, where you can edit, cancel or delete it.
             </Trans>
           </p>
           <a class="btn btn-primary" href="/verwaltung/termin-neu">
@@ -2094,9 +2196,9 @@ export function AdminExtraEventsPage() {
             <Trans>Create special event</Trans>
           </a>
           <p class="small muted">
-            <Trans>You create games without handball4all in the team (Team → Create event).</Trans>
+            <Trans>You create games by hand in the team (Team → Create event).</Trans>
           </p>
-          <ExtraEventList path="/admin/extra-events" empty={t`No upcoming special events or games without handball4all.`} />
+          <ExtraEventList path="/admin/extra-events" empty={t`No upcoming special events or games created by hand.`} />
         </div>
       </main>
     </AdminOnly>

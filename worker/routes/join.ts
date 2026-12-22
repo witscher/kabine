@@ -8,13 +8,13 @@ import { assertInviteAllowed } from "../auth/owner";
 import { createSession, sessionCookie } from "../auth/session";
 import { finishRegistration, newWebauthnUserId, relyingParty, startRegistration } from "../auth/webauthn";
 import { loadClub, rememberOrigin, saveClub } from "../domain/club";
-import { emailSchema, issueEmailCode, mailer } from "../domain/email-login";
+import { emailSchema, expireVerifyCodes, issueEmailCode, mailer, mailErrorText } from "../domain/email-login";
 import { assertGroupLinkAllowed, assertGuardianCapacity, MAX_GUARDIANS, findValidInvite, type InviteRow, isGroupLink } from "../domain/invites";
 import { needsApproval, notifyGroupJoin, parentRequestStmts, personalLinkApproves, playerRequestStmt, privilegedSql } from "../domain/join-requests";
 import { NO_CHILD_ACCOUNT, teamLimits } from "../domain/child-limits";
 import { safeEqual } from "../lib/crypto";
 import { all, first, list, run, stmt } from "../lib/db";
-import { ApiError, badRequest, conflict, forbidden, gone, parse, readJson } from "../lib/http";
+import { ApiError, badRequest, conflict, forbidden, gone, lineText, parse, readJson } from "../lib/http";
 import { utcIso } from "../lib/time";
 import { distinctShortNames } from "../../shared/names";
 import { insertPasskey } from "./auth";
@@ -64,7 +64,7 @@ async function teamPlayers(db: D1Database, invite: Pick<InviteRow, "kind" | "per
 
 const PERSONAL_LINK_NEEDED = () => t`This person sets up their access with a personal link. Please ask your coach.`;
 
-const nameSchema = z.string().trim().min(1, { error: () => t`Please enter a name.` }).max(50, { error: () => t`The name is too long.` });
+const nameSchema = lineText().min(1, { error: () => t`Please enter a name.` }).max(50, { error: () => t`The name is too long.` });
 const tokenSchema = z.object({ token: z.string().min(1) });
 const verifySchema = z.object({ challengeId: z.string().min(1), response: z.record(z.string(), z.unknown()) });
 
@@ -125,6 +125,7 @@ joinRoutes.post("/join/info", async (c) => {
     });
   }
 
+  await assertInviteAllowed(c.env.DB, invite.id, invite.person_id!);
   const person = await first<{ first_name: string; last_name: string | null; has_account: number; is_admin: number; admin_email: string | null }>(
     c.env.DB,
     "SELECT first_name, last_name, is_admin, admin_email, EXISTS (SELECT 1 FROM accounts WHERE person_id = persons.id) AS has_account FROM persons WHERE id = ?",
@@ -390,7 +391,7 @@ export async function requestEmailConfirmation(env: Env, request: Request, accou
       ip: request.headers.get("cf-connecting-ip"),
     });
   } catch (err) {
-    console.warn("Confirmation e-mail not sent", err);
+    console.warn("Confirmation e-mail not sent", mailErrorText(err));
   }
 }
 
@@ -412,7 +413,7 @@ async function notifyNewDevice(env: Env, accountId: number): Promise<void> {
   try {
     await mailer.send(env, { to: account.email, subject, text, locale: account.locale });
   } catch (err) {
-    console.warn("New device notice not sent", err instanceof Error ? err.message : err);
+    console.warn("New device notice not sent", mailErrorText(err));
   }
 }
 
@@ -553,6 +554,8 @@ async function redeemPersonal(
   addPasskey: (accountId: number) => Promise<void>,
 ): Promise<number> {
   const db = env.DB;
+  // Again, as in buildJoinContext: the link may be opened now and used later
+  await assertInviteAllowed(db, invite.id, context.personId);
   let accountId = context.accountId;
   if (accountId == null) {
     try {
@@ -574,6 +577,8 @@ async function redeemPersonal(
       stmt(db, "DELETE FROM push_subscriptions WHERE account_id = ?", accountId),
       // The calendar address is a way in too: it is subscribed again from the new device
       stmt(db, "DELETE FROM calendar_tokens WHERE account_id = ?", accountId),
+      // Nor does a code still on its way to an address someone entered on the old devices confirm it now
+      expireVerifyCodes(db, accountId),
       // The admin had the link remove the address too (after the notice above went to it), and with it the mobile
       // number, which also receives sign-in codes
       ...(invite.clear_email === 1
@@ -694,8 +699,8 @@ joinRoutes.post("/bootstrap/info", async (c) => {
 });
 
 const bootstrapOptionsSchema = tokenSchema.extend({
-  firstName: z.string().trim().min(1).max(60).optional(),
-  lastName: z.string().trim().min(1).max(60).optional(),
+  firstName: lineText().min(1).max(60).optional(),
+  lastName: lineText().min(1).max(60).optional(),
   email: emailSchema.optional(),
 });
 

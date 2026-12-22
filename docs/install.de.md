@@ -43,7 +43,7 @@ Gleich danach öffnet sich der Einrichtungsassistent:
 1. Sprache und Region: Sprache, Land und Bundesland des Vereins (für Schulferien und Feiertage), Zeitzone.
 2. Verein: Name, Kurzname, Kürzel, Farben und Logo.
 3. Sportart und Saison: bringt Altersklassen, Spielzeiten und Helferdienste der Sportart mit.
-4. Funktionen: Helferdienste (mit Jugendschiedsrichtern und anderen Diensten, die ein Admin freigibt), Fahrgemeinschaften, handball4all, handball.net, SMS. Was jedes Modul tut und speichert, steht in der [Dokumentation der Module](https://kabine.dev/docs/#module).
+4. Funktionen: Helferdienste (mit Jugendschiedsrichtern und anderen Diensten, die ein Admin freigibt), Fahrgemeinschaften, handball4all, handball.net, SAMS (Volleyball), SMS. Was jedes Modul tut und speichert, steht in der [Dokumentation der Module](https://kabine.dev/docs/#module).
 5. E-Mail (optional): der SMTP-Server des Vereins oder Cloudflare Email Sending mit dem Workers-Paid-Tarif (siehe unten). Ab Werk aus.
 6. Erste Mannschaften: von Hand oder aus den Listen des Vereins importiert. Excel-Dateien (.xlsx, auch mehrere Blätter), CSV oder eine eingefügte Tabelle; gelesen werden nur Vorname, Nachname, Jahrgang, Mannschaft und Rolle, im Browser. Dieselbe Person in mehreren Listen wird zu einer; abweichende Jahrgänge und ähnliche Namen kommen als Rückfragen. Mannschaften, Trainer und Spieler werden erst angelegt, wenn alles geprüft und korrigiert ist. Derselbe Import steht später unter *Verwaltung → Import / Wiederherstellen*.
 7. Erste Personen: Trainer und weitere Admins, jeweils mit einem persönlichen Link.

@@ -6,6 +6,7 @@ export default defineSport({
   name: { en: "Handball", de: "Handball" },
   teamShorts: ADULT_TEAM_SHORTS,
   venue: "hall",
+  scoring: { unit: "goals", closeMargin: 4 },
   seasonStart: { month: 7, day: 1 },
   ageClasses: [
     { code: "Bambini", name: { en: "Bambini", de: "Bambini" }, rank: 0, youth: true, ageFrom: null, ageTo: 5, gameMinutes: 60, child: CHILD_VIA_PARENTS },

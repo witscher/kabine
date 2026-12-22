@@ -43,6 +43,7 @@ export function setClubButtonEnabled(on: boolean) {
 
 /** Followed teams of the last loaded page, so the star is there at once when home opens again (null: not known yet). */
 let knownTeams: FansPage["teams"] | null = null;
+if (typeof window !== "undefined") window.addEventListener("kabine:account-forgotten", () => (knownTeams = null));
 
 /** Games without an end count as over two hours after kick-off. */
 function endOf(g: FanGame): string {

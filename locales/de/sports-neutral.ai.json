@@ -1,0 +1,15 @@
+{
+  "Change helper slots or create a game by hand.": "Helferplätze ändern oder ein Spiel von Hand anlegen.",
+  "No upcoming special events or games created by hand yet.": "Noch keine kommenden Sondertermine oder von Hand angelegten Spiele.",
+  "A game that is not in the game schedule, e.g. a friendly or a tournament. With squad, meeting point and helper duties like every game.": "Ein Spiel, das nicht im Spielplan steht, z. B. Freundschaftsspiel oder Turnier. Mit Kader, Treffpunkt und Helferdiensten wie bei jedem Spiel.",
+  "All upcoming special events and games created by hand of all teams. Tap to open the event, where you can edit, cancel or delete it.": "Alle kommenden Sondertermine und von Hand angelegten Spiele aller Mannschaften. Antippen öffnet den Termin, dort kannst du ihn bearbeiten, absagen oder löschen.",
+  "You create games by hand in the team (Team → Create event).": "Spiele legst du von Hand in der Mannschaft an (Team → Termin anlegen).",
+  "No upcoming special events or games created by hand.": "Keine kommenden Sondertermine oder von Hand angelegten Spiele.",
+  "For example “SV Musterstadt 1900”": "Zum Beispiel „SV Musterstadt 1900“",
+  "Sets won and lost": "Gewonnene und verlorene Sätze",
+  "Point difference": "Punktdifferenz",
+  "Sets  [context: league table]": "Sätze",
+  "Duties of approved people from all teams (e.g. youth referee) are not part of any template: the home games of the age groups ticked under Admin → Age groups get them automatically (1 slot, 15 min before the start until the end of the game).": "Dienste für Freigegebene aus allen Mannschaften (z. B. Jugendschiedsrichter) gehören zu keiner Vorlage: Die Heimspiele der Altersklassen, die unter Verwaltung → Altersklassen angehakt sind, bekommen sie automatisch (1 Platz, 15 Min. vor Spielbeginn bis Spielende).",
+  "In the <0>Helpers</0> tab, on the card <1>Manage</1>: change time and slots per duty (0 hides it), add or remove a time block, sign someone up or hide the game. Friendlies, tournaments or match days that are not in the game schedule you create under <2>Team → Create event → Game</2>, the team then gets a message.": "Im Reiter <0>Helfer</0> auf der Karte <1>Verwalten</1>: Uhrzeit und Plätze je Dienst ändern (0 blendet ihn aus), einen Zeitblock hinzufügen oder entfernen, jemanden eintragen oder das Spiel ausblenden. Freundschaftsspiele, Turniere oder Spieltage, die nicht im Spielplan stehen, legst du unter <2>Team → Termin anlegen → Spiel</2> an, die Mannschaft bekommt dann eine Nachricht.",
+  "<0>Next steps:</0> Under teams, assign the coaches again; then the coaches create their training plans and link their team's new game schedule.": "<0>Nächste Schritte:</0> Unter Mannschaften die Trainer neu zuordnen, danach legen die Trainer ihre Trainingspläne an und verknüpfen den neuen Spielplan ihrer Mannschaft."
+}

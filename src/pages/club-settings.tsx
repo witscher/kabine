@@ -52,7 +52,7 @@ export function ClubProfileForm({
   const [contact, setContact] = useState(club.contact ?? "");
   const [sourceUrl, setSourceUrl] = useState(club.sourceUrl ?? "");
   // A fresh installation proposes the language the admin uses the app in, not the built-in default
-  const [defaultLocale, setDefaultLocale] = useState<Locale>(club.setupDone ? club.defaultLocale : currentLocale());
+  const [defaultLocale, setDefaultLocale] = useState<Locale>(club.setupDone || !show("region") ? club.defaultLocale : currentLocale());
   const [country, setCountry] = useState(club.country);
   const [subdivision, setSubdivision] = useState(club.subdivision ?? "");
   const [timeZone, setTimeZone] = useState(club.timeZone);
@@ -135,7 +135,7 @@ export function ClubProfileForm({
     <div class="stack">
       {show("name") ? (
         <section class="card card-pad stack" aria-label={t`Name`}>
-          <TextField label={t`Name of the club`} value={name} onInput={setName} maxLength={80} hint={t`For example “SV Musterstadt 1900 Handball”`} required />
+          <TextField label={t`Name of the club`} value={name} onInput={setName} maxLength={80} hint={t`For example “SV Musterstadt 1900”`} required />
           <TextField label={t`Short name`} value={shortName} onInput={setShortName} maxLength={24} hint={t`On the home screen and in notifications`} required />
           <TextField
             label={t`Abbreviation`}
@@ -233,12 +233,13 @@ export function ClubProfileForm({
           modules={cards ? club.modules : modules}
           onChange={
             cards
-              ? async (m) => {
-                  await patch({ modules: m });
+              ? async (_all, changed) => {
+                  // Only the one switched: two in quick succession must not undo each other
+                  await patch({ modules: changed as ClubModules });
                   // Saving the switches marks new modules as seen (dot and "New" badge)
                   void refreshSession();
                 }
-              : setModules
+              : (all) => setModules(all)
           }
           confirmOff={cards}
         />
@@ -457,7 +458,7 @@ function RegionCard() {
  * schedule sources (kind "fixtures") form their own group: the club may switch on several, each team picks
  * one of them.
  */
-export function ModulesSection({ modules, onChange, confirmOff = false }: { modules: ClubModules; onChange: (m: ClubModules) => unknown; confirmOff?: boolean }) {
+export function ModulesSection({ modules, onChange, confirmOff = false }: { modules: ClubModules; onChange: (all: ClubModules, changed: Partial<ClubModules>) => unknown; confirmOff?: boolean }) {
   const club = useClub();
   // Modules the admin has not been told about yet (src/news.tsx) get a "New" badge
   const fresh = new Set(useSession().me?.news?.newModules.map((m) => m.id) ?? []);
@@ -486,7 +487,8 @@ export function ModulesSection({ modules, onChange, confirmOff = false }: { modu
           disabled={!!m.requires && !modules[m.requires as ModuleId]}
           onChange={(v) => {
             const next = { ...modules, [id]: v };
-            if (!(confirmOff && !v && m.kind === "fixtures" && teams > 0)) return onChange(next);
+            const changed = { [id]: v } as Partial<ClubModules>;
+            if (!(confirmOff && !v && m.kind === "fixtures" && teams > 0)) return onChange(next, changed);
             // Saving at once: ask before a source that teams use is switched off (false: nothing saved)
             return confirmDialog({
               title: t`Switch off this source?`,
@@ -496,7 +498,7 @@ export function ModulesSection({ modules, onChange, confirmOff = false }: { modu
               }),
               confirmLabel: t`Switch off`,
               danger: true,
-            }).then((ok) => (ok ? onChange(next) : false));
+            }).then((ok) => (ok ? onChange(next, changed) : false));
           }}
         />
         {/* Read before switching on: the module's page on kabine.dev (from its README) */}

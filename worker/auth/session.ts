@@ -112,8 +112,10 @@ export async function extendSessionIfDue(db: D1Database, session: SessionRow, no
   return extend ? expiresAt : null;
 }
 
+/** Signs out; the device gets no more notifications for this account. */
 export async function deleteSession(db: D1Database, token: string): Promise<void> {
-  await run(db, "DELETE FROM sessions WHERE id = ?", await sha256Hex(token));
+  const id = await sha256Hex(token);
+  await db.batch([stmt(db, "DELETE FROM push_subscriptions WHERE session_id = ?", id), stmt(db, "DELETE FROM sessions WHERE id = ?", id)]);
 }
 
 export async function findSession(db: D1Database, token: string, now = Date.now()): Promise<SessionRow | null> {

@@ -244,7 +244,7 @@ describe("Produktfotos", () => {
     const up = await raw(`/api/polls/${id}/options/${hat}/image`, { method: "PUT", body: webp(1), cookie: coachCookie });
     expect(up.status).toBe(200);
     const url = ((await up.json()) as any).options[0].imageUrl as string;
-    expect(url).toBe(`/api/polls/${id}/options/${hat}/image?v=1`);
+    expect(url).toMatch(new RegExp(`^/api/polls/${id}/options/${hat}/image\\?v=\\d+$`));
     expect((await api(`/polls/${id}`, { cookie: monaCookie })).body.options[0].imageUrl).toBe(url);
     const img = await raw(url, { method: "GET", cookie: monaCookie });
     expect(img.status).toBe(200);
@@ -257,11 +257,15 @@ describe("Produktfotos", () => {
     expect((await raw(url, { method: "GET" })).status).toBe(401);
     // A new photo: new version
     const again = await raw(`/api/polls/${id}/options/${hat}/image`, { method: "PUT", body: webp(2), cookie: coachCookie });
-    expect(((await again.json()) as any).options[0].imageUrl).toBe(`/api/polls/${id}/options/${hat}/image?v=2`);
+    const second = ((await again.json()) as any).options[0].imageUrl as string;
+    expect(second).not.toBe(url);
     // Remove
     const del = await raw(`/api/polls/${id}/options/${hat}/image`, { method: "DELETE", cookie: coachCookie });
     expect(((await del.json()) as any).options[0].imageUrl).toBeNull();
     expect(await rows("SELECT option_id FROM poll_option_images")).toEqual([]);
+    // A photo after removing does not come back to an old address: browsers keep those for a year
+    const third = await raw(`/api/polls/${id}/options/${hat}/image`, { method: "PUT", body: webp(3), cookie: coachCookie });
+    expect([url, second]).not.toContain(((await third.json()) as any).options[0].imageUrl);
   });
 
   it("nur Ersteller und Admins, nur Bestellungen, nur Bilder, fällt mit der Umfrage weg", async () => {

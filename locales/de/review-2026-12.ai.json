@@ -1,0 +1,9 @@
+{
+  "These teams belong to an age group that would no longer exist: {teams}. Please keep its code or give the teams another age group first.": "Diese Mannschaften gehören zu einer Altersklasse, die es dann nicht mehr gäbe: {teams}. Bitte behalte das Kürzel bei oder gib den Mannschaften zuerst eine andere Altersklasse.",
+  "This age group does not exist.": "Diese Altersklasse gibt es nicht.",
+  "The chat could not be deleted right now. Please try again in a moment.": "Der Chat konnte gerade nicht gelöscht werden. Bitte versuche es gleich noch einmal.",
+  "{source} returned no games. The team's games stay as they are; please check the link.": "{source} hat keine Spiele geliefert. Die Spiele der Mannschaft bleiben, wie sie sind; bitte prüfe den Link.",
+  "You are signed in here as {signedInAs}. With this link you sign in as {accessFor} on this device instead.": "Du bist hier als {signedInAs} angemeldet. Mit diesem Link meldest du dich auf diesem Gerät stattdessen als {accessFor} an.",
+  "There is a newer picture. Please take a look at it first.": "Es gibt ein neueres Bild. Bitte sieh es dir zuerst an.",
+  "At most {CORE_MAX} players in the core squad.": "Höchstens {CORE_MAX} Spieler im Stammkader."
+}

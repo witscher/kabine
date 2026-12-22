@@ -37,7 +37,13 @@ type JoinInfo =
     };
 
 function tokenFromHash(): string {
-  return decodeURIComponent(location.hash.replace(/^#/, "")).trim();
+  const raw = location.hash.replace(/^#/, "");
+  try {
+    return decodeURIComponent(raw).trim();
+  } catch {
+    // A link cut or changed on the way ("%" at the end): the server says that it is not valid
+    return raw.trim();
+  }
 }
 
 /** Invitation links are for setting up only: people kept opening the team link instead of the app. */
@@ -210,6 +216,8 @@ export function JoinPage() {
 
   if (info.kind === "personal") {
     const until = fullDate(isoToLocalDate(info.expiresAt));
+    const signedInAs = info.loggedInAs;
+    const accessFor = info.person.name;
     return (
       <main class="page no-tabs">
         <TopBar title={t`Personal access`} kicker={t`Invitation`} />
@@ -225,6 +233,13 @@ export function JoinPage() {
                 ? t`With this link you set up a new passkey on this device for your existing access.`
                 : t`With this link you set up your access. Your login is a passkey: Face ID, fingerprint or the screen lock.`}
             </p>
+            {info.loggedInAs && info.loggedInAs !== info.person.name ? (
+              <Notice kind="yellow">
+                <Trans>
+                  You are signed in here as {signedInAs}. With this link you sign in as {accessFor} on this device instead.
+                </Trans>
+              </Notice>
+            ) : null}
             {info.revokeExisting ? (
               <Notice kind="yellow">
                 {info.clearEmail ? (

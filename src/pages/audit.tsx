@@ -2,7 +2,7 @@
 // Grouped by day, newest first. Modules add texts for their own actions (hook auditTexts in src/module-api.ts).
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import type { AuditEntry } from "../../shared/types";
 import { api, errorMessage } from "../api";
 import { useClub } from "../club";
@@ -88,6 +88,8 @@ export function auditText(e: AuditEntry): string {
       const role = roleName(d.role);
       return t`${who} removed ${person} from ${team} (${role})`;
     }
+    case "main_team":
+      return t`${who} made ${team} the main team of ${person}`;
     case "set_inactive":
       return t`${who} set ${person} inactive`;
     case "set_active":
@@ -168,7 +170,10 @@ export function AdminAuditPage() {
   const [more, setMore] = useState<AuditEntry[]>([]);
   const [hasMore, setHasMore] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
-  const entries = [...(first.data?.entries ?? []), ...more];
+  // A refetch of the first page brings new entries and pushes the oldest of it out: keep every entry once shown
+  const seen = useRef(new Map<number, AuditEntry>());
+  for (const e of [...(first.data?.entries ?? []), ...more]) seen.current.set(e.id, e);
+  const entries = [...seen.current.values()].sort((a, b) => b.id - a.id);
   const canLoad = hasMore ?? first.data?.hasMore ?? false;
 
   const dayOf = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: club.timeZone });

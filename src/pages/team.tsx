@@ -2,7 +2,7 @@ import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { clubName, useModule } from "../club";
 import { useLocation } from "preact-iso";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { renderSVG } from "uqr";
 import type { ChildLimits, ElsewhereEntry, PersonRef } from "../../shared/types";
 import type { GroupLinkCounts } from "../../shared/invites";
@@ -76,10 +76,14 @@ export interface TeamDetail {
     /** Push on at least one device */
     hasPush: boolean;
     /**
-     * Set when the person has an access and is also part of teams other coaches lead: the hint shown instead of the
-     * personal link, which an admin creates then (worker/auth/access-links.ts)
+     * Set when other coaches (the main team's) or an admin look after the access: the hint shown instead of the
+     * personal link (worker/auth/access-links.ts)
      */
     adminCreatesLink: string | null;
+    /** Plays in other teams too: the main team, null while an admin has not decided */
+    severalTeams: { main: { id: number; name: string } | null } | null;
+    /** Other coaches look after parent links and leaving the club: the hint shown instead of the buttons */
+    managedElsewhere: string | null;
     isCore: boolean;
     /** How often absent without excuse this season */
     unexcused: number;
@@ -243,7 +247,7 @@ export function TeamPage({ id }: { id: string }) {
             <p class="small muted">
               <Trans>Upcoming events created by hand. Tap one to open it for editing, cancelling or deleting.</Trans>
             </p>
-            <ExtraEventList path={`/teams/${team.id}/extra-events`} empty={t`No upcoming special events or games without handball4all yet.`} showTeams={false} />
+            <ExtraEventList path={`/teams/${team.id}/extra-events`} empty={t`No upcoming special events or games created by hand yet.`} showTeams={false} />
           </div>
         </details>
         <Segmented<Tab>
@@ -389,6 +393,7 @@ function RosterTab({ team, onChanged }: { team: TeamDetail; onChanged: () => voi
                   <span class="sub">
                     {birthYearLabel(p.birthYear)} · {p.hasAccount ? t`own access` : t`no own access`}
                     {p.guardians.length ? " · " + guardiansLabel(p.guardians) : ""}
+                    {p.severalTeams && p.severalTeams.main?.id !== team.id ? ` · ${mainTeamLabel(p.severalTeams.main?.name)}` : ""}
                   </span>
                   {p.ageWarning ? <span class="small warn-text">{p.ageWarning}</span> : null}
                 </span>
@@ -459,8 +464,7 @@ function RosterTab({ team, onChanged }: { team: TeamDetail; onChanged: () => voi
                     label={t`Core squad`}
                     checked={h.isCore}
                     onChange={async (core) => {
-                      const ids = coreIds(team);
-                      await api.put(`/teams/${team.id}/core-squad`, { personIds: core ? [...ids, h.person.id] : ids.filter((x) => x !== h.person.id) });
+                      await api.post(`/teams/${team.id}/core-squad/${h.person.id}`, { core });
                       onChanged();
                     }}
                   />
@@ -512,6 +516,8 @@ function StaffSection({ team, onChanged }: { team: TeamDetail; onChanged: () => 
   const [first, setFirst] = useState("");
   const [last, setLast] = useState("");
   const [link, setLink] = useState<{ url: string; expiresAt: string } | null>(null);
+  const openId = useRef<number | null>(null);
+  openId.current = open?.person.id ?? null;
   const staffCount = team.staff.length;
   const close = () => {
     setOpen(null);
@@ -603,7 +609,12 @@ function StaffSection({ team, onChanged }: { team: TeamDetail; onChanged: () => 
             <Button
               variant="primary"
               block
-              onClick={async () => setLink(await api.post<{ url: string; expiresAt: string }>(`/persons/${open.person.id}/personal-link`, {}))}
+              onClick={async () => {
+                const forId = open.person.id;
+                const res = await api.post<{ url: string; expiresAt: string }>(`/persons/${forId}/personal-link`, {});
+                // Closed or another person opened in the meantime: the link would stand under the wrong name
+                if (openId.current === forId) setLink(res);
+              }}
             >
               {open.hasAccount ? t`Link for new passkey` : t`Personal invitation link`}
             </Button>
@@ -630,6 +641,11 @@ function StaffSection({ team, onChanged }: { team: TeamDetail; onChanged: () => 
       ) : null}
     </section>
   );
+}
+
+/** In the squad list: a player whose main team is another one, or still open. */
+function mainTeamLabel(mainTeam: string | undefined): string {
+  return mainTeam ? t`main team ${mainTeam}` : t`main team open`;
 }
 
 function AddPlayerSheet({ team, onClose, onDone }: { team: TeamDetail; onClose: () => void; onDone: () => void }) {
@@ -703,7 +719,7 @@ function ExistingPlayerPicker({ team, onDone }: { team: TeamDetail; onDone: () =
   return (
     <div class="stack-sm">
       <p class="small muted">
-        <Trans>The person stays in their current team and also plays for {teamName}. Their coaches are informed.</Trans>
+        <Trans>The person also plays for {teamName}; their current team stays the main team. Its coaches are informed.</Trans>
       </p>
       {!data.candidates.length ? (
         <Empty title={t`No one found`}>
@@ -1315,6 +1331,8 @@ function SettingsTab({ team, onChanged }: { team: TeamDetail; onChanged: () => v
 
 export function PersonPage({ id, personId }: { id: string; personId: string }) {
   const { data: team, error, reload } = useQuery<TeamDetail>(`/teams/${id}`);
+  const shown = useRef(personId);
+  shown.current = personId;
   const player = team?.players.find((p) => String(p.person.id) === personId) ?? null;
   const helper = team?.helpers.find((h) => String(h.person.id) === personId) ?? null;
   const person = player?.person ?? helper?.person ?? null;
@@ -1356,11 +1374,12 @@ export function PersonPage({ id, personId }: { id: string; personId: string }) {
 
   const createLink = async (targetId: number, label: string) => {
     const res = await api.post<{ url: string; expiresAt: string }>(`/persons/${targetId}/personal-link`, {});
-    setLink({ ...res, for: label });
+    // The page may show someone else by now
+    if (shown.current === personId) setLink({ ...res, for: label });
   };
   const createParentLink = async () => {
     const res = await api.post<{ url: string; expiresAt: string }>(`/teams/${team.id}/invites`, { kind: "parent", personId: person.id });
-    setLink({ ...res, for: person.firstName, parentOf: true });
+    if (shown.current === personId) setLink({ ...res, for: person.firstName, parentOf: true });
   };
   const firstName = person.firstName;
   const fullName = personName(person);
@@ -1441,8 +1460,7 @@ export function PersonPage({ id, personId }: { id: string; personId: string }) {
                   label={t`Core squad`}
                   checked={player.isCore}
                   onChange={async (core) => {
-                    const ids = coreIds(team);
-                    await api.put(`/teams/${team.id}/core-squad`, { personIds: core ? [...ids, person.id] : ids.filter((x) => x !== person.id) });
+                    await api.post(`/teams/${team.id}/core-squad/${person.id}`, { core });
                     refresh();
                   }}
                 />
@@ -1461,6 +1479,8 @@ export function PersonPage({ id, personId }: { id: string; personId: string }) {
             )}
           </Notice>
         )}
+
+        {player?.severalTeams ? <MainTeamNote team={team} firstName={firstName} main={player.severalTeams.main} /> : null}
 
         {player ? (
           <section class="card card-body" aria-label={t`Access`}>
@@ -1484,7 +1504,7 @@ export function PersonPage({ id, personId }: { id: string; personId: string }) {
                 {player.hasAccount ? t`Link for new passkey` : t`Personal invitation link`}
               </Button>
             )}
-            {player.hasAccount ? (
+            {player.hasAccount && !player.adminCreatesLink ? (
               <Button
                 variant="danger"
                 onClick={async () => {
@@ -1540,6 +1560,7 @@ export function PersonPage({ id, personId }: { id: string; personId: string }) {
                       <Trans>Link for new passkey</Trans>
                     </Button>
                   )}
+                  {player.managedElsewhere ? null : (
                   <Button
                     size="sm"
                     variant="danger"
@@ -1561,10 +1582,11 @@ export function PersonPage({ id, personId }: { id: string; personId: string }) {
                   >
                     <Trans>Unlink</Trans>
                   </Button>
+                  )}
                 </div>
               </div>
             ))}
-            {team.parentsEnabled && player.guardians.length < 2 ? (
+            {team.parentsEnabled && player.guardians.length < 2 && !player.managedElsewhere ? (
               <div class="stack-sm" style={{ borderTop: player.guardians.length ? "1px solid var(--line)" : undefined, paddingTop: player.guardians.length ? "10px" : undefined }}>
                 <p class="small muted">
                   <Trans>A link for the parents of {firstName} only, to send to them directly instead of the team's parent link.</Trans>
@@ -1585,12 +1607,15 @@ export function PersonPage({ id, personId }: { id: string; personId: string }) {
               if (!(await confirmDialog({ title: t({ message: `Remove from ${teamName}?`, context: "team" }), message: t`${fullName} stays in the club but no longer belongs to ${teamName}.`, confirmLabel: t`Remove` }))) return;
               await api.del(`/teams/${team.id}/members/${person.id}?role=${role}`);
               invalidate(`/teams/${id}`, "/events");
-              history.back();
+              if (history.length > 1) history.back();
+              else location.assign(`/team/${id}`);
             }}
           >
             <Trans>Remove from the team</Trans>
           </Button>
-          {player ? (
+          {player?.managedElsewhere ? (
+            <p class="small muted">{player.managedElsewhere}</p>
+          ) : player ? (
             <Button
               variant="danger"
               icon="door"
@@ -1607,7 +1632,8 @@ export function PersonPage({ id, personId }: { id: string; personId: string }) {
                 await api.post(`/persons/${person.id}/leave`, {});
                 toast(t`Leaving recorded.`);
                 invalidate(`/teams/${id}`, "/events");
-                history.back();
+                if (history.length > 1) history.back();
+                else location.assign(`/team/${id}`);
               }}
             >
               <Trans>Leaving the club</Trans>
@@ -1666,7 +1692,22 @@ export function PersonPage({ id, personId }: { id: string; personId: string }) {
 }
 
 
-/** Helper duty template for home and away games (maintained club-wide, only chosen here). */
+/** Team → player who plays in several teams: which one is the main team and what that means. */
+function MainTeamNote({ team, firstName, main }: { team: TeamDetail; firstName: string; main: { id: number; name: string } | null }) {
+  const mainTeam = main?.name ?? "";
+  return (
+    <Notice>
+      {!main ? (
+        <Trans>{firstName} plays in several teams. An admin still has to choose the main team.</Trans>
+      ) : main.id === team.id ? (
+        <Trans>{firstName} also plays in other teams. This is the main team: you look after the access and the parents. An admin can change it.</Trans>
+      ) : (
+        <Trans>{firstName} also plays here. The main team is {mainTeam}; its coaches look after the access and the parents. An admin can change it.</Trans>
+      )}
+    </Notice>
+  );
+}
+
 /** Team → player: events of other teams and groups in the next two weeks (only if there are any). */
 function PlayerElsewhere({ teamId, personId, firstName }: { teamId: number; personId: number; firstName: string }) {
   const { data } = useQuery<{ entries: ElsewhereEntry[] }>(`/teams/${teamId}/players/${personId}/elsewhere`);

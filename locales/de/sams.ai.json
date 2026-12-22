@@ -1,0 +1,7 @@
+{
+  "Game schedule from SAMS": "Spielplan aus SAMS",
+  "Coaches link their team's calendar from the volleyball association's website (SAMS), and the club's server syncs the games and halls once a week when a coach opens the app.": "Trainer verknüpfen den Kalender ihrer Mannschaft von der Website des Volleyballverbands (SAMS), und der Server des Vereins gleicht Spiele und Hallen einmal pro Woche ab, wenn ein Trainer die App öffnet.",
+  "Open the team on your association's website, go to its games and paste the link of \"ics export\" (or the address of the team's page).": "Öffne die Mannschaft auf der Website deines Verbands, geh zu ihren Spielen und füge den Link hinter „ics export“ ein (oder die Adresse der Mannschaftsseite).",
+  "The games come from SAMS, the game schedule system most German volleyball associations use (not Bavaria). Your association's website shows the team's games from it.": "Die Spiele kommen aus SAMS, dem Spielbetriebssystem der meisten deutschen Volleyballverbände (nicht Bayern). Die Website deines Verbands zeigt die Spiele der Mannschaft daraus.",
+  "Link to the team's calendar at {vendor}": "Link zum Kalender der Mannschaft bei {vendor}"
+}

@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { type AppEnv, intParam, requireActor } from "../app";
 import { type Actor, parentsInCharge, requireAdmin } from "../auth/actor";
-import { assertMayReplaceAccess } from "../auth/access-links";
+import { assertManagesAccess, assertManagesPerson, assertNotNewParent } from "../auth/access-links";
 import { assertNotProtected, assertNotStaffUnlessAdmin } from "../auth/owner";
 import { relyingParty } from "../auth/webauthn";
 import { syncAutoSquads } from "../domain/auto-squad";
@@ -14,6 +14,7 @@ import { syncAutoGroups } from "../domain/groups";
 import { all, first, list, run, stmt } from "../lib/db";
 import { badRequest, conflict, forbidden, lineText, notFound, parse, readJson } from "../lib/http";
 import { utcIso } from "../lib/time";
+import { openMainTeams, setMainTeams } from "../domain/main-team";
 import { audit, auditStmt, personName } from "../domain/audit";
 
 export const personRoutes = new Hono<AppEnv>();
@@ -110,8 +111,10 @@ personRoutes.delete("/persons/:id/account", async (c) => {
   if (personId === actor.personId) throw badRequest(t`You cannot unlink your own access here.`);
   await assertNotProtected(c.env.DB, actor, personId);
   await assertNotStaffUnlessAdmin(c.env.DB, actor, personId);
-  const target = await first<{ is_admin: number }>(c.env.DB, "SELECT is_admin FROM persons WHERE id = ?", personId);
+  const target = await first<{ is_admin: number; first_name: string }>(c.env.DB, "SELECT is_admin, first_name FROM persons WHERE id = ?", personId);
   if (target?.is_admin && !actor.isAdmin) throw forbidden();
+  // As for a personal link: without the access, a link for a "first" one would hand it to whoever opens the link
+  if (target) await assertManagesAccess(c.env.DB, actor, { id: personId, firstName: target.first_name });
   const res = await run(c.env.DB, "DELETE FROM accounts WHERE person_id = ?", personId);
   if (!res.meta.changes) throw notFound(t`This person has no access.`);
   await audit(c.env.DB, actor, "account_removed", { personId });
@@ -125,7 +128,11 @@ personRoutes.delete("/guardianships/:guardianId/:childId", async (c) => {
   const guardianId = intParam(c, "guardianId");
   const childId = intParam(c, "childId");
   const isSelf = guardianId === actor.personId;
-  if (!isSelf) await requireManagePerson(c.env.DB, actor, childId);
+  if (!isSelf) {
+    await requireManagePerson(c.env.DB, actor, childId);
+    const target = await first<{ first_name: string }>(c.env.DB, "SELECT first_name FROM persons WHERE id = ?", childId);
+    if (target) await assertManagesPerson(c.env.DB, actor, { id: childId, firstName: target.first_name });
+  }
   const child = await personName(c.env.DB, childId);
   const res = await run(c.env.DB, "DELETE FROM guardianships WHERE guardian_id = ? AND child_id = ?", guardianId, childId);
   if (!res.meta.changes) throw notFound(t`This link does not exist.`);
@@ -204,17 +211,18 @@ personRoutes.post("/persons/:id/personal-link", async (c) => {
   const asParent = !target.is_admin && !target.coach && actor.children.some((ch) => ch.id === personId) && parentsInCharge(actor, personId);
   if (!target.is_admin && !target.coach && !asParent) {
     await requireManagePerson(c.env.DB, actor, personId);
-    // An existing access only from a coach who is responsible for the person alone, otherwise from an admin
-    await assertMayReplaceAccess(c.env.DB, actor, { id: personId, firstName: target.first_name });
+    // Only from the coaches responsible for the person (the main team's), otherwise from an admin
+    await assertManagesAccess(c.env.DB, actor, { id: personId, firstName: target.first_name });
   }
+  if (asParent && !actor.isAdmin) await assertNotNewParent(c.env.DB, actor, { id: personId, firstName: target.first_name });
   // No access for children whose teams allow none (children in the app); an admin can still restore one
   if (!actor.isAdmin && !(await childAccountAllowed(c.env.DB, personId))) {
     throw conflict(t`Children in this team have no own access. The parents use the app for their child.`, "no_child_account");
   }
   // On an existing account the link always replaces the previous passkeys and sessions (see routes/join.ts)
-  const account = await first<{ email: string | null }>(c.env.DB, "SELECT email FROM accounts WHERE person_id = ?", personId);
-  // Only when there is an address to remove
-  const clearsEmail = !!clearEmail && !!account?.email;
+  const account = await first<{ email: string | null; phone: string | null }>(c.env.DB, "SELECT email, phone FROM accounts WHERE person_id = ?", personId);
+  // Only when there is an address (or a mobile number, which receives codes too) to remove
+  const clearsEmail = !!clearEmail && !!(account?.email || account?.phone);
   const invite = await createInvite(c.env, { kind: "personal", personId, createdBy: actor.personId, clearEmail: clearsEmail });
   // With an existing access the link signs out the previous devices once it is used
   await audit(c.env.DB, actor, "personal_link", { personId, detail: { replacesAccess: !!account, ...(clearsEmail ? { clearsEmail: true } : {}) } });
@@ -248,11 +256,11 @@ personRoutes.get("/admin/persons", async (c) => {
     c.env.DB,
     `SELECT p.id, p.first_name, p.last_name, p.birth_year, p.is_active, p.is_admin, p.admin_email,
             EXISTS (SELECT 1 FROM accounts a WHERE a.person_id = p.id) AS has_account,
-            (SELECT a.email IS NOT NULL FROM accounts a WHERE a.person_id = p.id) AS has_email,
+            (SELECT a.email IS NOT NULL OR a.phone IS NOT NULL FROM accounts a WHERE a.person_id = p.id) AS has_email,
             (SELECT json_group_array(sg.duty_type_id) FROM skill_grants sg WHERE sg.person_id = p.id) AS skill_grants,
             EXISTS (SELECT 1 FROM club_members cm WHERE cm.person_id = p.id) AS is_club_member,
             (SELECT a.last_seen_on FROM accounts a WHERE a.person_id = p.id) AS last_seen_on,
-            (SELECT json_group_array(json_object('id', t.id, 'name', t.name, 'role', tm.role, 'kind', t.kind, 'parents', t.parents_enabled))
+            (SELECT json_group_array(json_object('id', t.id, 'name', t.name, 'role', tm.role, 'kind', t.kind, 'parents', t.parents_enabled, 'main', tm.is_main))
                FROM team_memberships tm JOIN teams t ON t.id = tm.team_id WHERE tm.person_id = p.id) AS teams,
             (SELECT group_concat(cp.first_name, ', ') FROM guardianships g JOIN persons cp ON cp.id = g.child_id WHERE g.guardian_id = p.id) AS children,
             (SELECT group_concat(DISTINCT t.name) FROM guardianships g JOIN team_memberships tm ON tm.person_id = g.child_id
@@ -280,13 +288,15 @@ personRoutes.get("/admin/persons", async (c) => {
       isClubMember: r.is_club_member === 1,
       /** Last activity of the access (local date), null = access never used or no access. */
       lastSeenOn: r.last_seen_on,
-      teams: (JSON.parse(r.teams ?? "[]") as { id: number; name: string; role: string; kind: string; parents: number }[]).map((m) => ({
+      teams: (JSON.parse(r.teams ?? "[]") as { id: number; name: string; role: string; kind: string; parents: number; main: number }[]).map((m) => ({
         id: m.id,
         name: m.name,
         role: m.role,
         isGroup: m.kind === "group",
         /** Parents take part in this team (a parent link for one child is possible) */
         parentsEnabled: m.parents === 1,
+        /** The player's main team (worker/domain/main-team.ts) */
+        isMain: m.main === 1,
       })),
       children: r.children,
       childTeams: (r.child_teams ?? "").split(",").filter(Boolean),
@@ -294,6 +304,25 @@ personRoutes.get("/admin/persons", async (c) => {
       parentIds: JSON.parse(r.parent_list ?? "[]") as number[],
     })),
   });
+});
+
+/** Players of several teams without a main team, with a suggestion. */
+personRoutes.get("/admin/main-teams", async (c) => {
+  requireAdmin(requireActor(c));
+  return c.json({ open: await openMainTeams(c.env.DB) });
+});
+
+const mainTeamsSchema = z.object({
+  choices: z.array(z.object({ personId: z.number().int().positive(), teamId: z.number().int().positive() })).min(1).max(500),
+});
+
+/** Admins set the main team, for one player or for all open ones at once. */
+personRoutes.put("/admin/main-teams", async (c) => {
+  const actor = requireActor(c);
+  requireAdmin(actor);
+  const { choices } = parse(mainTeamsSchema, await readJson(c.req.raw));
+  await setMainTeams(c.env.DB, actor, choices);
+  return c.json({ ok: true });
 });
 
 const adminPersonSchema = z.object({

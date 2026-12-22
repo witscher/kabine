@@ -16,7 +16,8 @@ export const GAME_REMINDER_DAYS = 3;
 export function afterMoveStatements(db: D1Database, e: EventRow, teams: TeamInfo[], now = Date.now()): D1PreparedStatement[] {
   const start = localToInstant(e.starts_at);
   if (start <= now) return [];
-  const out: D1PreparedStatement[] = [];
+  // "Excused" and "unexcused" of the old date do not count for the new one
+  const out: D1PreparedStatement[] = [stmt(db, "DELETE FROM attendance_marks WHERE event_id = ?", e.id)];
   if (e.attendance_recorded_at) {
     out.push(
       stmt(db, "DELETE FROM attendance WHERE event_id = ?", e.id),

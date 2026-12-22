@@ -6,8 +6,9 @@ import { deliver, MailNotConfigured, type MailSettings } from "./mail";
 import { sendText } from "./texts";
 import { z } from "zod";
 import { hmacB64url, randomToken, safeEqual, sha256Hex } from "../lib/crypto";
-import { first, run } from "../lib/db";
+import { first, run, stmt } from "../lib/db";
 import { badRequest, conflict, gone } from "../lib/http";
+import { SmtpError } from "../lib/smtp";
 import { utcIso } from "../lib/time";
 
 export const CODE_TTL_MS = 15 * 60_000;
@@ -189,13 +190,15 @@ async function bookCode(
 /**
  * A sign-in request for an address or number that belongs to no access: nothing is sent, but it counts against the
  * same limits as a known one. Otherwise the limit would answer "too many" only for people of the club and so tell
- * who is in it. The row keeps a keyed hash instead of the address and is expired from the start; the hourly
- * clean-up removes it after a day, like every code.
+ * who is in it. The row keeps a keyed hash instead of the address and a code hash nothing matches: checking a code
+ * answers "wrong" and counts the attempts, exactly as for a known address. The hourly clean-up removes it after a
+ * day, like every code.
  */
-export async function bookUnknownAddress(env: Env, input: { address: string; channel?: "email" | "sms"; ip: string | null }, now = Date.now()): Promise<void> {
+export async function bookUnknownAddress(env: Env, input: { address: string; channel?: "email" | "sms"; ip: string | null }, now = Date.now()): Promise<string> {
   const channel = input.channel ?? "email";
+  const requestId = randomToken(18);
   await bookCode(env, {
-    requestId: randomToken(18),
+    requestId,
     purpose: "login",
     channel,
     address: `unknown:${await hmacB64url(env.APP_SECRET, `unknown-address:${channel}:${input.address}`)}`,
@@ -203,10 +206,34 @@ export async function bookUnknownAddress(env: Env, input: { address: string; cha
     context: null,
     tokenHash: await sha256Hex(randomToken(24)),
     codeHash: randomToken(24),
-    expiresAt: now,
+    expiresAt: now + CODE_TTL_MS,
     ip: input.ip,
     now,
   });
+  return requestId;
+}
+
+/**
+ * Codes for confirming an address or number of this account no longer count: after a personal link, and for other
+ * addresses once a new one is entered or the address removed.
+ */
+export function expireVerifyCodes(db: D1Database, accountId: number, opts: { channel?: "email" | "sms"; except?: string } = {}): D1PreparedStatement {
+  return stmt(
+    db,
+    `UPDATE email_codes SET expires_at = ?2
+      WHERE account_id = ?1 AND purpose = 'verify' AND used_at IS NULL AND expires_at > ?2 AND (?3 IS NULL OR channel = ?3) AND email IS NOT ?4`,
+    accountId,
+    utcIso(),
+    opts.channel ?? null,
+    opts.except ?? null,
+  );
+}
+
+/** What a failed mail may leave in a log: kind and reply code. The mail server's reply often quotes the recipient. */
+export function mailErrorText(err: unknown): string {
+  if (err instanceof MailNotConfigured) return err.message;
+  if (err instanceof SmtpError) return `SmtpError ${err.code ?? ""}`.trim();
+  return err instanceof Error ? err.name : "Error";
 }
 
 /** Creates a code and sends it. Returns the request ID for entering the code. */
@@ -221,6 +248,8 @@ export async function issueEmailCode(
     ip: string | null;
     /** sms: the code goes as a text message to the phone number in `email` (SMS module) */
     channel?: "email" | "sms";
+    /** Takes over the sending, so the answer does not wait for it (sign-in: the time would tell who is in the club) */
+    background?: (sending: Promise<unknown>) => void;
   },
   now = Date.now(),
 ): Promise<string> {
@@ -244,14 +273,23 @@ export async function issueEmailCode(
   const club = await loadClub(env.DB);
   if (channel === "sms") {
     const app = club.shortName;
-    await sendText(env, input.email, t`${code} is your code for ${app}. It is valid for 15 minutes.`);
+    const sending = sendText(env, input.email, t`${code} is your code for ${app}. It is valid for 15 minutes.`);
+    if (input.background) input.background(sending);
+    else await sending;
     return requestId;
   }
-  await mailer.send(env, {
+  const sending = mailer.send(env, {
     to: input.email,
     subject: texts()[input.purpose].subject(code, club.shortName),
     text: mailText(input.purpose, code, `${input.origin}/email#${token}`, club.name),
   });
+  if (input.background) input.background(sending);
+  else {
+    await sending.catch((err: unknown) => {
+      // Unhandled it reaches the log and the list of server errors: without the server's reply (mailErrorText)
+      throw err instanceof MailNotConfigured ? err : new Error(`E-mail not sent (${mailErrorText(err)})`);
+    });
+  }
   return requestId;
 }
 

@@ -12,7 +12,7 @@ import { type AppEnv, requireActor } from "../app";
 import { type Actor, parentsInCharge } from "../auth/actor";
 import { clearedSessionCookie, createSession, deleteSession, deviceLabel, sessionCookie } from "../auth/session";
 import { finishLogin, finishRegistration, openLoginChallenge, startLogin, startRegistration, type StoredPasskey } from "../auth/webauthn";
-import { all, first, run } from "../lib/db";
+import { all, first, run, stmt } from "../lib/db";
 import { badRequest, conflict, forbidden, notFound, parse, readJson } from "../lib/http";
 import { todayLocal, utcIso } from "../lib/time";
 import { isYoung } from "../../shared/result";
@@ -260,8 +260,13 @@ authRoutes.get("/me/security", async (c) => {
 
 authRoutes.delete("/me/sessions/:id", async (c) => {
   const actor = requireActor(c);
-  const res = await run(c.env.DB, "DELETE FROM sessions WHERE id = ? AND account_id = ?", c.req.param("id"), actor.accountId);
-  if (!res.meta.changes) throw notFound();
+  const id = c.req.param("id");
+  const [, res] = await c.env.DB.batch([
+    // A lost phone gets no more notifications either
+    stmt(c.env.DB, "DELETE FROM push_subscriptions WHERE session_id = ? AND account_id = ?", id, actor.accountId),
+    stmt(c.env.DB, "DELETE FROM sessions WHERE id = ? AND account_id = ?", id, actor.accountId),
+  ]);
+  if (!res!.meta.changes) throw notFound();
   // The signed-out device may still have a chat open: all own chats reconnect, the others get in again at once
   c.executionCtx.waitUntil(revalidateChatAccess(c.env, { personIds: [actor.personId] }));
   return c.json({ ok: true });

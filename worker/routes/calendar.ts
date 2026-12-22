@@ -43,13 +43,15 @@ const prefsSchema = z.object({ training: z.boolean(), games: z.boolean(), duties
 
 calendarRoutes.put("/profile/calendar", async (c) => {
   const actor = requireActor(c);
-  const p = parse(prefsSchema, await readJson(c.req.raw));
+  // Only what is sent changes: two switches tapped quickly must not undo each other
+  const p = parse(prefsSchema.partial(), await readJson(c.req.raw));
+  const bit = (v: boolean | undefined) => (v === undefined ? null : v ? 1 : 0);
   const res = await run(
     c.env.DB,
-    "UPDATE calendar_tokens SET training = ?, games = ?, duties = ? WHERE account_id = ?",
-    p.training ? 1 : 0,
-    p.games ? 1 : 0,
-    p.duties ? 1 : 0,
+    "UPDATE calendar_tokens SET training = coalesce(?, training), games = coalesce(?, games), duties = coalesce(?, duties) WHERE account_id = ?",
+    bit(p.training),
+    bit(p.games),
+    bit(p.duties),
     actor.accountId,
   );
   if (!res.meta.changes) throw notFound(t`You do not have a calendar link yet.`);

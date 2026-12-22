@@ -6,6 +6,7 @@ export default defineSport({
   name: { en: "Other sport", de: "Andere Sportart" },
   teamShorts: ADULT_TEAM_SHORTS,
   venue: "venue",
+  scoring: { unit: "points", closeMargin: 4 },
   seasonStart: { month: 8, day: 1 },
   ageClasses: [
     { code: "Kids", name: { en: "Children", de: "Kinder" }, rank: 0, youth: true, ageFrom: null, ageTo: 11, gameMinutes: 90 },

@@ -9,12 +9,14 @@ import { z } from "zod";
 import { type AppEnv, requireActor } from "../app";
 import { requireAdmin } from "../auth/actor";
 import { chatStub } from "../domain/chat";
+import { reopenMainTeams } from "../domain/main-team";
 import { adoptLegacyQualifications } from "../domain/duties";
 import { loadClub, saveClub } from "../domain/club";
 import { all, batch, first, stmt, type Param } from "../lib/db";
 import { badRequest, parse, readJson } from "../lib/http";
 import { randomToken } from "../lib/crypto";
 import { nameKey } from "../../shared/list-import";
+import { validClubFields } from "./club";
 import { type ExportedChat, type IdMaps, RESTORE_TABLES, type RestoreChunkResult } from "../../shared/restore";
 
 export const restoreRoutes = new Hono<AppEnv>();
@@ -171,6 +173,11 @@ restoreRoutes.post("/admin/restore/rows", async (c) => {
     } else for (const col of schema.columns.filter((x) => x.pk)) where[col.name] = p.values[col.name] ?? null;
     for (const f of p.pending) result.fixups.push({ table, where, ...f });
   });
+  // An export from before main teams: with several teams the main one is open, not whichever row came first
+  if (table === "team_memberships") {
+    const added = prepared.filter((p, i) => !("is_main" in p.values) && inserts.some((x, n) => x.index === i && res[n]!.meta.changes));
+    if (added.length) await reopenMainTeams(db, added.map((p) => Number(p.values.person_id)));
+  }
   // An export from before 0.8.0: its youth referees become approvals of the youth referee duty
   if (["referees", "age_classes", "teams", "duty_types"].includes(table)) await adoptLegacyQualifications(db);
   return c.json(result);
@@ -345,9 +352,11 @@ restoreRoutes.post("/admin/restore/club", async (c) => {
   } catch {
     throw badRequest(t`The club settings in the export cannot be read.`);
   }
+  if (!imported || typeof imported !== "object" || Array.isArray(imported)) throw badRequest(t`The club settings in the export cannot be read.`);
   const current = await loadClub(c.env.DB);
   const oldOwner = typeof imported.ownerPersonId === "number" ? persons[String(imported.ownerPersonId)] : undefined;
-  delete imported.ownerPersonId;
-  await saveClub(c.env.DB, { ...(imported as object), ownerPersonId: current.ownerPersonId ?? oldOwner ?? null });
+  const fields = validClubFields(imported);
+  const modules = { ...current.modules, ...(fields.modules as object | undefined) };
+  await saveClub(c.env.DB, { ...fields, modules, ownerPersonId: current.ownerPersonId ?? oldOwner ?? null });
   return c.json({ ok: true });
 });

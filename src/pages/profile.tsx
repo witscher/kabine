@@ -593,7 +593,7 @@ interface NotificationSettings {
 export function NotificationsPage() {
   useDocumentTitle(t`Notifications`);
   const me = useMe();
-  const { data, error, reload, mutate } = useQuery<NotificationSettings>("/me/notifications");
+  const { data, error, reload } = useQuery<NotificationSettings>("/me/notifications");
   const topicLabels = notificationTopicLabels();
   return (
     <main class="page">
@@ -615,7 +615,7 @@ export function NotificationsPage() {
                     checked={p.topics[topic] ?? true}
                     onChange={async (enabled) => {
                       await api.put("/me/notifications", { personId: p.person.id, topic, enabled });
-                      mutate({ persons: data.persons.map((x) => (x.person.id === p.person.id ? { ...x, topics: { ...x.topics, [topic]: enabled } } : x)) });
+                      await reload();
                     }}
                   />
                 </li>
@@ -653,7 +653,7 @@ interface DutyPrefs {
 
 /** Helper plan "I can do this": the helper plan only offers duties that need prior knowledge after consent. */
 function SkillSwitches() {
-  const { data, mutate } = useQuery<DutyPrefs>("/profile/duty-prefs");
+  const { data, reload } = useQuery<DutyPrefs>("/profile/duty-prefs");
   if (!data?.skills.length && !data?.approved?.length) return null;
   // Timekeeper and scorer are the same qualification: one switch, internally two consents
   const table = data.skills.filter((sk) => ["timekeeper", "scorer", "zeitnehmer", "sekretaer"].includes(sk.code ?? ""));
@@ -694,7 +694,7 @@ function SkillSwitches() {
               onChange={async (on) => {
                 const ids = row.items.map((sk) => sk.dutyTypeId);
                 await api.put("/profile/duty-prefs", { skills: ids.map((dutyTypeId) => ({ dutyTypeId, on })) });
-                mutate({ ...data, skills: data.skills.map((x) => (ids.includes(x.dutyTypeId) ? { ...x, on } : x)) });
+                await reload();
                 invalidate("/duties");
               }}
             />

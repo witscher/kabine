@@ -59,15 +59,21 @@ export async function handleQueue(batch: MessageBatch<PushJob>, env: Env): Promi
           }
         }),
       );
-      const gone = outcomes.filter((o) => o.outcome === "gone").map((o) => o.id);
-      if (gone.length) await run(env.DB, "DELETE FROM push_subscriptions WHERE id IN (SELECT value FROM json_each(?))", list(gone));
-      const sent = outcomes.filter((o) => o.outcome === "sent").map((o) => o.id);
-      if (sent.length) await run(env.DB, "UPDATE push_subscriptions SET last_used_at = ? WHERE id IN (SELECT value FROM json_each(?))", utcIso(), list(sent));
-      // Try again only the devices whose push service asked for it: the others already have the push
-      const retry = outcomes.filter((o) => o.outcome === "retry").map((o) => o.id);
-      const attempt = job.attempt ?? 1;
-      if (retry.length && attempt < 3) {
-        await env.PUSH_QUEUE.send({ ...job, subscriptionIds: retry, attempt: attempt + 1 }, { delaySeconds: 30 * attempt });
+      // The pushes are out: if the bookkeeping fails, the job must not run again and send them a second time
+      try {
+        const gone = outcomes.filter((o) => o.outcome === "gone").map((o) => o.id);
+        if (gone.length) await run(env.DB, "DELETE FROM push_subscriptions WHERE id IN (SELECT value FROM json_each(?))", list(gone));
+        const sent = outcomes.filter((o) => o.outcome === "sent").map((o) => o.id);
+        if (sent.length) await run(env.DB, "UPDATE push_subscriptions SET last_used_at = ? WHERE id IN (SELECT value FROM json_each(?))", utcIso(), list(sent));
+        // Try again only the devices whose push service asked for it: the others already have the push
+        const retry = outcomes.filter((o) => o.outcome === "retry").map((o) => o.id);
+        const attempt = job.attempt ?? 1;
+        if (retry.length && attempt < 3) {
+          await env.PUSH_QUEUE.send({ ...job, subscriptionIds: retry, attempt: attempt + 1 }, { delaySeconds: 30 * attempt });
+        }
+      } catch (err) {
+        console.error("Push bookkeeping failed", err);
+        await recordServerError(env, "Push queue", err).catch(() => undefined);
       }
       message.ack();
     } catch (err) {

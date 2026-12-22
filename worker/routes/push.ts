@@ -50,9 +50,9 @@ pushRoutes.post("/push/subscriptions", async (c) => {
   const [saved] = await db.batch<{ account_id: number }>([
     stmt(
       db,
-      `INSERT INTO push_subscriptions (account_id, endpoint, p256dh, auth, device_label) VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO push_subscriptions (account_id, endpoint, p256dh, auth, device_label, session_id) VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(endpoint) DO UPDATE SET account_id = excluded.account_id, p256dh = excluded.p256dh,
-         auth = excluded.auth, device_label = excluded.device_label
+         auth = excluded.auth, device_label = excluded.device_label, session_id = excluded.session_id
         WHERE push_subscriptions.account_id = excluded.account_id
            OR (push_subscriptions.p256dh = excluded.p256dh AND push_subscriptions.auth = excluded.auth)
        RETURNING account_id`,
@@ -61,6 +61,8 @@ pushRoutes.post("/push/subscriptions", async (c) => {
       input.keys.p256dh.replace(/=+$/, ""),
       input.keys.auth.replace(/=+$/, ""),
       deviceLabel(c.req.header("user-agent") ?? null),
+      // Signing this device out ends its notifications (auth/session.ts, DELETE /me/sessions/:id)
+      actor.session.id,
     ),
     // The app's address as contact for the push services while ORIGIN is empty (workers.dev)
     stmt(

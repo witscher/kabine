@@ -207,7 +207,9 @@ export async function declineJoin(db: D1Database, teamId: number, personId: numb
     // Not while the access still waits in another team: that team's coaches decide there
     const elsewhere = `NOT EXISTS (SELECT 1 FROM join_requests WHERE person_id = ?1 AND new_access = 1)`;
     if (rows.some((r) => r.child_id == null)) {
-      statements.push(stmt(db, `DELETE FROM accounts WHERE person_id = ?1 AND ${elsewhere}`, personId));
+      // Not the access of someone who became a coach or admin meanwhile
+      const staff = `EXISTS (SELECT 1 FROM persons WHERE id = ?1 AND is_admin = 1) OR EXISTS (SELECT 1 FROM team_memberships WHERE person_id = ?1 AND role = 'coach')`;
+      statements.push(stmt(db, `DELETE FROM accounts WHERE person_id = ?1 AND ${elsewhere} AND NOT (${staff})`, personId));
     } else {
       statements.push(
         stmt(

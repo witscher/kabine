@@ -6,6 +6,8 @@
 
 **A self-hosted team app for amateur sports clubs that runs entirely on Cloudflare, with no server to run and nothing to pay on the free plan.**
 
+Kabine is actively developed in cooperation with a German handball club, where more than 400 active users provide feedback. It is not a hypothetical solution: it provides real value to real people.
+
 Trainings and games with yes/no responses, squads, team chat, push notifications, helper duties and carpools, for players, parents and coaches. Each club deploys its own copy into its own Cloudflare account with one click.
 
 **Try the demo, no sign-up:** [as a player](https://handball.kabine.dev/api/demo/login/player?lang=en) · [as a parent](https://handball.kabine.dev/api/demo/login/parent?lang=en) · [as a coach](https://handball.kabine.dev/api/demo/login/coach?lang=en) · [as an admin](https://handball.kabine.dev/api/demo/login/admin?lang=en)
@@ -25,7 +27,7 @@ Trainings and games with yes/no responses, squads, team chat, push notifications
   </tr>
 </table>
 
-It started as the app of a handball club, where several hundred players, parents and coaches use it every day. The demo and all pictures show an invented club; more in [docs/screenshots](docs/screenshots/en).
+It started as the app of that club. The demo and all pictures show an invented club; more in [docs/screenshots](docs/screenshots/en).
 
 ## Quick start
 
@@ -72,7 +74,7 @@ Built with TypeScript, [Hono](https://hono.dev), [Preact](https://preactjs.com) 
 - **Coaches** set up training plans once a season (school holidays are skipped), nominate squads, cancel or move trainings with one notification, invite players and parents by link and see who cannot be reached yet.
 - **Admins** set up the club with a wizard, import teams and people from Excel or CSV lists, and run the season change once a year.
 
-Optional modules: helper duties (with youth referees and other duties an admin approves), carpools, game schedules from handball4all and handball.net (German handball), SMS codes and reminders.
+Optional modules: helper duties (with youth referees and other duties an admin approves), carpools, game schedules from handball4all and handball.net (German handball) and SAMS (German volleyball), SMS codes and reminders.
 
 ## For clubs and data protection officers
 

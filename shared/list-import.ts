@@ -4,6 +4,9 @@
 // Only name, birth year, team and role are read: other columns (phone, address, remarks) are dropped right away.
 
 /** What a column holds. Everything else is "ignore". A date of birth counts as birthYear: only the year is kept. */
+/** Longest team name the server takes; longer ones from a list are cut, the admin sees and can rename them. */
+export const MAX_TEAM_NAME = 30;
+
 export const IMPORT_FIELDS = ["ignore", "name", "firstName", "lastName", "birthYear", "team", "role"] as const;
 export type ImportField = (typeof IMPORT_FIELDS)[number];
 
@@ -165,7 +168,7 @@ export function sheetFromRows(id: string, file: string, sheet: string, raw: stri
   const rows = raw.slice(headerIndex + 1).map((r) => Array.from({ length: width }, (_, i) => r[i] ?? ""));
   const mapping = guessMapping(header);
   const generic = /^(tabelle|sheet|blatt|table|liste?|list)\s*\d*$/i.test(sheet.trim()) || !sheet.trim();
-  const team = mapping.includes("team") || generic ? "" : sheet.trim().slice(0, 30);
+  const team = mapping.includes("team") || generic ? "" : sheet.trim().slice(0, MAX_TEAM_NAME);
   const role: ImportRole = mapping.includes("role") ? "player" : parseRole(`${sheet} ${file.replace(/\.[a-z]+$/i, "")}`);
   return { id, file, sheet, header, rows, headerRow: headerIndex + 1, mapping, team, role };
 }
@@ -292,7 +295,7 @@ export function rowsOfSheet(sheet: ImportSheet): ImportRow[] {
       firstName,
       lastName,
       birthYear,
-      team: (team >= 0 && cells[team]!.trim()) || sheet.team.trim() || null,
+      team: ((team >= 0 && cells[team]!.trim()) || sheet.team.trim()).slice(0, MAX_TEAM_NAME).trim() || null,
       role: role >= 0 && cells[role]!.trim() ? parseRole(cells[role]!) : sheet.role,
       source: { file: sheet.file, sheet: sheet.sheet, row: sheet.headerRow + i + 1 },
       doubts: [...new Set(doubts)],
@@ -478,4 +481,20 @@ export function suggestTeams(persons: ImportPerson[], ageClasses: ImportAgeClass
     }
     return { name: name.slice(0, 30), ageClassCode, gender: genderOf(name), existing: existing.has(name.toLowerCase()) };
   });
+}
+
+/**
+ * Renames a team in the review. Onto the name of another team (case aside) the two become one, with the members of
+ * both, each once per role.
+ */
+export function renameImportTeam(teams: ImportTeam[], persons: ImportPerson[], from: string, to: string): { teams: ImportTeam[]; persons: ImportPerson[] } {
+  const target = teams.find((tm) => tm.name !== from && tm.name.toLowerCase() === to.toLowerCase());
+  const name = target?.name ?? to;
+  return {
+    teams: target ? teams.filter((tm) => tm.name !== from) : teams.map((tm) => (tm.name === from ? { ...tm, name } : tm)),
+    persons: persons.map((p) => {
+      const memberships = p.memberships.map((m) => (m.team === from ? { ...m, team: name } : m));
+      return { ...p, memberships: memberships.filter((m, i) => memberships.findIndex((x) => x.team === m.team && x.role === m.role) === i) };
+    }),
+  };
 }

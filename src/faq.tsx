@@ -287,7 +287,7 @@ const coaches = (): Faq[] => [
     a: (
       <p>
         <Trans>
-          In the squad, tap <em>Add → From another team</em> and add the person. They then play in both teams and see joint training sessions only once.
+          In the squad, tap <em>Add → From another team</em> and add the person. They then play in both teams and see joint training sessions only once. Their first team stays the main team: its coaches look after the access and the parents. An admin can change it under Admin → People.
         </Trans>
       </p>
     ),
@@ -361,12 +361,12 @@ const coaches = (): Faq[] => [
     ),
   },
   {
-    q: t`Change helper slots or create a game without handball4all.`,
+    q: t`Change helper slots or create a game by hand.`,
     a: (
       <p>
         <Trans>
           In the <em>Helpers</em> tab, on the card <em>Manage</em>: change time and slots per duty (0 hides it), add or remove a time block, sign someone up or
-          hide the game. Friendlies, tournaments or match days without handball4all you create under <em>Team → Create event → Game</em>, the team then gets a
+          hide the game. Friendlies, tournaments or match days that are not in the game schedule you create under <em>Team → Create event → Game</em>, the team then gets a
           message.
         </Trans>
       </p>

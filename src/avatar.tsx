@@ -272,9 +272,13 @@ export function AvatarEditor(props: { personId: number; name: string; view: "sel
                 variant="primary"
                 icon="check"
                 onClick={async () => {
-                  await api.post(`/persons/${props.personId}/avatar/approve`);
-                  toast(t`Approved.`);
-                  await changed();
+                  try {
+                    await api.post(`/persons/${props.personId}/avatar/approve`, { version: info.pending });
+                    toast(t`Approved.`);
+                  } finally {
+                    // Also when there is a newer picture by now: show that one
+                    await changed();
+                  }
                 }}
               >
                 <Trans>Approve</Trans>

@@ -289,6 +289,9 @@ export function ChatRoomPage({ teamId }: { teamId: string }) {
   const retry = useRef(0);
   const lastRead = useRef(0);
   // Sent but not confirmed yet, by clientId: the text (and its mentions) goes back into the field if it does not arrive
+  /** Highest message number of the last answer, 0 before the first */
+  const newest = useRef(0);
+  for (const m of messages) if (!m.pending && m.id > newest.current) newest.current = m.id;
   const unconfirmed = useRef(new Map<string, { text: string; mentions: [string, number][] }>());
   // "New messages" divider: how far this person had read when opening the chat; stays put on reconnects
   const [unreadFrom, setUnreadFrom] = useState<number | null | undefined>(undefined);
@@ -326,6 +329,7 @@ export function ChatRoomPage({ teamId }: { teamId: string }) {
   useEffect(() => {
     // Per run of this effect: a socket of an earlier run (other team) neither reconnects nor changes this screen
     let active = true;
+    newest.current = 0;
     if (!room?.canRead) return;
     let timer: number | undefined;
     const connect = () => {
@@ -344,7 +348,9 @@ export function ChatRoomPage({ teamId }: { teamId: string }) {
           case "hello": {
             window.clearTimeout(helloTimeout);
             // Sent before the connection dropped and not confirmed: arrived if the history has it, else back into the field
-            const arrived = (id: string) => (msg.messages as Message[]).some((m) => m.authorId === me.person.id && m.text === unconfirmed.current.get(id)?.text);
+            // (newer than what this screen had before: the same words may stand there from an earlier message)
+            const before = newest.current;
+            const arrived = (id: string) => (msg.messages as Message[]).some((m) => m.id > before && m.authorId === me.person.id && m.text === unconfirmed.current.get(id)?.text);
             const sent = [...unconfirmed.current.keys()];
             for (const id of sent.filter(arrived)) unconfirmed.current.delete(id);
             giveBack(sent.filter((id) => unconfirmed.current.has(id)));
@@ -492,6 +498,7 @@ export function ChatRoomPage({ teamId }: { teamId: string }) {
   }, [messages, unreadFrom]);
 
   if (rooms.loading) return <Spinner />;
+  if (!rooms.data && rooms.error) return <ErrorBox error={rooms.error} onRetry={rooms.reload} />;
   if (!room) {
     return (
       <main class="page">

@@ -490,3 +490,28 @@ describe("Person dauerhaft löschen", () => {
     for (const s of [c, again]) s.ws.close();
   });
 });
+
+describe("Rechte enden sofort", () => {
+  const ids = async () => runInDurableObject(chatStub(env, wd), (_room, state) => state.storage.sql.exec("SELECT text FROM messages ORDER BY id").toArray().map((m) => m.text));
+
+  it("wer entfernt wurde, schreibt auch über die noch offene Verbindung nichts mehr", async () => {
+    const a = (await connect(wd, await loginAs(alma))) as any;
+    await a.next("hello");
+    // Without waiting for the closing handshake: what a client sends that ignores it
+    await (runInDurableObject as any)(chatStub(env, wd), async (room: any, state: DurableObjectState) => {
+      const [ws] = state.getWebSockets();
+      await room.fetch(new Request("https://chat.internal/kick", { method: "POST", headers: { "x-team-id": String(wd) }, body: JSON.stringify({ personIds: [alma] }) }));
+      await room.webSocketMessage(ws, JSON.stringify({ type: "send", text: "Noch da", clientId: "x" }));
+    });
+    expect(await ids()).toEqual([]);
+  });
+
+  it("mit der Gruppe geht ihr Chat; die nächste Gruppe mit derselben Nummer fängt leer an", async () => {
+    const admin = await loginAs(await person("Ada", { admin: true }));
+    const group = (await api("/groups", { cookie: admin, body: { name: "Orga" } })).body.id as number;
+    await postSystemMessage(env, [group], "Vertraulich");
+    expect((await api(`/teams/${group}`, { method: "DELETE", cookie: admin })).status).toBe(200);
+    const left = await runInDurableObject(chatStub(env, group), (_room, state) => state.storage.sql.exec("SELECT count(*) AS n FROM messages").one().n);
+    expect(left).toBe(0);
+  });
+});

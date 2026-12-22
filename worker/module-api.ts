@@ -143,8 +143,11 @@ export interface FixtureConnector {
    * resultDueGames). Only for sources that deliver results and whose terms allow it.
    */
   autoSyncResults?: boolean;
-  /** Texts for the link field in Team → Settings, in the language of the request. */
-  linkField(): { label: string; hint: string; placeholder: string };
+  /**
+   * Texts for the link field in Team → Settings, in the language of the request. `about`: one sentence on what the
+   * source is, for sources coaches may not know by name; `site`: the source's website, shown as a plain link.
+   */
+  linkField(): { label: string; hint: string; placeholder: string; about?: string; site?: { name: string; url: string } };
   /** The team's settings from a link the coach pastes; null if it is not a link of this source. */
   parseLink(input: string): FixtureSource | null;
   /** Short description of a linked source for the coach, e.g. "Association 216, league 555, team 999". */

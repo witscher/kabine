@@ -30,7 +30,8 @@ async function gameForCoach(db: D1Database, actor: Actor, eventId: number) {
   if (!event || event.kind !== "game") throw notFound(t`This game does not exist.`);
   const ctx = await loadEventContext(db, [event]);
   const teams = eventTeams(event, ctx);
-  const team = teams[0];
+  // Two own teams against each other: the one the coach leads
+  const team = teams.find((x) => actor.coachTeamIds.includes(x.id)) ?? teams[0];
   if (!team) throw notFound(t`No team is assigned to this game.`);
   if (!isCoachOf(actor, team.id)) throw forbidden(t`Only coaches of this team nominate the squad.`);
   return { event, ctx, team };
@@ -242,7 +243,22 @@ squadRoutes.put("/events/:id/squad", async (c) => {
   }
 
   const added = personIds.filter((id) => !current.has(id));
-  const removed = [...current.keys()].filter((id) => !personIds.includes(id));
+  // A game of two own teams: the other team's players are not in this list and stay nominated
+  const elsewhere = new Set(
+    (ctx.eventTeams.get(event.id) ?? []).length > 1
+      ? (
+          await all<{ person_id: number }>(
+            db,
+            `SELECT person_id FROM team_memberships WHERE role IN ('player', 'helper') AND team_id <> ?1 AND team_id IN (SELECT team_id FROM event_teams WHERE event_id = ?2)
+             UNION SELECT person_id FROM help_requests WHERE event_id = ?2 AND team_id <> ?1 AND status = 'accepted'
+             EXCEPT SELECT person_id FROM team_memberships WHERE role IN ('player', 'helper') AND team_id = ?1`,
+            team.id,
+            event.id,
+          )
+        ).map((r) => r.person_id)
+      : [],
+  );
+  const removed = [...current.keys()].filter((id) => !personIds.includes(id) && !elsewhere.has(id));
   const helperIds = new Set(
     (await all<{ person_id: number }>(db, "SELECT person_id FROM team_memberships WHERE team_id = ? AND role = 'helper'", team.id)).map((r) => r.person_id),
   );
@@ -533,7 +549,8 @@ squadRoutes.post("/help-requests/:id/answer", async (c) => {
   const statements = [
     stmt(
       c.env.DB,
-      "UPDATE help_requests SET status = ?, answered_by = ?, answered_at = ? WHERE id = ?",
+      // Only while it is open: the coach may withdraw it, or the other parent answer, at the same moment
+      "UPDATE help_requests SET status = ?, answered_by = ?, answered_at = ? WHERE id = ? AND status = 'open'",
       accept ? "accepted" : "declined",
       actor.accountId,
       now,
@@ -541,11 +558,12 @@ squadRoutes.post("/help-requests/:id/answer", async (c) => {
     ),
   ];
   if (accept) {
+    const accepted = "EXISTS (SELECT 1 FROM help_requests WHERE id = ? AND status = 'accepted')";
     statements.push(
-      stmt(c.env.DB, "INSERT OR IGNORE INTO nominations (event_id, person_id, is_helper) VALUES (?, ?, 1)", help.event_id, help.person_id),
+      stmt(c.env.DB, `INSERT OR IGNORE INTO nominations (event_id, person_id, is_helper) SELECT ?, ?, 1 WHERE ${accepted}`, help.event_id, help.person_id, help.id),
       stmt(
         c.env.DB,
-        `INSERT INTO responses (event_id, person_id, status, by_account, by_person, responded_at) VALUES (?, ?, 'yes', ?, ?, ?)
+        `INSERT INTO responses (event_id, person_id, status, by_account, by_person, responded_at) SELECT ?, ?, 'yes', ?, ?, ? WHERE ${accepted}
          ON CONFLICT(event_id, person_id) DO UPDATE SET status = 'yes', reason = NULL, is_late = 0,
            by_account = excluded.by_account, by_person = excluded.by_person, responded_at = excluded.responded_at`,
         help.event_id,
@@ -553,10 +571,12 @@ squadRoutes.post("/help-requests/:id/answer", async (c) => {
         actor.accountId,
         actor.personId,
         now,
+        help.id,
       ),
     );
   }
-  await c.env.DB.batch(statements);
+  const [answered] = await c.env.DB.batch(statements);
+  if (!answered!.meta.changes) throw conflict(t`This request has already been answered.`);
   const playerName = help.first_name;
   const teamName = help.team_name;
   await notifyCoaches(

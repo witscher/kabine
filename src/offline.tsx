@@ -25,6 +25,8 @@ function set(value: boolean) {
 }
 
 
+export const isOffline = (): boolean => offline;
+
 /** Called by the API client after every response. */
 export function noteResponse(res: Response) {
   set(res.headers.get("x-kabine-offline") === "1");

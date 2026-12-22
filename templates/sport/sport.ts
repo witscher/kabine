@@ -7,6 +7,8 @@ export default defineSport({
   name: { en: "__NAME__", de: "__NAME_DE__" },
   // TODO: where it is played: "hall", "pitch" or "venue" (neutral wording)
   venue: "hall",
+  // TODO: what a result counts ("goals", "sets" or "points") and up to which margin a loss counts as close
+  scoring: { unit: "goals", closeMargin: 4 },
   // Short codes of team names for the ball in the event list ("Men 1" → "M1"); add words your clubs use
   teamShorts: ADULT_TEAM_SHORTS,
   // TODO: first day of a season in this sport

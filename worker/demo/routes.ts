@@ -10,7 +10,7 @@ import { sessionCookie } from "../auth/session";
 import { loadClub } from "../domain/club";
 import { safeEqual } from "../lib/crypto";
 import { ApiError, forbidden } from "../lib/http";
-import { DEMO_ROLES, type DemoRole, demoSession, resetDemo } from "./reset";
+import { DEMO_MODULES_OFF, DEMO_ROLES, type DemoRole, demoSession, resetDemo } from "./reset";
 
 export const isDemo = (env: Env): boolean => env.APP_ENV === "demo";
 
@@ -31,8 +31,10 @@ const BLOCKED: RegExp[] = [
   // Product photos of orders, and the PayPal name and account of the polls module (would lead every visitor there)
   /^\/api\/polls\/\d+\/options\/\d+\/image$/,
   /^\/api\/polls\/payment$/,
-  // Restore writes rows and club settings as they come: it would bring in photos, other links and handball4all
+  // Restore writes rows and club settings as they come: it would bring in photos, other links and game schedule sources
   /^\/api\/admin\/restore\//,
+  // Maintenance would lock every other visitor out, and the nightly reset with them
+  /^\/api\/admin\/maintenance$/,
 ];
 
 /** Blocks the routes a visitor must not use in the demo (reading stays possible). */
@@ -48,7 +50,7 @@ export const demoGuard = async (c: import("hono").Context<AppEnv>, next: () => P
 
 /**
  * The links in the club profile lead every visitor somewhere (legal notice and privacy policy of the demo,
- * source code), and handball4all would load data from a third party: visitors cannot change them.
+ * source code), and the game schedule sources would load data from a third party: visitors cannot change them.
  */
 async function changesFixedClubSettings(c: import("hono").Context<AppEnv>): Promise<boolean> {
   let body: Record<string, unknown>;
@@ -60,7 +62,8 @@ async function changesFixedClubSettings(c: import("hono").Context<AppEnv>): Prom
   const club = await loadClub(c.env.DB);
   const links = ["legalNoticeUrl", "privacyUrl", "sourceUrl"] as const;
   if (links.some((k) => k in body && (body[k] || null) !== club[k])) return true;
-  return (body.modules as Record<string, unknown> | undefined)?.handball4all === true;
+  const modules = body.modules as Record<string, unknown> | undefined;
+  return DEMO_MODULES_OFF.some((id) => modules?.[id] === true);
 }
 
 export function demoRoutes(fetchApp: (request: Request, env: Env, ctx: HonoExecutionContext) => Response | Promise<Response>) {

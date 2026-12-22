@@ -28,6 +28,8 @@ const WAITING_ALLOWED: RegExp[] = [
   /^\/api\/auth\//,
   /^\/api\/club(\/logo)?$/,
   /^\/api\/me\/(locale|security|sessions|passkeys|email)(\/|$)/,
+  // A personal link from the coach counts as the approval, also when opened on this device
+  /^\/api\/join\/(info|options|email|verify)$/,
 ];
 
 export function requireActor(c: Ctx): Actor {

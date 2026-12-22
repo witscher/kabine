@@ -1,11 +1,12 @@
 import { t } from "@lingui/core/macro";
 // Profile pictures: upload, approve, serve, remove.
 import { Hono } from "hono";
+import { z } from "zod";
 import { type AppEnv, intParam, requireActor } from "../app";
 import type { Actor } from "../auth/actor";
 import { enqueuePush } from "../domain/notify";
 import { all, first, run, stmt } from "../lib/db";
-import { ApiError, badRequest, conflict, forbidden, notFound } from "../lib/http";
+import { ApiError, badRequest, conflict, forbidden, notFound, parse, readJson } from "../lib/http";
 import { nowLocal } from "../lib/time";
 
 export const avatarRoutes = new Hono<AppEnv>();
@@ -201,12 +202,17 @@ avatarRoutes.post("/persons/:id/avatar/approve", async (c) => {
   const s = await loadSubject(c.env.DB, intParam(c, "id"));
   if (!isGuardian(actor, s)) throw forbidden(t`Only linked parents can approve a profile picture.`);
   const db = c.env.DB;
+  // The version the parent has seen (an app that has not updated yet does not send it)
+  const { version } = parse(z.object({ version: z.number().int().optional() }), await readJson(c.req.raw).catch(() => ({})));
   const pending = await first<{ version: number }>(db, "SELECT version FROM avatars WHERE person_id = ? AND status = 'pending'", s.id);
   if (!pending) throw conflict(t`No picture is waiting for approval.`);
-  await db.batch([
-    stmt(db, "DELETE FROM avatars WHERE person_id = ? AND status = 'approved'", s.id),
-    stmt(db, "UPDATE avatars SET status = 'approved', approved_by = ? WHERE person_id = ? AND status = 'pending'", actor.personId, s.id),
+  const changed = () => conflict(t`There is a newer picture. Please take a look at it first.`, "picture_changed");
+  if (version !== undefined && version !== pending.version) throw changed();
+  const [, approved] = await db.batch([
+    stmt(db, "DELETE FROM avatars WHERE person_id = ?1 AND status = 'approved' AND EXISTS (SELECT 1 FROM avatars WHERE person_id = ?1 AND status = 'pending' AND version = ?2)", s.id, pending.version),
+    stmt(db, "UPDATE avatars SET status = 'approved', approved_by = ? WHERE person_id = ? AND status = 'pending' AND version = ?", actor.personId, s.id, pending.version),
   ]);
+  if (!approved!.meta.changes) throw changed();
   const accounts = await all<{ id: number }>(db, "SELECT id FROM accounts WHERE person_id = ? AND disabled_at IS NULL", s.id);
   const name = actor.firstName;
   await enqueuePush(c.env, accounts.map((a) => a.id), () => ({

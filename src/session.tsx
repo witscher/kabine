@@ -4,10 +4,12 @@ import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequest
 import { createContext, type ComponentChildren } from "preact";
 import { useCallback, useContext, useEffect, useRef, useState } from "preact/hooks";
 import type { Me, SessionResponse } from "../shared/types";
-import { api, errorMessage } from "./api";
+import { api, ApiError, errorMessage } from "./api";
 import { adoptAccountLocale } from "./i18n";
 import { refreshBadge, setBadge } from "./badge";
-import { clearOfflineData } from "./offline";
+import { accountChanged, dropOldImportDraft, forgetAccount, rememberAccount } from "./device-data";
+import { clearOfflineData, isOffline } from "./offline";
+import { keepPushRegistered } from "./push";
 import { clearCache } from "./store";
 
 interface SessionState {
@@ -34,9 +36,18 @@ export function SessionProvider({ children }: { children: ComponentChildren }) {
     try {
       const res = await api.get<SessionResponse>("/session");
       const next = res.authenticated ? res.me : null;
+      // Another account than last time, or none any more, without a sign-out in between: nothing of the one before
+      // stays, neither in memory nor for offline use. Not from an answer stored for offline use.
+      if (!isOffline() && accountChanged(next?.accountId ?? null)) {
+        forgetAccount();
+        clearCache();
+        await clearOfflineData();
+      }
+      if (next) rememberAccount(next.accountId);
       setMe(next);
       // The language chosen on the account (also on another device) wins over this device
       if (next) adoptAccountLocale(next.locale, (locale) => void api.put("/me/locale", { locale }).catch(() => undefined));
+      if (next) void keepPushRegistered(next.accountId);
       if (next) refreshBadge();
       else setBadge(0);
       return next;
@@ -48,7 +59,13 @@ export function SessionProvider({ children }: { children: ComponentChildren }) {
   }, []);
 
   const logout = useCallback(async () => {
-    await api.post("/auth/logout").catch(() => {});
+    try {
+      await api.post("/auth/logout");
+    } catch (err) {
+      // Already signed out is fine. Otherwise the session would go on and the next start would be signed in again.
+      if (!(err instanceof ApiError && err.status === 401)) throw err;
+    }
+    forgetAccount();
     clearCache();
     await clearOfflineData();
     setBadge(0);
@@ -56,10 +73,12 @@ export function SessionProvider({ children }: { children: ComponentChildren }) {
   }, []);
 
   useEffect(() => {
+    dropOldImportDraft();
     void refresh();
     const onUnauthorized = () => {
       // The session ended: nothing of this account stays for the next one (public pages without a session keep theirs)
       if (meRef.current) clearCache();
+      forgetAccount();
       setMe(null);
       void clearOfflineData();
     };

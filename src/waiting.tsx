@@ -47,7 +47,7 @@ export function WaitingPage() {
             <Trans>Signed in as {name}</Trans>
           </p>
           <LanguageSwitch />
-          <Button variant="ghost" icon="logout" onClick={() => void logout()}>
+          <Button variant="ghost" icon="logout" onClick={() => logout()}>
             <Trans>Sign out</Trans>
           </Button>
         </section>

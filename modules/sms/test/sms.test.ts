@@ -45,7 +45,8 @@ describe("SMS-Modul", () => {
     expect(unknown.body.requestId).toBeTruthy();
     expect(texts).toHaveLength(1);
     const start = await api("/auth/sms/start", { body: { phone: "+49 151 23456789" } });
-    expect(texts).toHaveLength(2);
+    // Sent after the answer, so its time does not tell whether the number is known
+    await vi.waitFor(() => expect(texts).toHaveLength(2));
     const login = await api("/auth/email/verify", { body: { requestId: start.body.requestId, code: codeOf(texts[1]!.text) } });
     expect(login.body).toMatchObject({ ok: true, kind: "login" });
   });

@@ -3,7 +3,9 @@
 // fetched for it; the sync stores it from the schedule it fetches anyway.
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
+import { scoringOf } from "../shared/sports";
 import type { LeagueTable, LeagueTableRow } from "../shared/types";
+import { useClub } from "./club";
 import { stamp } from "./format";
 import { Icon } from "./icons";
 
@@ -16,6 +18,10 @@ export function LeagueTableCard({ table }: { table: LeagueTable }) {
   const pts = own ? points(own) : "";
   const when = stamp(table.fetchedAt);
   const source = table.source;
+  // Volleyball tables show sets won and lost ("x:y"), other sports the difference of goals or points
+  const unit = scoringOf(useClub().sport).unit;
+  const diffLabel = unit === "sets" ? t`Sets won and lost` : unit === "points" ? t`Point difference` : t`Goal difference`;
+  const diffHead = unit === "sets" ? t({ message: "Sets", context: "league table" }) : t({ message: "Diff.", context: "league table" });
   return (
     <details class="card howto-fold league-table">
       <summary>
@@ -34,7 +40,7 @@ export function LeagueTableCard({ table }: { table: LeagueTable }) {
               <th aria-label={t`Position`}>{t({ message: "Pos.", context: "league table" })}</th>
               <th class="team">{t({ message: "Team", context: "league table" })}</th>
               <th aria-label={t`Games`}>{t({ message: "Gms.", context: "league table" })}</th>
-              <th aria-label={t`Goal difference`}>{t({ message: "Diff.", context: "league table" })}</th>
+              <th aria-label={diffLabel}>{diffHead}</th>
               <th aria-label={t`Points`}>{t({ message: "Pts.", context: "league table" })}</th>
             </tr>
           </thead>
@@ -46,7 +52,7 @@ export function LeagueTableCard({ table }: { table: LeagueTable }) {
                   <td>{r.pos ?? ""}</td>
                   <td class="team">{r.team}</td>
                   <td>{r.games}</td>
-                  <td>{diff > 0 ? `+${diff}` : diff}</td>
+                  <td>{unit === "sets" ? `${r.goalsFor}:${r.goalsAgainst}` : diff > 0 ? `+${diff}` : diff}</td>
                   <td>{points(r)}</td>
                 </tr>
               );

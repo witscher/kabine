@@ -39,7 +39,7 @@ async function startPreview(port: number, copyState = true): Promise<ChildProces
     rmSync(state, { recursive: true, force: true });
     cpSync(".wrangler/e2e-state", state, { recursive: true });
   }
-  const proc = spawn("npx", ["vite", "preview", "--port", String(port)], {
+  const proc = spawn("npx", ["vite", "preview", "--port", String(port), "--bypass-lock"], {
     env: { ...process.env, KABINE_E2E: "1", KABINE_E2E_STATE: state },
     detached: true,
     stdio: "ignore",
@@ -1113,9 +1113,50 @@ test("Kader: Spielerin aus der 2. Mannschaft zusätzlich aufnehmen", async () =>
   await expect(page.getByText("Nele spielt jetzt auch in der wT.")).toBeVisible();
   await sheet.getByRole("button", { name: /Schließen|Zurück/ }).first().click().catch(() => page.keyboard.press("Escape"));
   await expect(roster).toContainText("Nele Zwei");
+  await expect(roster).toContainText("Stammmannschaft wT2");
+
+  // The other team's coach leaves access and parents to the main team
+  const c = coach.page;
+  const shot = async (p: Page, name: string) => {
+    if (process.env.E2E_SHOTS) await p.screenshot({ path: `${process.env.E2E_SHOTS}/${name}.png` });
+  };
+  await c.goto(`/team/1/person/${nele}`);
+  await expect(c.getByText("Nele spielt auch hier. Die Stammmannschaft ist wT2")).toBeVisible();
+  await expect(c.getByRole("button", { name: "Persönlichen Einladungslink" })).toHaveCount(0);
+  await expect(c.getByRole("button", { name: "Vereinsaustritt" })).toHaveCount(0);
+  await expect(c.getByRole("button", { name: "Aus der Mannschaft entfernen" })).toBeVisible();
+  await shot(c, "main-team-player");
+
+  // An admin makes it the main team
+  await page.goto("/verwaltung/personen");
+  await page.getByRole("button", { name: /Nele Zwei/ }).click();
+  const person = page.getByRole("dialog");
+  await person.locator(".list-row", { hasText: /^wT\D/ }).getByRole("button", { name: "Als Stamm setzen" }).click();
+  await expect(page.getByText("wT ist jetzt die Stammmannschaft von Nele.")).toBeVisible();
+  await person.getByText("Mannschaften und Gruppen").scrollIntoViewIfNeeded();
+  await shot(page, "main-team-admin");
+  await c.goto(`/team/1/person/${nele}`);
+  await expect(c.getByText("Hier ist die Stammmannschaft")).toBeVisible();
+  await expect(c.getByRole("button", { name: "Persönlichen Einladungslink" })).toBeVisible();
+
+  // Out of the main team with two others left: an admin confirms the suggestion
+  const { id: third } = await (await page.request.post("/api/teams", { data: { name: "wT4", ageClassCode: "wD", level: 3 } })).json();
+  expect((await page.request.post(`/api/teams/${third}/members`, { data: { personId: nele, role: "player" } })).ok()).toBe(true);
+  expect((await page.request.delete(`/api/teams/1/members/${nele}?role=player`)).ok()).toBe(true);
+  await page.goto("/verwaltung/personen");
+  await expect(page.getByText("1 Spieler ist in mehreren Mannschaften und hat noch keine Stammmannschaft.")).toBeVisible();
+  await shot(page, "main-team-open");
+  await page.getByRole("button", { name: "Stammmannschaften festlegen" }).click();
+  const choose = page.getByRole("dialog", { name: "Stammmannschaften festlegen" });
+  await expect(choose.getByLabel("Nele Zwei")).toHaveValue(String(second));
+  await shot(page, "main-team-choose");
+  await choose.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Stammmannschaften gespeichert.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Stammmannschaften festlegen" })).toHaveCount(0);
 
   await page.request.delete(`/api/admin/persons/${nele}`);
   await page.request.delete(`/api/teams/${second}`);
+  await page.request.delete(`/api/teams/${third}`);
 });
 
 test("Woanders dabei: Trainer sieht im eigenen Training und auf der Spielerseite Termine anderer Mannschaften", async () => {

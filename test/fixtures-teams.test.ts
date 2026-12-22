@@ -122,9 +122,26 @@ describe("one game schedule source per team", () => {
     // A sync of team A without the game cancels A's game, team B's game stays untouched
     // (the next sync would wait for minIntervalMs)
     await env.DB.prepare("UPDATE teams SET fixture_synced_at = NULL").run();
-    await sync(teamA, h4aPayload([]));
-    expect(await gamesOf(teamA)).toEqual([{ external_ref: "handball4all:1", cancelled: 1 }]);
+    await sync(teamA, h4aPayload([{ id: "2", date: d }]));
+    expect(await gamesOf(teamA)).toEqual([
+      { external_ref: "handball4all:1", cancelled: 1 },
+      { external_ref: "handball4all:2", cancelled: 0 },
+    ]);
     expect(await gamesOf(teamB)).toEqual([{ external_ref: "testSource:t1", cancelled: 0 }]);
+  });
+
+  it("an empty schedule cancels nothing and says so", async () => {
+    await link(teamA, "handball4all", H4A_LINK);
+    // Nothing scheduled yet: fine
+    expect(await sync(teamA, h4aPayload([]))).toMatchObject({ created: 0, cancelled: 0 });
+    const again = () => env.DB.prepare("UPDATE teams SET fixture_synced_at = NULL").run();
+    await again();
+    await sync(teamA, h4aPayload([{ id: "1", date: addDays(todayLocal(), 10) }]));
+    await again();
+    await api(`/teams/${teamA}/games/claim`, { cookie, body: { manual: true } });
+    expect((await api(`/teams/${teamA}/games/import`, { cookie, body: { data: h4aPayload([]) } })).status).toBe(422);
+    expect(await gamesOf(teamA)).toEqual([{ external_ref: "handball4all:1", cancelled: 0 }]);
+    expect((await one<{ fixture_error: string }>("SELECT fixture_error FROM teams WHERE id = ?", teamA)).fixture_error).toContain("handball4all");
   });
 
   it("a link has to fit the chosen source", async () => {

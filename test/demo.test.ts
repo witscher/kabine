@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { app } from "../worker/index";
+import { MODULES } from "../modules";
 import { DEMO_ROLES, demoLocalHour, resetDemo } from "../worker/demo/reset";
 import { splitSql } from "../worker/demo/split-sql";
 import { loadClub, saveClub } from "../worker/domain/club";
@@ -79,7 +80,7 @@ describe("demo installation", () => {
 
   it("has no game schedules from handball4all, so visitors' browsers load nothing from third parties", async () => {
     const club = JSON.parse((await one<{ value: string }>("SELECT value FROM app_meta WHERE key = 'club'"))!.value);
-    expect(club.modules.handball4all).toBe(false);
+    for (const m of MODULES.filter((x) => x.kind === "fixtures")) expect(club.modules[m.id], m.id).toBe(false);
   });
 
   it("links the legal notice and privacy policy of kabine.dev, which visitors cannot change", async () => {
@@ -92,7 +93,7 @@ describe("demo installation", () => {
     expect((await put({ legalNoticeUrl: "https://evil.example/" })).status).toBe(403);
     expect((await put({ privacyUrl: null })).status).toBe(403);
     expect((await put({ sourceUrl: "https://evil.example/" })).status).toBe(403);
-    expect((await put({ modules: { handball4all: true } })).status).toBe(403);
+    for (const m of MODULES.filter((x) => x.kind === "fixtures")) expect((await put({ modules: { [m.id]: true } })).status, m.id).toBe(403);
     // The settings form sends the unchanged links along with everything else
     expect((await put({ shortName: club.shortName, legalNoticeUrl: club.legalNoticeUrl, privacyUrl: club.privacyUrl, sourceUrl: null })).status).toBe(200);
   });
@@ -122,6 +123,9 @@ describe("demo installation", () => {
       ["DELETE", "/api/mascot/images/win"],
       // Restore would bring in photos, other links and handball4all past the checks above
       ["POST", "/api/admin/restore/rows"],
+      // Maintenance would lock everyone else out
+      ["PUT", "/api/admin/maintenance"],
+      ["POST", "/api/admin/maintenance"],
       ["POST", "/api/admin/restore/fixups"],
       ["POST", "/api/admin/restore/chat"],
       ["POST", "/api/admin/restore/club"],

@@ -13,9 +13,9 @@ import { moduleMascot } from "../modules";
 import { markModulesSeen } from "../domain/news";
 import { holidaySource } from "../domain/holidays";
 import { currentLocale } from "../i18n";
-import { badRequest, forbidden, parse, readJson } from "../lib/http";
+import { badRequest, forbidden, lineText, parse, readJson } from "../lib/http";
 import { run } from "../lib/db";
-import { utcIso } from "../lib/time";
+import { isDate, utcIso } from "../lib/time";
 import { audit } from "../domain/audit";
 
 export const clubRoutes = new Hono<AppEnv>();
@@ -38,10 +38,13 @@ clubRoutes.get("/club", async (c) => {
 });
 
 const color = z.string().refine(isHexColor, { error: () => t`Invalid colour.` });
+const isHttps = (url: string) => /^https:\/\//.test(url);
+
 const clubSchema = z.object({
-  name: z.string().trim().min(1).max(80).optional(),
-  shortName: z.string().trim().min(1).max(24).optional(),
-  abbr: z.string().trim().max(8).optional(),
+  // One line each: they stand in mail subjects and calendar entries (rule 29)
+  name: lineText().min(1).max(80).optional(),
+  shortName: lineText().min(1).max(24).optional(),
+  abbr: lineText().max(8).optional(),
   colors: z.object({ primary: color, accent: color }).optional(),
   legalNoticeUrl: z.string().trim().url().max(300).nullable().optional(),
   privacyUrl: z.string().trim().url().max(300).nullable().optional(),
@@ -59,11 +62,29 @@ const clubSchema = z.object({
   setupDone: z.boolean().optional(),
 });
 
+/**
+ * The club profile of an export (Administration → Restore): a field that PUT /admin/club would refuse is left out, so
+ * the current value stays. Otherwise one damaged value (a name that is null) would stop the whole app.
+ */
+export function validClubFields(imported: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const checks = clubSchema.shape as Record<string, z.ZodType>;
+  for (const [key, value] of Object.entries(imported)) {
+    const parsed = checks[key]?.safeParse(value);
+    if (!parsed?.success || parsed.data === undefined) continue;
+    if (/Url$/.test(key) && typeof parsed.data === "string" && !isHttps(parsed.data)) continue;
+    out[key] = parsed.data;
+  }
+  if (typeof imported.logoVersion === "number") out.logoVersion = imported.logoVersion;
+  if (typeof imported.startedOn === "string" && isDate(imported.startedOn)) out.startedOn = imported.startedOn;
+  return out;
+}
+
 clubRoutes.put("/admin/club", async (c) => {
   const actor = requireActor(c);
   requireAdmin(actor);
   const input = parse(clubSchema, await readJson(c.req.raw));
-  for (const url of [input.legalNoticeUrl, input.privacyUrl, input.sourceUrl]) if (url && !/^https:\/\//.test(url)) throw badRequest(t`The link must start with https://.`);
+  for (const url of [input.legalNoticeUrl, input.privacyUrl, input.sourceUrl]) if (url && !isHttps(url)) throw badRequest(t`The link must start with https://.`);
   const current = await loadClub(c.env.DB);
   const { modules: changed, ...rest } = input;
   const modules: ClubModules = { ...current.modules };

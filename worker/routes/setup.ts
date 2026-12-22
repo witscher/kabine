@@ -114,11 +114,14 @@ async function applyDutyProfile(db: D1Database, sport: SportId, locale: "en" | "
   for (const [i, d] of profile.dutyTypes.entries()) {
     await run(
       db,
-      `INSERT INTO duty_types (code, name, mode, who_parents, who_referees, note_allowed, needs_skill, skill_grant, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO duty_types (code, name, mode, who_parents, who_players, who_coaches, who_referees, note_allowed, needs_skill, skill_grant, sort)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       d.code,
       d.name[locale],
       d.mode,
       d.whoParents ? 1 : 0,
+      d.whoPlayers && !d.whoQualified ? 1 : 0,
+      d.whoCoaches && !d.whoQualified ? 1 : 0,
       d.whoQualified ? 1 : 0,
       d.noteAllowed ? 1 : 0,
       d.needsSkill || d.whoQualified ? 1 : 0,

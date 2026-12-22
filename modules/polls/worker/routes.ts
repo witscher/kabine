@@ -437,12 +437,14 @@ routes.put("/polls/:id/options/:optionId/image", async (c) => {
   if (!mime) throw badRequest(t`Please upload a picture in JPEG or WebP format.`);
   await run(
     c.env.DB,
-    `INSERT INTO poll_option_images (option_id, mime, image, version, uploaded_by) VALUES (?, ?, ?, 1, ?)
-     ON CONFLICT (option_id) DO UPDATE SET mime = excluded.mime, image = excluded.image, version = poll_option_images.version + 1,
+    `INSERT INTO poll_option_images (option_id, mime, image, version, uploaded_by) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (option_id) DO UPDATE SET mime = excluded.mime, image = excluded.image, version = max(excluded.version, poll_option_images.version + 1),
        uploaded_by = excluded.uploaded_by, created_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
     optionId,
     mime,
     bytes,
+    // Not counted from 1: after "remove" and a new photo the old address would show the old one from the browser's cache
+    Date.now(),
     actor.personId,
   );
   return c.json(await pollDetail(c.env.DB, actor, poll));
@@ -539,9 +541,15 @@ routes.delete("/polls/:id/ballot/:unitId", async (c) => {
   if (!isOpen(poll)) throw badRequest(t`The poll has ended.`, "closed");
   const unitId = intParam(c, "unitId");
   await requireVoter(c.env.DB, poll.id, unitId, actor.personId);
-  // A paid order is not thrown away (the paid amount would be lost); changing it, even to nothing, works
-  const paid = await first<{ paid_cents: number | null }>(c.env.DB, "SELECT paid_cents FROM poll_ballots WHERE poll_id = ? AND unit_id = ?", poll.id, unitId);
-  if ((paid?.paid_cents ?? 0) > 0) throw conflict(t`This order is paid already. Change it instead.`, "already_paid");
+  // A paid order is not thrown away (the paid amount would be lost, reported or confirmed); changing it, even to
+  // nothing, works
+  const paid = await first<{ cents: number }>(
+    c.env.DB,
+    "SELECT max(coalesce(paid_cents, 0), coalesce(reported_cents, 0)) AS cents FROM poll_ballots WHERE poll_id = ? AND unit_id = ?",
+    poll.id,
+    unitId,
+  );
+  if ((paid?.cents ?? 0) > 0) throw conflict(t`This order is paid already. Change it instead.`, "already_paid");
   await batch(c.env.DB, [
     stmt(c.env.DB, "DELETE FROM poll_answers WHERE poll_id = ? AND unit_id = ?", poll.id, unitId),
     stmt(c.env.DB, "DELETE FROM poll_ballots WHERE poll_id = ? AND unit_id = ?", poll.id, unitId),

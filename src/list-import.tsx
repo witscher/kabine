@@ -13,6 +13,7 @@ import {
   mergeRows,
   parseDelimited,
   parseYear,
+  renameImportTeam,
   resolveSame,
   rowsOfSheet,
   sheetFromRows,
@@ -26,11 +27,10 @@ import {
   type ImportTeam,
 } from "../shared/list-import";
 import { api, errorMessage } from "./api";
+import { dropOldImportDraft, IMPORT_DRAFT } from "./device-data";
 import { Button, Field, Notice, toast } from "./ui";
 
-const DRAFT_KEY = "kabine.listImport";
-/** A draft older than this is dropped unseen: the lists hold names of children */
-const DRAFT_DAYS = 7;
+const DRAFT_KEY = IMPORT_DRAFT;
 
 interface Draft {
   stage: "sources" | "review";
@@ -43,15 +43,13 @@ interface Draft {
 const emptyDraft = (): Draft => ({ stage: "sources", sheets: [], persons: [], questions: [], teams: [] });
 
 function loadDraft(): Draft | null {
+  // Older than a week: dropped unseen, the lists hold names of children. Drafts from before 1.0.2 have no date: from
+  // now on they count like a new one, without the extra columns
+  dropOldImportDraft();
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
     if (!raw) return null;
-    const { savedAt, ...draft } = JSON.parse(raw) as Draft & { savedAt?: number };
-    // Drafts from before 1.0.2 have no date: from now on they count like a new one, without the extra columns
-    if (savedAt != null && Date.now() - savedAt > DRAFT_DAYS * 86_400_000) {
-      localStorage.removeItem(DRAFT_KEY);
-      return null;
-    }
+    const { savedAt: _savedAt, ...draft } = JSON.parse(raw) as Draft & { savedAt?: number };
     // Drafts from before "birthDate" became part of "birthYear"
     for (const s of draft.sheets) s.mapping = s.mapping.map((f) => ((f as string) === "birthDate" ? "birthYear" : f));
     return draft;
@@ -62,7 +60,7 @@ function loadDraft(): Draft | null {
 
 /**
  * Keeps the draft in this browser so a reload loses nothing: only what is imported (names, birth years, teams, roles
- * and the column mapping), not the other columns of the lists (draftSheet), for at most DRAFT_DAYS days.
+ * and the column mapping), not the other columns of the lists (draftSheet), for at most a week.
  */
 function saveDraft(draft: Draft | null): void {
   try {
@@ -387,11 +385,7 @@ function Review(props: {
 
   const setPerson = (key: string, patch: Partial<ImportPerson>) => update({ persons: draft.persons.map((p) => (p.key === key ? { ...p, ...patch } : p)) });
   const dropQuestion = (q: ImportQuestion) => update({ questions: draft.questions.filter((x) => x !== q) });
-  const renameTeam = (from: string, to: string) =>
-    update({
-      teams: draft.teams.map((tm) => (tm.name === from ? { ...tm, name: to } : tm)),
-      persons: draft.persons.map((p) => ({ ...p, memberships: p.memberships.map((m) => (m.team === from ? { ...m, team: to } : m)) })),
-    });
+  const renameTeam = (from: string, to: string) => update(renameImportTeam(draft.teams, draft.persons, from, to));
 
   const commit = async () => {
     setProblem(null);
@@ -439,7 +433,7 @@ function Review(props: {
             const name = p.lastName || "–";
             const source = p.sources.map((s) => `${s.file.startsWith("#") ? t`pasted` : s.file}${s.sheet ? ` · ${s.sheet}` : ""}, ${t`row`} ${s.row}`).join("; ");
             return (
-              <div class="stack-sm" style={{ borderTop: "1px solid var(--line)", paddingTop: "8px" }}>
+              <div key={p.key} class="stack-sm" style={{ borderTop: "1px solid var(--line)", paddingTop: "8px" }}>
                 <div>
                   <strong>{name}</strong>
                   <div class="small muted">{source}</div>
@@ -483,6 +477,7 @@ function Review(props: {
           </h2>
           {openQuestions.map((q) => (
             <QuestionRow
+              key={q.kind === "maybe-same" ? `${q.kind}-${q.keys.join("-")}` : `${q.kind}-${q.key}`}
               q={q}
               byKey={byKey}
               teams={teams.map((tm) => tm.name)}
@@ -508,7 +503,7 @@ function Review(props: {
           {plural(teamCount, { one: "# team", other: "# teams" })}
         </h2>
         {teams.map((tm) => (
-          <div class="stack-sm" style={{ borderTop: "1px solid var(--line)", paddingTop: "8px" }}>
+          <div key={tm.name} class="stack-sm" style={{ borderTop: "1px solid var(--line)", paddingTop: "8px" }}>
             <input class="input" aria-label={t`Team name`} maxLength={30} value={tm.name} onChange={(e) => renameTeam(tm.name, (e.target as HTMLInputElement).value.trim() || tm.name)} />
             {tm.existing ? (
               <p class="small muted">

@@ -7,6 +7,7 @@ import { LOCALES } from "../../shared/i18n";
 import type { ModuleId } from "../../shared/modules";
 import { withLocale } from "../i18n";
 import { all, first, list, stmt } from "../lib/db";
+import { ApiError } from "../lib/http";
 import { addMinutesLocal, nowLocal, utcIso } from "../lib/time";
 import type { FixtureConnector, FixtureGame, FixtureSource } from "../module-api";
 import { moduleEventChanged, WORKER_MODULES } from "../modules";
@@ -356,6 +357,12 @@ export async function importGames(
     ).map((e) => [e.external_ref, { id: e.id, teams: JSON.parse(e.teams) as number[] }]),
   );
   const nowL = nowLocal(now);
+  // An empty schedule is a wrong link, a new season or a fault at the source, not the end of every game: cancelling them
+  // all would send the whole team a push per game
+  if (!schedule.games.length && existing.some((e) => e.starts_at > nowL && !e.cancelled_at && !e.shared)) {
+    const source = connector.name;
+    throw new ApiError(422, "empty_schedule", t`${source} returned no games. The team's games stay as they are; please check the link.`);
+  }
   // Games waiting for their result, before this sync writes any
   const resultDue = await resultDueGames(db, [team], now);
   const statements: D1PreparedStatement[] = [];
@@ -519,23 +526,46 @@ async function notifySync(
 ): Promise<void> {
   const db = env.DB;
   const { moved: movedEvents, dropped, reopened, newGames } = changes;
-  const teamName = team.name;
-  // The team (players, helpers, staff; parents through notifyPersons), loaded once when needed
-  let teamPeople: number[] | null = null;
-  const playersOnce = async () =>
-    (teamPeople ??= (
-      await all<{ person_id: number }>(
+  // The teams of a game: two for one between two own teams, where the other team's sync finds nothing changed any more
+  const games = [...movedEvents, ...dropped, ...reopened].map((m) => m.id);
+  const links = games.length
+    ? await all<{ event_id: number; id: number; name: string }>(
+        db,
+        `SELECT et.event_id, te.id, te.name FROM event_teams et JOIN teams te ON te.id = et.team_id
+          WHERE et.event_id IN (SELECT value FROM json_each(?)) ORDER BY te.id <> ?, te.name`,
+        list(games),
+        team.id,
+      )
+    : [];
+  const teamsOf = (eventId: number) => {
+    const found = links.filter((l) => l.event_id === eventId);
+    return found.length ? found : [{ id: team.id, name: team.name }];
+  };
+  // Their people (players, helpers, staff; parents through notifyPersons), loaded once per team when needed
+  const people = new Map<number, number[]>();
+  const peopleOf = async (teamIds: number[]) => {
+    for (const id of teamIds) {
+      if (people.has(id)) continue;
+      const rows = await all<{ person_id: number }>(
         db,
         `SELECT tm.person_id FROM team_memberships tm JOIN persons p ON p.id = tm.person_id
           WHERE tm.team_id = ? AND tm.role IN ('player', 'helper', 'staff') AND p.is_active = 1 AND p.is_former = 0`,
-        team.id,
-      )
-    ).map((r) => r.person_id));
+        id,
+      );
+      people.set(id, rows.map((r) => r.person_id));
+    }
+    return [...new Set(teamIds.flatMap((id) => people.get(id)!))];
+  };
 
   // The throw-off time or hall changed
   if (movedEvents.length) {
-    const players = await playersOnce();
     for (const m of movedEvents) {
+      // Cancelled by the club: it does not take place, a new time would sound as if it did
+      if (m.cancelled) continue;
+      const teams = teamsOf(m.id);
+      const teamIds = teams.map((x) => x.id);
+      const teamName = teams.map((x) => x.name).join(", ");
+      const players = await peopleOf(teamIds);
       const loc = m.locationId ? await first<{ name: string }>(db, "SELECT name FROM locations WHERE id = ?", m.locationId) : null;
       const location = loc?.name ?? null;
       await notifyPersons(
@@ -551,11 +581,10 @@ async function notifySync(
             url: `/termine/${m.id}`,
           };
         },
-        { teamIds: [team.id] },
+        { teamIds },
       );
-      if (m.cancelled) continue;
       // The coaches with the old time, so they can check with the opponent or the hall
-      await notifyCoaches(env, [team.id], () => {
+      await notifyCoaches(env, teamIds, () => {
         const oldDate = shortDate(m.before);
         const oldTime = shortTime(m.before);
         const date = shortDate(m.startsAt);
@@ -569,7 +598,7 @@ async function notifySync(
         };
       });
       // Others (fans of the game) after the team
-      await moduleEventChanged(env, { change: "moved", eventId: m.id, kind: "game", teamIds: [team.id], before: m.before, startsAt: m.startsAt, exclude: [] });
+      await moduleEventChanged(env, { change: "moved", eventId: m.id, kind: "game", teamIds, before: m.before, startsAt: m.startsAt, exclude: [] });
     }
   }
 
@@ -579,21 +608,25 @@ async function notifySync(
     [reopened, "restored"],
   ] as const) {
     if (!items.length) continue;
-    const players = await playersOnce();
     for (const m of items) {
+      const teams = teamsOf(m.id);
+      const teamIds = teams.map((x) => x.id);
+      const teamName = teams.map((x) => x.name).join(", ");
+      const players = await peopleOf(teamIds);
       const content = () => {
         const when = `${shortDate(m.startsAt)}, ${shortTime(m.startsAt)}`;
         return change === "cancelled"
           ? { title: t`Game cancelled (${teamName})`, body: t`The game on ${when} is no longer in the schedule of ${source} and counts as cancelled.`, url: `/termine/${m.id}` }
           : { title: t`Game going ahead (${teamName})`, body: t`The game on ${when} is back in the schedule of ${source}.`, url: `/termine/${m.id}` };
       };
-      await notifyPersons(env, players, "events", content, { teamIds: [team.id] });
-      await notifyCoaches(env, [team.id], content);
-      await moduleEventChanged(env, { change, eventId: m.id, kind: "game", teamIds: [team.id], before: m.startsAt, startsAt: m.startsAt, exclude: [] });
+      await notifyPersons(env, players, "events", content, { teamIds });
+      await notifyCoaches(env, teamIds, content);
+      await moduleEventChanged(env, { change, eventId: m.id, kind: "game", teamIds, before: m.startsAt, startsAt: m.startsAt, exclude: [] });
     }
   }
 
   if (newGames) {
+    const teamName = team.name;
     await notifyCoaches(env, [team.id], () => ({
       title: t`New games (${teamName})`,
       body: plural(newGames, { one: `One new game is in the schedule of ${source}.`, other: `# new games are in the schedule of ${source}.` }),

@@ -7,7 +7,7 @@ export { type ClubModules, DEFAULT_MODULES, type ModuleId, moduleOn } from "./mo
 import { type ClubModules, DEFAULT_MODULES } from "./modules";
 
 export interface ClubProfile {
-  /** Full name, e.g. "SV Musterstadt 1900 Handball". */
+  /** Full name, e.g. "SV Musterstadt 1900". */
   name: string;
   /** Short name for headers, the home screen icon and notifications, e.g. "SVM Handball". */
   shortName: string;

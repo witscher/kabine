@@ -103,6 +103,7 @@ Explanations of a module's settings go behind an info button (docs/dev/design.md
 | `fans` | Fans | off (beta) | `modules/fans/` |
 | `gameday` | Home game day | off (beta) | `modules/gameday/` |
 | `mascot` | Club mascot | off (beta) | `modules/mascot/` (pictures for other code through the hook `mascot`) |
+| `sams` | Game schedule from SAMS | off (beta) | `modules/sams/` (fixture connector for volleyball, fetched by the server, syncs weekly by itself) |
 
 ## Adding a module
 

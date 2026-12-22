@@ -173,8 +173,9 @@ export async function computeVoters(db: D1Database, p: PollRow): Promise<VoterRo
   // Existing units keep their number, so votes stay
   const [existing, ballots] = await Promise.all([
     all<{ unit_id: number; person_id: number }>(db, "SELECT unit_id, person_id FROM poll_voters WHERE poll_id = ?", p.id),
-    all<{ unit_id: number }>(db, "SELECT unit_id FROM poll_ballots WHERE poll_id = ?", p.id),
+    all<{ unit_id: number; voted_by: number | null }>(db, "SELECT unit_id, voted_by FROM poll_ballots WHERE poll_id = ?", p.id),
   ]);
+  const votedBy = new Map(ballots.map((b) => [b.unit_id, b.voted_by]));
   const voted = new Set(ballots.map((b) => b.unit_id));
   const families = new Map<number, { members: Set<number>; actors: Set<number> }>();
   for (const [person, set] of actors) {
@@ -186,10 +187,23 @@ export async function computeVoters(db: D1Database, p: PollRow): Promise<VoterRo
   }
   const unitOf = new Map<number, number>();
   for (const e of existing) unitOf.set(e.person_id, e.unit_id);
-  for (const f of families.values()) {
-    const everyone = new Set([...f.members, ...f.actors]);
-    const known = [...everyone].map((x) => unitOf.get(x)).filter((u): u is number => u != null);
-    const unit = known.find((u) => voted.has(u)) ?? known[0] ?? Math.min(...f.members);
+  const everyoneOf = [...families.values()].map((f) => new Set([...f.members, ...f.actors]));
+  // One owner per number: a family that fell apart (a parent link removed) must not share a vote. It stays with the
+  // part of whoever voted, otherwise of the person the number comes from.
+  const ownerOf = new Map<number, Set<number>>();
+  for (const unit of new Set(unitOf.values())) {
+    const parts = everyoneOf.filter((everyone) => [...everyone].some((x) => unitOf.get(x) === unit));
+    const owner = parts.find((e) => e.has(votedBy.get(unit) ?? unit)) ?? parts.find((e) => e.has(unit)) ?? parts[0];
+    if (owner) ownerOf.set(unit, owner);
+  }
+  const taken = new Set([...unitOf.values(), ...voted]);
+  // From 1,000,000,000 on: votes of deleted people (202612220200_polls_deleted-voters.sql)
+  let next = Math.max(0, ...actors.keys(), ...[...taken].filter((u) => u < 1_000_000_000)) + 1;
+  for (const [i, f] of [...families.values()].entries()) {
+    const everyone = everyoneOf[i]!;
+    const known = [...everyone].map((x) => unitOf.get(x)).filter((u): u is number => u != null && ownerOf.get(u) === everyone);
+    const unit = known.find((u) => voted.has(u)) ?? known[0] ?? [...f.members].sort((a, b) => a - b).find((x) => !taken.has(x)) ?? next++;
+    taken.add(unit);
     for (const x of everyone) rows.push({ unit_id: unit, person_id: x, is_member: f.members.has(x) ? 1 : 0, can_vote: f.actors.has(x) ? 1 : 0 });
   }
   return rows;
@@ -443,7 +457,11 @@ export async function pollDetail(db: D1Database, actor: Actor, p: PollRow): Prom
         map.set(k, tally);
       }
     }
-    tallies = [...map.values()];
+    // In a fixed order: in the order of the votes, anonymous answers could be matched to people
+    const position = new Map(options.map((o, i) => [o.id, i]));
+    tallies = [...map.values()].sort(
+      (a, b) => (position.get(a.optionId) ?? 0) - (position.get(b.optionId) ?? 0) || compare(a.size, b.size) || b.value - a.value,
+    );
     for (const tally of tallies) tally.names?.sort(compare);
   }
 

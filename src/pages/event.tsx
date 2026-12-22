@@ -636,7 +636,8 @@ function CoachView({ event, onChanged, onAbsence }: { event: EventDetail; onChan
             await api.del(`/events/${event.id}`);
             invalidate("/events");
             toast(t`Event deleted.`);
-            history.back();
+            if (history.length > 1) history.back();
+            else location.assign("/");
           }}
         >
           <Trans>Delete event</Trans>
@@ -697,7 +698,7 @@ function AttendanceList({ event, onChanged, onPerson }: { event: EventDetail; on
       ...(unexcusedAllowed(p.status, p.optional) ? [{ value: "unexcused" as const, label: markLabel("unexcused", false) }] : []),
     ];
     return (
-      <div class="stack-sm" style={{ padding: i ? "12px 0 0" : 0, borderTop: i ? "1px solid var(--line)" : 0 }}>
+      <div key={p.person.id} class="stack-sm" style={{ padding: i ? "12px 0 0" : 0, borderTop: i ? "1px solid var(--line)" : 0 }}>
         <div class="row-gap" style={{ justifyContent: "space-between" }}>
           <button type="button" style={{ border: 0, background: "none", padding: 0, fontWeight: 700, fontSize: "17px", textAlign: "left" }} onClick={() => onPerson(p)}>
             {name}

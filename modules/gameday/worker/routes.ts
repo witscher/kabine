@@ -117,8 +117,9 @@ const settingsSchema = z.object({
 routes.put("/gameday/settings", async (c) => {
   const actor = requireActor(c);
   requireAdmin(actor);
-  const input = parse(settingsSchema, await readJson(c.req.raw));
+  // Only what is sent changes: two taps in quick succession must not undo each other
+  const input = parse(settingsSchema.partial(), await readJson(c.req.raw));
   const current = await loadSettings(c.env.DB, actor.versions);
-  await saveSettings(c.env.DB, { ...current, ...input, hour: input.hour as (typeof GAMEDAY_HOURS)[number] });
+  await saveSettings(c.env.DB, { ...current, ...input, hour: (input.hour ?? current.hour) as (typeof GAMEDAY_HOURS)[number] });
   return c.json({ ok: true });
 });

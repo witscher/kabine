@@ -22,6 +22,11 @@ describe("outcome from the own team's view", () => {
     expect(outcome(25, 30, true)).toBe("clear");
     expect(outcome(30, 12, false)).toBe("clear");
     expect(outcome(30, 12, null)).toBeNull();
+    // Volleyball counts sets: 2:3 is close, 1:3 clear (scoring.closeMargin 1); football one goal
+    expect(outcome(2, 3, true, 1)).toBe("close");
+    expect(outcome(3, 1, false, 1)).toBe("clear");
+    expect(outcome(3, 0, true, 1)).toBe("win");
+    expect(outcome(1, 3, true, 1)).toBe("clear");
   });
 
   it("young: under 14 by birth year, never without one", () => {

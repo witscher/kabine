@@ -1,0 +1,21 @@
+[
+  {
+    "link": "https://vlw.sams-server.de/iCal/team/matches.ical?teamId=99901&calenderType=ics",
+    "source": {
+      "teamId": "99901",
+      "host": "vlw.sams-server.de"
+    }
+  },
+  {
+    "link": "webcal://www.vlw-online.de/iCal/team/matches.ical?teamId=99901&calenderType=ical",
+    "source": {
+      "teamId": "99901"
+    }
+  },
+  {
+    "link": "https://www.vlw-online.de/cms/home/spielbetrieb/aktive/frauen.xhtml?LeaguePresenter.matchSeriesId=55501&LeaguePresenter.teamListView.view=matches&LeaguePresenter.view=teamOverview&LeaguePresenter.teamListView.teamId=99901#samsCmsComponent_1",
+    "source": {
+      "teamId": "99901"
+    }
+  }
+]

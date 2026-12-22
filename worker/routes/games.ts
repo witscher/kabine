@@ -84,8 +84,17 @@ async function sourceView(db: D1Database, team: TeamFixtures) {
     paused: !link && stored && teamSource(team) ? { id: stored.id, name: stored.name } : null,
     /** Upcoming games from the team's source; switching or removing the source leaves them unsynced. */
     linkedGames: await linkedGames(db, team),
-    /** Sources a coach can choose (switched-on fixture modules), with the texts for the link field. One per team. */
-    connectors: activeConnectors().map((x) => ({ id: x.id, name: x.name, link: x.linkField() })),
+    /**
+     * Sources a coach can choose (switched-on fixture modules), with the texts for the link field, where they are
+     * fetched and whether they sync by itself (for the hint before a team is linked). One per team.
+     */
+    connectors: activeConnectors().map((x) => ({
+      id: x.id,
+      name: x.name,
+      link: x.linkField(),
+      fetchFrom: x.fetchFrom,
+      autoSync: syncsByItself(x) ? { days: x.autoSyncDays ?? null, results: !!x.autoSyncResults } : null,
+    })),
   };
 }
 

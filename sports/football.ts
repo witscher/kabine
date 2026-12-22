@@ -7,6 +7,8 @@ export default defineSport({
   // Senior teams (Ü32, Ü40 …) are often called "Senioren"
   teamShorts: [...ADULT_TEAM_SHORTS, { word: "Senioren", short: "S" }, { word: "Seniors", short: "S" }],
   venue: "pitch",
+  // One goal is close in football
+  scoring: { unit: "goals", closeMargin: 1 },
   seasonStart: { month: 7, day: 1 },
   ageClasses: [
     { code: "U7", name: { en: "U7", de: "G-Jugend (U7)" }, rank: 0, youth: true, ageFrom: null, ageTo: 6, gameMinutes: 60, child: CHILD_VIA_PARENTS },

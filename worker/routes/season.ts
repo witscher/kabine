@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { PersonRef, TeamRef } from "../../shared/types";
 import { type AppEnv, intParam, requireActor } from "../app";
 import { requireAdmin } from "../auth/actor";
+import { assertManagesPerson } from "../auth/access-links";
 import { assertNotProtected, assertNotStaffUnlessAdmin } from "../auth/owner";
 import { recordAttendance, seasonStatsStatements } from "../domain/attendance";
 import { KABINE_VERSION } from "../../shared/changelog";
@@ -14,7 +15,7 @@ import { all, first, list, run, stmt } from "../lib/db";
 import { badRequest, conflict, forbidden, notFound, parse, readJson } from "../lib/http";
 import { recordServerError } from "../lib/server-errors";
 import { isDate, nowLocal, utcIso } from "../lib/time";
-import { type AgeClassDbRow, ageClassJson, ageClassSchema, requiredDuties, writeAgeClasses } from "./admin";
+import { type AgeClassDbRow, ageClassJson, ageClassSchema, keepTeamsInClasses, requiredDuties, writeAgeClasses } from "./admin";
 import { canManagePerson } from "./persons";
 import { syncAutoGroups } from "../domain/groups";
 import { MODULE_EXPORT_EXCLUDED, MODULE_EXPORT_TABLES, modulePersonLeaves, moduleSeasonChange } from "../modules";
@@ -164,6 +165,7 @@ seasonRoutes.put("/seasons/:id/age-classes", async (c) => {
   if (new Set(ageClasses.map((a) => a.code)).size !== ageClasses.length) throw badRequest(t`Each code may appear only once.`);
   const season = await first(c.env.DB, "SELECT 1 AS ok FROM seasons WHERE id = ?", seasonId);
   if (!season) throw notFound();
+  await keepTeamsInClasses(c.env.DB, seasonId, ageClasses, false);
   await writeAgeClasses(c.env.DB, seasonId, ageClasses);
   return c.json({ ok: true });
 });
@@ -347,7 +349,8 @@ seasonRoutes.post("/season-change/execute", async (c) => {
   const formerIds = input.assignments.filter((a) => a.former).map((a) => a.personId);
   if (formerIds.includes(actor.personId)) throw badRequest(t`You cannot mark yourself as former.`);
   await assertNotProtected(db, actor, formerIds);
-  const memberships = input.assignments.filter((a) => !a.former).flatMap((a) => [...new Set(a.teamIds)].map((t) => ({ p: a.personId, t })));
+  // The first team of a player is the main team (worker/domain/main-team.ts)
+  const memberships = input.assignments.filter((a) => !a.former).flatMap((a) => [...new Set(a.teamIds)].map((t, i) => ({ p: a.personId, t, m: i === 0 ? 1 : 0 })));
 
   // Parents whose children all leave and who have no role themselves are deleted.
   const orphanParents = await all<{ id: number }>(
@@ -390,8 +393,8 @@ seasonRoutes.post("/season-change/execute", async (c) => {
     ...portions(memberships).map((part) =>
       stmt(
         db,
-        `INSERT OR IGNORE INTO team_memberships (person_id, team_id, role)
-         SELECT json_extract(value, '$.p'), json_extract(value, '$.t'), 'player' FROM json_each(?)`,
+        `INSERT OR IGNORE INTO team_memberships (person_id, team_id, role, is_main)
+         SELECT json_extract(value, '$.p'), json_extract(value, '$.t'), 'player', json_extract(value, '$.m') FROM json_each(?)`,
         JSON.stringify(part),
       ),
     ),
@@ -581,9 +584,10 @@ seasonRoutes.post("/persons/:id/leave", async (c) => {
   await assertNotProtected(c.env.DB, actor, personId);
   if (!(await canManagePerson(c.env.DB, actor, personId))) throw forbidden(t`You do not manage this person.`);
   await assertNotStaffUnlessAdmin(c.env.DB, actor, personId);
-  const person = await first<{ id: number; is_admin: number }>(c.env.DB, "SELECT id, is_admin FROM persons WHERE id = ? AND is_former = 0", personId);
+  const person = await first<{ id: number; is_admin: number; first_name: string }>(c.env.DB, "SELECT id, is_admin, first_name FROM persons WHERE id = ? AND is_former = 0", personId);
   if (!person) throw notFound(t`This person does not exist.`);
   if (person.is_admin && !actor.isAdmin) throw forbidden();
+  await assertManagesPerson(c.env.DB, actor, { id: personId, firstName: person.first_name });
   const now = Date.now();
   const teams = (await all<{ team_id: number }>(c.env.DB, "SELECT DISTINCT team_id FROM team_memberships WHERE person_id = ?", personId)).map((t) => t.team_id);
   // Parents whose last child leaves and who have no role themselves

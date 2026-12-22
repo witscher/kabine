@@ -44,6 +44,7 @@ manualGameRoutes.post("/duties/teams/:id/games", async (c) => {
   const input = parse(manualGameSchema, await readJson(c.req.raw));
   const startsAt = `${input.date}T${input.time}`;
   if (startsAt <= nowLocal()) throw badRequest(t`The game must be in the future.`);
+  if (input.locationId != null && !(await first(c.env.DB, "SELECT 1 AS ok FROM locations WHERE id = ?", input.locationId))) throw badRequest(t`Unknown location.`);
   const own = (await loadClub(c.env.DB)).name;
   const row = await first<{ id: number }>(
     c.env.DB,

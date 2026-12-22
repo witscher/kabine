@@ -570,7 +570,7 @@ function TemplateSheet({ template, types, onClose, onDone }: { template: Templat
       <p class="small muted">
         <Trans>
           Duties of approved people from all teams (e.g. youth referee) are not part of any template: the home games of the age groups ticked under Admin → Age
-          groups get them automatically (1 slot, 15 min before throw-off until the end of the game).
+          groups get them automatically (1 slot, 15 min before the start until the end of the game).
         </Trans>
       </p>
       <Button

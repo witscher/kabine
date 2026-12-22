@@ -262,7 +262,10 @@ export const PARENTS_NOT_INVOLVED = () => t`Parents are not involved in this tea
  * enough. Coaches of these teams and admins are not limited.
  */
 export function childLimitAllows(actor: Actor, kind: "respond" | "help", teamIds?: readonly number[]): boolean {
-  if (!teamIds?.length || !actor.teamLimits.size || actor.isAdmin) return true;
+  if (!actor.teamLimits.size || actor.isAdmin) return true;
+  // An event of the whole club has no teams: the teams the person plays in count (as parentsInCharge does)
+  if (!teamIds?.length) teamIds = actor.memberships.filter((m) => m.role === "player" || m.role === "helper").map((m) => m.teamId);
+  if (!teamIds.length) return true;
   if (teamIds.some((t) => actor.coachTeamIds.includes(t))) return true;
   const own = actor.memberships.filter((m) => m.role !== "coach" && teamIds.includes(m.teamId)).map((m) => m.teamId);
   return (own.length ? own : teamIds).some((t) => actor.teamLimits.get(t)?.[kind] ?? true);

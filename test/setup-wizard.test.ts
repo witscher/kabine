@@ -72,4 +72,32 @@ describe("Einrichtungsassistent", () => {
       { name: "Herren 1", template: "Heimspiel Erwachsene" },
     ]);
   });
+
+  it("Volleyball: die Mannschaft stellt das Schiedsgericht selbst, die Vorlage dafür bekommt keine Mannschaft fest", async () => {
+    await freshDb();
+    const cookie = await loginAs(await person("Ada", { admin: true }));
+    expect((await api("/admin/setup/sport", { cookie, body: { sport: "volleyball" } })).status).toBe(200);
+    expect((await api("/admin/setup", { cookie })).body.ageClasses).toBe(7);
+    expect(await rows("SELECT code, name, who_parents, who_players, who_coaches, who_referees, needs_skill, skill_grant FROM duty_types WHERE event_id IS NULL ORDER BY sort")).toEqual([
+      { code: "referee", name: "Schiedsrichter", who_parents: 1, who_players: 1, who_coaches: 1, who_referees: 0, needs_skill: 1, skill_grant: "self" },
+      { code: "scorer", name: "Schreiber", who_parents: 1, who_players: 1, who_coaches: 0, who_referees: 0, needs_skill: 1, skill_grant: "self" },
+      { code: "linesman", name: "Linienrichter", who_parents: 0, who_players: 1, who_coaches: 0, who_referees: 0, needs_skill: 0, skill_grant: "self" },
+      { code: "setup", name: "Auf- und Abbau", who_parents: 1, who_players: 1, who_coaches: 0, who_referees: 0, needs_skill: 0, skill_grant: "self" },
+      { code: "kiosk", name: "Kuchen & Theke", who_parents: 1, who_players: 0, who_coaches: 0, who_referees: 0, needs_skill: 0, skill_grant: "self" },
+      { code: "shirts", name: "Trikots waschen", who_parents: 1, who_players: 0, who_coaches: 0, who_referees: 0, needs_skill: 0, skill_grant: "self" },
+    ]);
+    for (const [name, ageClassCode] of [["Damen 1", "Adults"], ["wU16", "U16"]]) {
+      expect((await api("/teams", { cookie, body: { name, ageClassCode, gender: "f", level: 1 } })).status).toBe(201);
+    }
+    expect((await api("/admin/setup/done", { cookie, body: {} })).status).toBe(200);
+    expect(await rows("SELECT t.name, d.name AS template FROM teams t LEFT JOIN duty_templates d ON d.id = t.home_template_id ORDER BY t.name")).toEqual([
+      { name: "Damen 1", template: "Heimspiel Aktive" },
+      { name: "wU16", template: null },
+    ]);
+    expect(await rows("SELECT dt.code, i.slots FROM duty_template_items i JOIN duty_templates t ON t.id = i.template_id JOIN duty_types dt ON dt.id = i.duty_type_id WHERE t.name = 'Schiedsgericht' ORDER BY i.sort")).toEqual([
+      { code: "referee", slots: 2 },
+      { code: "scorer", slots: 1 },
+      { code: "linesman", slots: 2 },
+    ]);
+  });
 });

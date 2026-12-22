@@ -1,6 +1,7 @@
 // Push on this device: supported, already set up, turn on. Used by the profile and by the one-time prompt on the home screen.
 import { t } from "@lingui/core/macro";
 import { api, ApiError } from "./api";
+import { PUSH_REGISTERED, read, write } from "./device-data";
 import { subscribeWithServer } from "./push-subscribe";
 import { isStandalone } from "./session";
 
@@ -46,5 +47,24 @@ export async function enablePush(vapidPublicKey: string | null): Promise<Notific
     (sub) => api.post("/push/subscriptions", sub),
     (err) => err instanceof ApiError && err.code === "endpoint_taken",
   );
+  // Registered for whoever is signed in; the next start checks it once
+  write(PUSH_REGISTERED, null);
   return permission;
+}
+
+/**
+ * Signing out ends the notifications on the server, the browser keeps its subscription. After the next sign-in it is
+ * registered again, for whoever is signed in now; once per sign-in.
+ */
+export async function keepPushRegistered(accountId: number): Promise<void> {
+  try {
+    if (read(PUSH_REGISTERED) === String(accountId) || !pushSupported() || Notification.permission !== "granted") return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = await reg?.pushManager.getSubscription();
+    if (!sub) return;
+    await api.post("/push/subscriptions", sub.toJSON());
+    write(PUSH_REGISTERED, String(accountId));
+  } catch {
+    // Offline or not possible right now: the next start of the app tries again
+  }
 }

@@ -26,7 +26,7 @@ import {
 import { afterMoveStatements } from "../domain/reminders";
 import { ATTENDANCE_MARKS, type AttendanceMark, defaultMark, unexcusedAllowed } from "../../shared/attendance";
 import { attendanceSync } from "../domain/attendance";
-import { CREATOR_IN_CHARGE_SQL, dutyManagers, loadDutyTypes, loadHelpersNeeded, loadMyDuties, mayManageDuties, SHORT_NAME_SQL } from "../domain/duties";
+import { CREATOR_IN_CHARGE_SQL, dutyManagers, loadDutyTypes, loadHelpersNeeded, loadMyDuties, mayManageDuties, minutesBetween, SHORT_NAME_SQL } from "../domain/duties";
 import { notifyDutyHubs } from "../duties/hub";
 import { loadCoachHints } from "../domain/coach-hints";
 import { loadEventPage } from "../domain/event-page";
@@ -39,7 +39,7 @@ import { all, first, list, run, stmt } from "../lib/db";
 import { moduleEventChanged, moduleEventDetail, moduleEventSummaries, moduleParticipantsLeft } from "../modules";
 import type { EventChange } from "../module-api";
 import { badRequest, conflict, forbidden, lineText, notFound, parse, readJson } from "../lib/http";
-import { addDays, isDate, isLocalDateTime, isTime, localToInstant, nowLocal, todayLocal, utcIso } from "../lib/time";
+import { addDays, addMinutesLocal, isDate, isLocalDateTime, isTime, localToInstant, nowLocal, todayLocal, utcIso } from "../lib/time";
 import { audit, auditEvent, auditStmt } from "../domain/audit";
 
 export const eventRoutes = new Hono<AppEnv>();
@@ -836,7 +836,10 @@ eventRoutes.patch("/events/:id", async (c) => {
   // Not into the past either (the app's date picker prevents it; this is for direct calls)
   if (startsAt !== event.starts_at && startsAt <= nowLocal()) throw badRequest(t`The event must be in the future.`);
 
-  await run(
+  // The time blocks of helper duties move along (games: ensureEventDuties, when the schedule moves them)
+  const shift = startsAt === event.starts_at ? 0 : minutesBetween(event.starts_at, startsAt);
+  const blocks = shift ? await all<{ id: number; starts_at: string; ends_at: string }>(c.env.DB, "SELECT id, starts_at, ends_at FROM event_duties WHERE event_id = ?", event.id) : [];
+  const update = stmt(
     c.env.DB,
     `UPDATE events SET title = ?, starts_at = ?, ends_at = ?, location_id = ?, notes = ?, meeting_point = ?, meeting_time = ?,
        coach_notes = ?, decline_hours = ?, is_detached = ?, no_attendance = ?, optional_attendance = ?, family_attendance = ?,
@@ -857,13 +860,29 @@ eventRoutes.patch("/events/:id", async (c) => {
     modes.familyAttendance ? 1 : 0,
     event.id,
   );
+  await c.env.DB.batch([
+    // Only while the event still has the start read above: two moves at once shift the blocks once each
+    ...blocks.map((b) =>
+      stmt(
+        c.env.DB,
+        "UPDATE event_duties SET starts_at = ?, ends_at = ? WHERE id = ? AND (SELECT starts_at FROM events WHERE id = ?) = ?",
+        addMinutesLocal(b.starts_at, shift),
+        addMinutesLocal(b.ends_at, shift),
+        b.id,
+        event.id,
+        event.starts_at,
+      ),
+    ),
+    update,
+  ]);
   if (startsAt !== event.starts_at) {
     // The reminders before the new date come again (not after a small move)
     const after = afterMoveStatements(c.env.DB, (await loadEvent(c.env.DB, event.id))!, eventTeams(event, ctx));
     if (after.length) await c.env.DB.batch(after);
   }
 
-  if (moved || input.meetingPoint !== undefined || input.meetingTime !== undefined) {
+  // Not for a cancelled event: "is now on …" would sound as if it took place
+  if (!event.cancelled_at && (moved || input.meetingPoint !== undefined || input.meetingTime !== undefined)) {
     const fresh = (await loadEvent(c.env.DB, event.id))!;
     const location = fresh.loc_name;
     const point = fresh.meeting_point;
@@ -1007,6 +1026,7 @@ eventRoutes.post("/events", async (c) => {
   if (input.endsAt && input.endsAt <= input.startsAt) throw badRequest(t`The end must be after the start.`);
   const modes = attendanceModes(input, { no_attendance: 0, optional_attendance: 0, family_attendance: 0 });
   const db = c.env.DB;
+  if (input.locationId != null && !(await first(db, "SELECT 1 AS ok FROM locations WHERE id = ?", input.locationId))) throw badRequest(t`Unknown location.`);
   if (teamIds.length && (await all<{ id: number }>(db, "SELECT id FROM teams WHERE id IN (SELECT value FROM json_each(?))", JSON.stringify(teamIds))).length !== teamIds.length) {
     throw badRequest(t`Unknown team.`, "unknown_team");
   }

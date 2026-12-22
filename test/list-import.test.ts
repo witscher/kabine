@@ -6,6 +6,7 @@ import {
   guessMapping,
   mergeRows,
   mergeTwo,
+  renameImportTeam,
   resolveSame,
   parseDelimited,
   parseRole,
@@ -245,5 +246,36 @@ describe("Listen übernehmen", () => {
     const bad = await api("/admin/import/commit", { cookie, body: { ...body, teams: [{ name: "wD1", ageClassCode: "XYZ", gender: "f" }] } });
     expect(bad.status).toBe(400);
     expect(await rows("SELECT 1 FROM teams")).toEqual([]);
+  });
+});
+
+describe("Teams in the review", () => {
+  const p = (key: string, memberships: { team: string; role: "player" | "coach" }[]) => ({ key, firstName: key, lastName: "Muster", birthYear: null, memberships }) as any;
+
+  it("renamed onto another team, the two become one", () => {
+    const teams = [{ name: "D1", ageClassCode: "D", gender: "f" }, { name: "wD1", ageClassCode: "D", gender: "f" }] as any;
+    const res = renameImportTeam(teams, [p("a", [{ team: "D1", role: "player" }, { team: "wD1", role: "player" }]), p("b", [{ team: "D1", role: "coach" }])], "D1", "WD1");
+    expect(res.teams.map((x) => x.name)).toEqual(["wD1"]);
+    expect(res.persons.map((x) => x.memberships)).toEqual([[{ team: "wD1", role: "player" }], [{ team: "wD1", role: "coach" }]]);
+  });
+
+  it("a name from the team column is cut to what the server takes", () => {
+    const sheet = sheetFromRows("s1", "a.csv", "", [["Name", "Mannschaft"], ["Muster, Kim", "Weibliche D-Jugend Landesliga Staffel Nord"]]);
+    const { persons } = mergeRows(rowsOfSheet(sheet) as any) as any;
+    expect(persons[0].memberships[0].team).toBe("Weibliche D-Jugend Landesliga"); // 30 with the space
+  });
+
+  it("two spellings of one team create one", async () => {
+    await freshDb();
+    await season();
+    const admin = await loginAs(await person("Ada", { admin: true }));
+    const res = await api("/admin/import/commit", {
+      cookie: admin,
+      body: {
+        teams: [{ name: "Damen", ageClassCode: "F", gender: "f" }, { name: "damen", ageClassCode: "F", gender: "f" }],
+        persons: [{ firstName: "Kim", lastName: "Muster", birthYear: null, memberships: [{ team: "damen", role: "player" }, { team: "Damen", role: "coach" }] }],
+      },
+    });
+    expect(res.body).toMatchObject({ teamsCreated: 1, membershipsAdded: 2 });
   });
 });

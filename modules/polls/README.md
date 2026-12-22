@@ -20,7 +20,7 @@ Message to participants: the creator (while still coach of the team) and admins 
 
 Read load: the dot on the Events tab and the start page card read only the person's open polls (`GET /polls/open`, index `poll_voters_person`). The list counts votes only for managers, the only ones who see the counts. Participants of an order load only their own units, not every voter, vote and answer of the poll (`test/reads.test.ts` checks the query plans). Team names for managers' labels come from the core's cache per Worker instance (`cachedTeamInfo`, `cachedRoster`). Not done: caching the voters of a poll; the hourly sync rewrites all rows, so per-row triggers would add a write per voter.
 
-Payment: the app cannot know whether someone paid. The family taps "I have paid", the creator (admins as fallback) ticks "paid"; both store the order's amount at that moment, so after a top-up order the rest stays open and a shortened order shows "paid too much". A paid order cannot be withdrawn, only changed. The bank reference is the title and the order number, without names; the PayPal note adds the players' names because PayPal cannot be matched otherwise.
+Payment: the app cannot know whether someone paid. The family taps "I have paid", the creator (admins as fallback) ticks "paid"; both store the order's amount at that moment, so after a top-up order the rest stays open and a shortened order shows "paid too much". An order that is paid or reported as paid cannot be withdrawn, only changed. The bank reference is the title and the order number, without names; the PayPal note adds the players' names because PayPal cannot be matched otherwise.
 
 ## Code
 

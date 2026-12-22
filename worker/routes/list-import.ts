@@ -49,7 +49,8 @@ listImportRoutes.post("/admin/import/commit", async (c) => {
       throw badRequest(t`"${name}" is a group, not a team. Please rename the team in the list.`, "group_name");
     }
   }
-  const toCreate = wanted.filter((tm) => !teamIds.has(teamKey(tm.name)));
+  // Two spellings of one name ("Herren", "herren") are one team
+  const toCreate = wanted.filter((tm, i) => !teamIds.has(teamKey(tm.name)) && wanted.findIndex((x) => teamKey(x.name) === teamKey(tm.name)) === i);
   const youth = new Map(
     (await all<{ code: string; is_youth: number }>(db, "SELECT ac.code, ac.is_youth FROM age_classes ac JOIN seasons s ON s.id = ac.season_id AND s.is_current = 1")).map(
       (r) => [r.code, r.is_youth === 1],

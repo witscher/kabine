@@ -30,7 +30,7 @@ export function MyCalendar() {
   const set = (key: keyof CalendarPrefs, value: boolean) => {
     const next = { ...data, [key]: value };
     if (!data.hasCalendar) return void mutate(next);
-    return api.put("/profile/calendar", { training: next.training, games: next.games, duties: next.duties }).then(() => mutate(next));
+    return api.put("/profile/calendar", { [key]: value }).then(() => mutate(next));
   };
   return (
     <section class="stack-sm" aria-label={t`My events`}>

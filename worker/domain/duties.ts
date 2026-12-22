@@ -13,7 +13,7 @@ import { addMinutesLocal, localToInstant, todayLocal } from "../lib/time";
 import { CURRENT_AGE_CLASS_JOIN } from "./events";
 import { isModuleOn } from "./club";
 
-/** Code of the youth referee duty type of the handball profile (a qualification approved by admins). */
+/** Code of the youth referee duty type (handball profile: youth referee, a qualification approved by admins). */
 export const REFEREE_CODE = "referee";
 
 export interface DutyType {
@@ -547,7 +547,7 @@ export function gameEnd(startsAt: string, gameMinutes: number): string {
   return addMinutesLocal(startsAt, gameMinutes);
 }
 
-function minutesBetween(from: string, to: string): number {
+export function minutesBetween(from: string, to: string): number {
   return Math.round((localToInstant(to) - localToInstant(from)) / 60_000);
 }
 
