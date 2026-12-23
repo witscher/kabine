@@ -3,10 +3,13 @@ import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "preact/hooks";
 import { api } from "../../../src/api";
+import type { NewSpecialEvent } from "../../../src/module-api";
+import { useClub } from "../../../src/club";
 import { useQuery } from "../../../src/store";
 import { Button, ErrorBox, Field, Segmented, Sheet, Spinner, SwitchRow } from "../../../src/ui";
 import { MAX_FIELDS } from "../shared/plan";
 import type { Rules } from "../shared/rules";
+import { tournamentSport } from "../shared/sports";
 import type { Setup, TournamentView } from "../types";
 import { differenceWord, rulesLine } from "./words";
 
@@ -70,6 +73,78 @@ const TimeField = (props: { label: string; value: string; onInput: (v: string) =
   <Field label={props.label}>{(id) => <input id={id} class="input" type="time" value={props.value} onInput={(e) => props.onInput((e.target as HTMLInputElement).value)} />}</Field>
 );
 
+/** The three questions, and the scoring folded away. */
+function SetupFields({ setup, sport, onChange, hint }: { setup: Setup; sport: string; onChange: (part: Partial<Setup>) => void; hint: string }) {
+  return (
+    <>
+      <Stepper label={t`Fields you can play on`} value={setup.fields} min={1} max={MAX_FIELDS} onChange={(fields) => onChange({ fields })} />
+      <div class="tour-times">
+        <TimeField label={t`First game`} value={setup.start} onInput={(start) => onChange({ start })} />
+        <TimeField label={t`Free the field by`} value={setup.finishBy ?? ""} onInput={(v) => onChange({ finishBy: v || null })} />
+      </div>
+      <p class="small muted">{hint}</p>
+      <details class="tour-fold">
+        <summary>
+          <span>
+            <strong>
+              <Trans>Scoring</Trans>
+            </strong>
+            <span class="small muted">{rulesLine(setup.rules, sport)}</span>
+          </span>
+          <span class="tour-fold-word">
+            <Trans>Change</Trans>
+          </span>
+        </summary>
+        <RulesFields rules={setup.rules} sport={sport} onChange={(rules) => onChange({ rules })} />
+      </details>
+    </>
+  );
+}
+
+/** What was entered for a new event; the times follow the event's own until they are changed here. */
+type Entered = Partial<Setup> & Pick<Setup, "rules">;
+
+const setupFor = (entered: Entered, event: NewSpecialEvent): Setup => ({ fields: 1, start: event.start, finishBy: event.end || null, ...entered });
+
+/** Switch in the form for a new special event (hook newSpecialEvent). */
+export function NewTournament({ value, onChange, event }: { value: unknown; onChange: (next: unknown) => void; event: NewSpecialEvent }) {
+  const { sport } = useClub();
+  const entered = value as Entered | null;
+  return (
+    <section class="stack-sm" aria-label={t`Tournament`}>
+      <ul class="list">
+        <li>
+          <SwitchRow
+            label={t`This is an in-house tournament`}
+            sub={t`With check-in, drawn teams, schedule and tables in the app.`}
+            checked={entered != null}
+            onChange={(on) => onChange(on ? { rules: tournamentSport(sport).rules } : null)}
+          />
+        </li>
+      </ul>
+      {entered ? (
+        <div class="card card-pad stack">
+          <SetupFields
+            setup={setupFor(entered, event)}
+            sport={sport}
+            onChange={(part) => onChange({ ...entered, ...part })}
+            hint={t`Teams, format and length of the games are suggested on the day, once everyone has checked in. You can change all of this until then.`}
+          />
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+export function checkNew(value: unknown, event: NewSpecialEvent): string | null {
+  const { start, finishBy } = setupFor(value as Entered, event);
+  if (!start) return t`Please enter when the first game starts.`;
+  return finishBy && finishBy <= start ? t`The field must be free after the first game starts.` : null;
+}
+
+export const saveNew = (eventId: number, value: unknown, event: NewSpecialEvent) =>
+  api.put<TournamentView>(`${pathOf(eventId)}/setup`, setupFor(value as Entered, event));
+
 /** Three questions; the scoring is filled in for the sport and folded away. Later only the scoring (`only="rules"`). */
 export function SetupSheet({ eventId, only, onClose, onSaved }: { eventId: number; only?: "rules"; onClose: () => void; onSaved: (view: TournamentView) => void }) {
   const { data, error, reload } = useQuery<TournamentView>(pathOf(eventId));
@@ -82,35 +157,15 @@ export function SetupSheet({ eventId, only, onClose, onSaved }: { eventId: numbe
       {!data && !error ? <Spinner /> : null}
       {data && setup ? (
         <div class="stack">
-          {only ? null : (
-            <>
-              <Stepper label={t`Fields you can play on`} value={setup.fields} min={1} max={MAX_FIELDS} onChange={(fields) => set({ fields })} />
-              <div class="tour-times">
-                <TimeField label={t`First game`} value={setup.start} onInput={(start) => set({ start })} />
-                <TimeField label={t`Free the field by`} value={setup.finishBy ?? ""} onInput={(v) => set({ finishBy: v || null })} />
-              </div>
-              <p class="small muted">
-                <Trans>Leave the end empty if there is no hurry. Teams, format and length of the games are suggested once everyone has checked in.</Trans>
-              </p>
-            </>
-          )}
           {only ? (
             <RulesFields rules={setup.rules} sport={data.sport} onChange={(rules) => set({ rules })} />
           ) : (
-            <details class="tour-fold">
-              <summary>
-                <span>
-                  <strong>
-                    <Trans>Scoring</Trans>
-                  </strong>
-                  <span class="small muted">{rulesLine(setup.rules, data.sport)}</span>
-                </span>
-                <span class="tour-fold-word">
-                  <Trans>Change</Trans>
-                </span>
-              </summary>
-              <RulesFields rules={setup.rules} sport={data.sport} onChange={(rules) => set({ rules })} />
-            </details>
+            <SetupFields
+              setup={setup}
+              sport={data.sport}
+              onChange={set}
+              hint={t`Leave the end empty if there is no hurry. Teams, format and length of the games are suggested once everyone has checked in.`}
+            />
           )}
           <Button
             variant="primary"

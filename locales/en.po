@@ -1602,6 +1602,10 @@ msgstr "{who} approved {person} as parent via the parent link of {team}"
 msgid "Offline – reconnecting …"
 msgstr "Offline – reconnecting …"
 
+#: modules/tournament/app/parts.tsx
+msgid "Please enter when the first game starts."
+msgstr "Please enter when the first game starts."
+
 #: src/pages/season.tsx
 msgid "There is no team for the new age class. Please assign or leave without a team for now."
 msgstr "There is no team for the new age class. Please assign or leave without a team for now."
@@ -4229,10 +4233,6 @@ msgstr "The club allows the chat for the under-13s. In your team you set the cha
 msgid "{name} is now a member in {teamName}."
 msgstr "{name} is now a member in {teamName}."
 
-#: src/pages/special.tsx
-msgid "A game that is not in the game schedule, e.g. a friendly or a tournament. With squad, meeting point and helper duties like every game."
-msgstr "A game that is not in the game schedule, e.g. a friendly or a tournament. With squad, meeting point and helper duties like every game."
-
 #: src/pages/season.tsx
 msgid "Season change discarded."
 msgstr "Season change discarded."
@@ -4662,10 +4662,6 @@ msgstr "{name} is checked in"
 #: src/pages/whats-new.tsx
 msgid "Help"
 msgstr "Help"
-
-#: modules/tournament/app/card.tsx
-msgid "Is this an in-house tournament? The app takes over check-in, teams, schedule and tables."
-msgstr "Is this an in-house tournament? The app takes over check-in, teams, schedule and tables."
 
 #: src/pages/event.tsx
 msgid "The team has been told that you are not there."
@@ -5517,7 +5513,9 @@ msgstr "Duties"
 
 #: modules/tournament/app/card.tsx
 #: modules/tournament/app/card.tsx
+#: modules/tournament/app/card.tsx
 #: modules/tournament/app/pages.tsx
+#: modules/tournament/app/parts.tsx
 #: modules/tournament/module.ts
 msgid "Tournament"
 msgstr "Tournament"
@@ -5578,6 +5576,10 @@ msgstr "Meet at {meetAt}"
 msgid "Saved, everyone has been informed."
 msgstr "Saved, everyone has been informed."
 
+#: modules/tournament/app/parts.tsx
+msgid "This is an in-house tournament"
+msgstr "This is an in-house tournament"
+
 #: src/pages/admin.tsx
 msgid "Creates the person, makes them a coach of {teamName} and shows the access link to share."
 msgstr "Creates the person, makes them a coach of {teamName} and shows the access link to share."
@@ -5609,6 +5611,10 @@ msgstr "Second companion"
 #: worker/routes/game-import.ts
 msgid "{count, plural, one {New game for {teamName}} other {# new games for {teamName}}}"
 msgstr "{count, plural, one {New game for {teamName}} other {# new games for {teamName}}}"
+
+#: modules/tournament/app/card.tsx
+msgid "Make this a tournament"
+msgstr "Make this a tournament"
 
 #: src/calendar.tsx
 msgid "Calendar link removed."
@@ -8053,6 +8059,10 @@ msgstr "One team more"
 msgid "The game is over or not taking place."
 msgstr "The game is over or not taking place."
 
+#: src/pages/special.tsx
+msgid "A game that is not in the game schedule, e.g. a friendly or a tournament at another club. With squad, meeting point and helper duties like every game."
+msgstr "A game that is not in the game schedule, e.g. a friendly or a tournament at another club. With squad, meeting point and helper duties like every game."
+
 #: src/pages/event.tsx
 msgid "Venue (optional)"
 msgstr "Venue (optional)"
@@ -8610,6 +8620,10 @@ msgstr "For everyone who has not chosen a language, and for messages outside the
 #: modules/polls/worker/routes.ts
 msgid "Only orders are paid."
 msgstr "Only orders are paid."
+
+#: modules/tournament/app/parts.tsx
+msgid "With check-in, drawn teams, schedule and tables in the app."
+msgstr "With check-in, drawn teams, schedule and tables in the app."
 
 #: shared/changelog.ts
 msgid "Kabine 1.0: the first stable release. The modules Polls, Fans and Home game day are no longer beta; switch them on under Administration → Modules."
@@ -12025,6 +12039,10 @@ msgstr "Setup password"
 msgid "{n, plural, one {One family without a duty gets a notification:} other {# families without a duty get a notification:}}"
 msgstr "{n, plural, one {One family without a duty gets a notification:} other {# families without a duty get a notification:}}"
 
+#: modules/tournament/app/parts.tsx
+msgid "Teams, format and length of the games are suggested on the day, once everyone has checked in. You can change all of this until then."
+msgstr "Teams, format and length of the games are suggested on the day, once everyone has checked in. You can change all of this until then."
+
 #: src/pages/event.tsx
 #: src/pages/event.tsx
 msgid "Teams at this training"
@@ -12233,7 +12251,6 @@ msgstr "There is nothing to count here yet. The statistics are for players and f
 msgid "This device"
 msgstr "This device"
 
-#: modules/tournament/app/card.tsx
 #: modules/tournament/app/parts.tsx
 msgid "Set up the tournament"
 msgstr "Set up the tournament"
@@ -15041,6 +15058,10 @@ msgstr "at {homeTeam}"
 #: src/pages/event.tsx
 msgid "Last response: {when}"
 msgstr "Last response: {when}"
+
+#: modules/tournament/app/parts.tsx
+msgid "The field must be free after the first game starts."
+msgstr "The field must be free after the first game starts."
 
 #: modules/polls/app/pages.tsx
 msgid "Copy note"

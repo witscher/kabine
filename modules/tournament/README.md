@@ -1,6 +1,6 @@
 # Tournament
 
-An in-house tournament at a special event, such as the Christmas tournament of all youth teams. The organiser says how many fields there are, when the first game starts and, if there is a limit, when the hall must be free. On the day the tournament is started with one tap and people check in on their own phones. The app then suggests up to three tournaments that fit the people, fields and time, draws even teams and shows schedule, results and tables. While it runs, it stands on the start page of everyone who takes part.
+An in-house tournament at a special event, such as the Christmas tournament of all youth teams: a switch when creating the event, or *Make this a tournament* on an existing one. The organiser says how many fields there are, when the first game starts and, if there is a limit, when the hall must be free. On the day the tournament is started with one tap and people check in on their own phones. The app then suggests up to three tournaments that fit the people, fields and time, draws even teams and shows schedule, results and tables. While it runs, it stands on the start page of everyone who takes part.
 
 - **For whom:** players of the invited teams, their parents, and the organisers: coaches of these teams, admins, whoever created the event or is named as its organiser.
 - **Formats:** everyone against everyone (once, twice or with a final), two groups with a final, with games for every place or with semi-finals, four groups with semi-finals. 2 to 16 teams on up to 6 fields. The organiser can change the number of teams and the length of the games.
@@ -25,6 +25,7 @@ The tournament ends when an organiser ends it, at the latest at 4 am the next mo
 | `shared/draw.ts` | drawing and swapping |
 | `worker/domain.ts` | who may do what, the view, changes guarded by a version, home, clean-up |
 | `worker/routes.ts` | `/api/tournament/:id/...`; live updates over the channel `tournament:<event>` (`worker/duties/hub.ts`) |
+| `app/parts.tsx` | the few questions, also in the form for a new special event (hook `newSpecialEvent`) |
 | `app/card.tsx` | the card on the event page |
 | `app/pages.tsx` | the tournament, as page `/turnier/:id` and on home (hook `homeTakeover`) |
 | `test/` | `rules.test.ts` (every format), `tournament.test.ts` (API); in the browser `e2e/tournament.spec.ts` |

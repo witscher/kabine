@@ -3,10 +3,11 @@ import { Trans } from "@lingui/react/macro";
 import { useLocation } from "preact-iso";
 import { useState } from "preact/hooks";
 import type { EventDetail } from "../../shared/types";
-import { api } from "../api";
+import { api, errorMessage } from "../api";
 import { addMinutes, BlockSheet, blockTime, minutesBetween, newBlockBody, taskLabel, taskTime, typeHelpers, whoText, useTeamOptions, type DutyTypeInfo, type NewBlock, type TemplateInfo } from "../duty-blocks";
 import { addDays, time as timeOf, todayLocal } from "../format";
 import { Icon } from "../icons";
+import { useActiveModules } from "../modules";
 import { useMe } from "../session";
 import { invalidate, useQuery } from "../store";
 import {
@@ -50,6 +51,9 @@ export function SpecialEventPage({ id }: { id?: string }) {
     id ? [Number(id)] : teams.length === 1 ? [teams[0]!.id] : [],
   );
   const [clubWide, setClubWide] = useState(false);
+  // What modules make of the event (a tournament), by module id; null or missing: nothing
+  const moduleParts = useActiveModules().flatMap((m) => (m.newSpecialEvent ? [{ id: m.manifest.id, part: m.newSpecialEvent }] : []));
+  const [extras, setExtras] = useState<Record<string, unknown>>({});
   const [blocks, setBlocks] = useState<NewBlock[]>([]);
   // Groups only have special events
   const isGroup = !!id && me.groupIds.includes(Number(id));
@@ -83,7 +87,7 @@ export function SpecialEventPage({ id }: { id?: string }) {
             />
             <p class="small muted">
               {kind === "game"
-                ? t`A game that is not in the game schedule, e.g. a friendly or a tournament. With squad, meeting point and helper duties like every game.`
+                ? t`A game that is not in the game schedule, e.g. a friendly or a tournament at another club. With squad, meeting point and helper duties like every game.`
                 : t`E.g. a photo shoot, a party or a parents' evening. Everyone in the team is invited and accepts or declines.`}
             </p>
           </>
@@ -105,6 +109,14 @@ export function SpecialEventPage({ id }: { id?: string }) {
         ) : null}
         {kind === "special" ? (
           <>
+            {moduleParts.map(({ id: module, part }) => (
+              <part.fields
+                key={module}
+                value={extras[module] ?? null}
+                onChange={(next) => setExtras((x) => ({ ...x, [module]: next }))}
+                event={{ start, end }}
+              />
+            ))}
             <TextField
               label={t`Title`}
               value={title}
@@ -224,6 +236,12 @@ export function SpecialEventPage({ id }: { id?: string }) {
                   toast(t`The last day to respond must not be after the event.`, "error");
                   return;
                 }
+                const chosen = moduleParts.filter((m) => extras[m.id] != null);
+                const wrong = chosen.map((m) => m.part.check(extras[m.id], { start, end })).find((x) => x);
+                if (wrong) {
+                  toast(wrong, "error");
+                  return;
+                }
                 const event = await api.post<EventDetail>("/events", {
                   title: title.trim(),
                   startsAt: `${date}T${start}`,
@@ -244,6 +262,8 @@ export function SpecialEventPage({ id }: { id?: string }) {
                 if (blocks.length) invalidate("/duties");
                 invalidate("/events");
                 toast(t`Event created. Everyone involved has been notified.`);
+                // The event exists by now: if a module's part fails, it says so and can be done on the event page
+                for (const m of chosen) await m.part.save(event.id, extras[m.id], { start, end }).catch((err) => toast(errorMessage(err), "error"));
                 route(`/termine/${event.id}`, true);
               }}
             >

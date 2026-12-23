@@ -20,16 +20,23 @@ export function TournamentCard({ event, data, reload }: { event: EventDetail; da
   };
   const page = `/turnier/${event.id}`;
   const running = phase === "checkin" || phase === "games";
+  const sheet = open ? <SetupSheet eventId={event.id} onClose={() => setOpen(false)} onSaved={changed} /> : null;
+  // Most special events are no tournament (the form for a new one asks): only a button for organisers
+  if (phase === null)
+    return (
+      <section aria-label={t`Tournament`}>
+        <Button variant="coach" block onClick={() => setOpen(true)}>
+          <Trans>Make this a tournament</Trans>
+        </Button>
+        {sheet}
+      </section>
+    );
   return (
     <section class="card card-pad stack-sm" aria-label={t`Tournament`}>
       <h2 class="section-title tour-title">
         <Trans>Tournament</Trans>
       </h2>
-      {phase === null ? (
-        <p class="small muted">
-          <Trans>Is this an in-house tournament? The app takes over check-in, teams, schedule and tables.</Trans>
-        </p>
-      ) : phase === "setup" ? (
+      {phase === "setup" ? (
         <p class="small muted">
           {!canManage
             ? t`On the day you check in here in the app, then the teams are drawn.`
@@ -56,9 +63,9 @@ export function TournamentCard({ event, data, reload }: { event: EventDetail; da
           <Trans>Start the tournament</Trans>
         </Button>
       ) : null}
-      {canManage && (phase === null || phase === "setup") ? (
+      {canManage && phase === "setup" ? (
         <Button variant="coach" onClick={() => setOpen(true)}>
-          {phase === null ? t`Set up the tournament` : t`Change settings`}
+          <Trans>Change settings</Trans>
         </Button>
       ) : null}
       {running || phase === "ended" ? (
@@ -66,7 +73,7 @@ export function TournamentCard({ event, data, reload }: { event: EventDetail; da
           {running ? t`To the tournament` : t`Results and tables`}
         </a>
       ) : null}
-      {open ? <SetupSheet eventId={event.id} onClose={() => setOpen(false)} onSaved={changed} /> : null}
+      {sheet}
     </section>
   );
 }

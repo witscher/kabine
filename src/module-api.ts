@@ -55,6 +55,14 @@ export interface HomeListCard {
   covers?: number[];
 }
 
+/** What a module's part of the form for a new special event knows about the event (hook newSpecialEvent). */
+export interface NewSpecialEvent {
+  /** HH:MM */
+  start: string;
+  /** HH:MM, "" without an end */
+  end: string;
+}
+
 /** A module's part of the list on home. */
 export interface HomeListPart {
   /** Buttons after the team buttons. */
@@ -133,6 +141,15 @@ export interface AppModule {
   };
   /** Rows (`<li>`) in Profile → My events, the personal calendar, saved by the module itself (worker hook calendarItems). */
   calendarOptions?: ComponentType;
+  /**
+   * A switch at the top of the form for a new special event, for what the module makes of it (a tournament). `value` is
+   * null while it is off; `check` returns what is wrong before the event is created, `save` runs once it exists.
+   */
+  newSpecialEvent?: {
+    fields: ComponentType<{ value: unknown; onChange: (next: unknown) => void; event: NewSpecialEvent }>;
+    check: (value: unknown, event: NewSpecialEvent) => string | null;
+    save: (eventId: number, value: unknown, event: NewSpecialEvent) => Promise<unknown>;
+  };
   /** A section on the event page, from `event.modules[<id>]` (worker hook eventDetail). */
   eventSection?: ComponentType<{ event: EventDetail; data: unknown; reload: () => void }>;
   /**

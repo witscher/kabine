@@ -83,11 +83,36 @@ test.afterAll(async () => {
   for (const u of [coach, mother]) await u?.context.close();
 });
 
+test("Beim Anlegen eines Sondertermins genügt ein Haken", async () => {
+  const { page } = coach;
+  await page.goto(`/team/${TEAM}/termin-neu`);
+  await page.getByLabel("Titel").fill("Osterturnier");
+  await expect(page.getByRole("group", { name: "Spielfelder" })).toHaveCount(0);
+  await page.getByRole("switch", { name: /Das ist ein vereinsinternes Turnier/ }).click();
+  await page.getByRole("group", { name: "Spielfelder" }).getByRole("button", { name: "Mehr" }).click();
+  // First game and end follow the event until they are changed
+  await page.getByLabel("Beginn", { exact: true }).fill("14:00");
+  await expect(page.getByLabel("Erstes Spiel")).toHaveValue("14:00");
+  await page.getByLabel("Erstes Spiel").fill("14:30");
+  await page.getByLabel("Ende (optional)").fill("18:00");
+  await expect(page.getByLabel("Feld frei bis")).toHaveValue("18:00");
+  await shot(page, "0-new");
+  await page.getByRole("button", { name: "Termin anlegen" }).click();
+  await expect(page).toHaveURL(/\/termine\/\d+$/);
+  const card = page.getByRole("region", { name: "Turnier" });
+  await expect(card.getByText("Du startest das Turnier am Tag des Termins")).toBeVisible();
+  await card.getByRole("button", { name: "Einstellungen ändern" }).click();
+  const sheet = page.getByRole("dialog", { name: "Turnier einrichten" });
+  await expect(sheet.getByRole("group", { name: "Spielfelder" })).toContainText("2");
+  await expect(sheet.getByLabel("Erstes Spiel")).toHaveValue("14:30");
+  await expect(sheet.getByLabel("Feld frei bis")).toHaveValue("18:00");
+});
+
 test("Turnier einrichten und starten: drei Angaben genügen", async () => {
   const { page } = coach;
   await page.goto(`/termine/${EVENT}`);
   const card = page.getByRole("region", { name: "Turnier" });
-  await card.getByRole("button", { name: "Turnier einrichten" }).click();
+  await card.getByRole("button", { name: "Turnier daraus machen" }).click();
   const sheet = page.getByRole("dialog", { name: "Turnier einrichten" });
   await expect(sheet.getByText("Sieg 2, Unentschieden 1, Niederlage 0 Punkte.")).toBeVisible();
   await shot(page, "1-setup");
