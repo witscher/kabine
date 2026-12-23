@@ -2456,10 +2456,6 @@ msgstr "Open team"
 msgid "The settings apply to all your devices. Whether a device gets notifications at all is set in your profile."
 msgstr "The settings apply to all your devices. Whether a device gets notifications at all is set in your profile."
 
-#: src/result-entry.tsx
-msgid "As soon as the game schedule brings the official result, it replaces yours."
-msgstr "As soon as the game schedule brings the official result, it replaces yours."
-
 #: src/pages/home.tsx
 msgid "{name}, {from} to {to}: no training for {teams}."
 msgstr "{name}, {from} to {to}: no training for {teams}."
@@ -9578,6 +9574,10 @@ msgstr "Riding along. Deselect anyone you can no longer take; the family will be
 msgid "{name} is not there"
 msgstr "{name} is not there"
 
+#: src/pages/club-settings.tsx
+msgid "Other parents and players then see the last names of children too. Your club's privacy policy should say so."
+msgstr "Other parents and players then see the last names of children too. Your club's privacy policy should say so."
+
 #: worker/routes/chat.ts
 msgid "You cannot mute yourself."
 msgstr "You cannot mute yourself."
@@ -13889,10 +13889,6 @@ msgstr "No trainings yet"
 msgid "{game}. Still free: {open}"
 msgstr "{game}. Still free: {open}"
 
-#: src/pages/club-settings.tsx
-msgid "It must also cover this app; the Kabine documentation has a template. The notes on the app itself are already in the app under privacy."
-msgstr "It must also cover this app; the Kabine documentation has a template. The notes on the app itself are already in the app under privacy."
-
 #: modules/gameday/app/list.tsx
 msgid "Home game day · {day}"
 msgstr "Home game day · {day}"
@@ -14229,10 +14225,6 @@ msgstr "No one signed up yet."
 #: src/faq.tsx
 msgid "What is a passkey and is it safe?"
 msgstr "What is a passkey and is it safe?"
-
-#: src/pages/club-settings.tsx
-msgid "Other parents and players then see the last names of children too. Your club's privacy policy has to say so."
-msgstr "Other parents and players then see the last names of children too. Your club's privacy policy has to say so."
 
 #: src/pages/join.tsx
 #: src/pages/join.tsx
@@ -15651,6 +15643,10 @@ msgstr "If you use the app from the home screen, it is best to enter the code th
 msgid "{nextDate} · {nextTeams} teams · no message the day before"
 msgstr "{nextDate} · {nextTeams} teams · no message the day before"
 
+#: src/pages/club-settings.tsx
+msgid "It should also cover this app; the Kabine documentation has a template. The notes on the app itself are already in the app under privacy."
+msgstr "It should also cover this app; the Kabine documentation has a template. The notes on the app itself are already in the app under privacy."
+
 #: src/duty-manage.tsx
 msgid "For example the meeting point or what to bring. Whoever is signed up sees “New info”; the reminder before the event mentions it. No notification of its own."
 msgstr "For example the meeting point or what to bring. Whoever is signed up sees “New info”; the reminder before the event mentions it. No notification of its own."
@@ -16198,6 +16194,10 @@ msgstr "STILL LOOKING"
 #: src/pages/profile.tsx
 msgid "{teamName} (without parents)"
 msgstr "{teamName} (without parents)"
+
+#: src/result-entry.tsx
+msgid "If the game schedule brings an official result later, it replaces yours."
+msgstr "If the game schedule brings an official result later, it replaces yours."
 
 #: src/pages/team.tsx
 #: src/pages/team.tsx

@@ -291,7 +291,7 @@ function GameInfo({ event, brief, onOpenPlace, onChanged }: { event: EventDetail
         </div>
       )}
       {g.homeGoals != null && g.guestGoals != null && !event.cancelled ? (
-        <ResultLine home={g.homeGoals} guest={g.guestGoals} isHome={g.isHome} inTable={!!g.inTable} size="page" />
+        <ResultLine home={g.homeGoals} guest={g.guestGoals} isHome={g.isHome} showWord={!!g.outcomeWord} size="page" />
       ) : null}
       <ResultEntry event={event} onChanged={onChanged} />
       {isLiveWindow(event) ? <GameLinks event={event} phase="live" /> : isReportWindow(event) ? <GameLinks event={event} phase="after" /> : null}

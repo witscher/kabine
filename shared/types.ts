@@ -376,10 +376,11 @@ export interface GameInfo {
   /** League table at the team's schedule source (fixture connector), if one is linked. */
   table: { url: string; name: string; connector: string } | null;
   /**
-   * A team of the game plays in a league with a stored table (worker/domain/league-table.ts): the result shows the
-   * outcome word. Only set on games with a result where the app shows it (event list, event page, fan game page).
+   * The result shows the outcome word ("Win", "Draw", "Loss"): always, except for the youngest age classes while their
+   * league has no stored table (worker/domain/league-table.ts, teamsWithOutcomeWord). Only set on games with a result
+   * where the app shows it (event list, event page, fan game page).
    */
-  inTable?: boolean;
+  outcomeWord?: boolean;
   /**
    * Imported games: the connector module, the game's id there and what the team's connector fetches
    * (modules use it for links such as a live ticker, fetched only when tapped).
@@ -434,7 +435,7 @@ export interface GameRef {
   kind: EventKind;
   startsAt: string;
   cancelled: object | null;
-  game: Pick<GameInfo, "homeTeam" | "guestTeam" | "isHome" | "homeGoals" | "guestGoals" | "table" | "inTable" | "source" | "liveMinutes"> | null;
+  game: Pick<GameInfo, "homeTeam" | "guestTeam" | "isHome" | "homeGoals" | "guestGoals" | "table" | "outcomeWord" | "source" | "liveMinutes"> | null;
 }
 
 export interface ParticipantDetail {

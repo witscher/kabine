@@ -9,7 +9,7 @@ import { loadLeagueTable } from "../../../worker/domain/league-table";
 import { first } from "../../../worker/lib/db";
 import { badRequest, notFound, parse, readJson } from "../../../worker/lib/http";
 import type { FanGamePage, FollowView } from "../types";
-import { fanGame, fanSettings, followTeams, ownTeamIds, setFanSetting, setFollow } from "./domain";
+import { fanGame, fanSettings, followTeams, ownTeamIds, setFanSetting, setFollow, withOutcomeWord } from "./domain";
 
 export const routes = new Hono<AppEnv>();
 
@@ -54,7 +54,7 @@ routes.get("/fans/games/:id", async (c) => {
   const game = await fanGame(c.env.DB, actor, intParam(c, "id"));
   if (!game) throw notFound(t`This game does not exist.`);
   const standings = await loadLeagueTable(c.env.DB, game.teams.map((tm) => tm.id));
-  // Outcome word at the result only where the league has a table
-  const page: FanGamePage = { ...game, game: game.game && game.result ? { ...game.game, inTable: !!standings } : game.game, standings };
+  const [withWord] = await withOutcomeWord(c.env.DB, [game]);
+  const page: FanGamePage = { ...withWord!, standings };
   return c.json(page);
 });

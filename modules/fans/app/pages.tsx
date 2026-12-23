@@ -151,7 +151,7 @@ export function FanGamePage({ id }: { id: string }) {
                     </LocationButton>
                   </div>
                 ) : null}
-                {g.result && !g.cancelled ? <ResultLine home={g.result.home} guest={g.result.guest} isHome={g.isHome} inTable={!!g.game?.inTable} size="page" /> : null}
+                {g.result && !g.cancelled ? <ResultLine home={g.result.home} guest={g.result.guest} isHome={g.isHome} showWord={!!g.game?.outcomeWord} size="page" /> : null}
               </div>
             </section>
             {isLiveWindow(g) ? (

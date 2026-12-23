@@ -5,6 +5,7 @@ import type { LeagueTable, LeagueTableRow } from "../../shared/types";
 import type { ModuleId } from "../../shared/modules";
 import { all, list } from "../lib/db";
 import { isModuleOn } from "./club";
+import type { TeamInfo } from "./events";
 import { connectorById } from "./fixtures";
 
 interface TableRow {
@@ -49,6 +50,15 @@ export async function loadLeagueTable(db: D1Database, teamIds: readonly number[]
  */
 export async function teamsWithLeagueTable(db: D1Database, teamIds?: readonly number[]): Promise<Set<number>> {
   return new Set((await currentTables(db, teamIds, "NULL AS rows")).map((r) => r.team_id));
+}
+
+/**
+ * Teams whose results show the outcome word ("Win", "Draw", "Loss"): all, except the youngest age classes while their
+ * league has no table (docs/dev/decisions.md, "Results in the event list"). Asks for tables only for those.
+ */
+export async function teamsWithOutcomeWord(db: D1Database, teams: readonly Pick<TeamInfo, "id" | "youngest">[]): Promise<Set<number>> {
+  const tables = await teamsWithLeagueTable(db, [...new Set(teams.filter((tm) => tm.youngest === 1).map((tm) => tm.id))]);
+  return new Set(teams.filter((tm) => tm.youngest !== 1 || tables.has(tm.id)).map((tm) => tm.id));
 }
 
 /** Does this team's league have a table? */

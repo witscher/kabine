@@ -98,6 +98,8 @@ export interface TeamInfo {
   level: number;
   /** Playing time of the age class (current season), 120 if unknown. */
   game_minutes: number;
+  /** 1 = one of the youngest age classes (current season, children of about 10 and younger, YOUNGEST_CLASS) */
+  youngest: number;
   decline_hours_training: number;
   decline_hours_game: number;
   max_squad: number;
@@ -248,7 +250,8 @@ export function cachedTeamInfo(db: D1Database, versions: CacheVersions): Promise
   return fromCache(versions, "ref", "team-info", () =>
     all<TeamInfo>(
       db,
-      `SELECT t.id, t.name, t.age_class_code, t.level, COALESCE(ac.game_minutes, 120) AS game_minutes, t.decline_hours_training,
+      `SELECT t.id, t.name, t.age_class_code, t.level, COALESCE(ac.game_minutes, 120) AS game_minutes,
+              ${YOUNGEST_CLASS("ac")} AS youngest, t.decline_hours_training,
               t.decline_hours_game, t.max_squad, t.auto_squad, t.fixture_connector, t.fixture_source, t.show_responses,
               t.game_all_players, t.parents_enabled, t.kind, t.training_group
          FROM teams t ${CURRENT_AGE_CLASS_JOIN("t", "ac")}
@@ -622,6 +625,16 @@ export function gameSource(e: EventRow, teams: TeamInfo[]): GameInfo["source"] {
 /** Age class of a team in the current season (alias for teams, alias for the class). */
 export const CURRENT_AGE_CLASS_JOIN = (team: string, ac: string) =>
   `LEFT JOIN age_classes ${ac} ON ${ac}.code = ${team}.age_class_code AND ${ac}.season_id = (SELECT id FROM seasons WHERE is_current = 1)`;
+
+/**
+ * 1 for the youngest age classes, by birth years, so also for classes a club added: a youth class nobody is older than
+ * 11 in and that takes children of 10 (handball up to E youth, football up to U11, volleyball U12). They often play
+ * without standings.
+ */
+const YOUNGEST_CLASS = (ac: string) => {
+  const age = (column: string) => `(SELECT CAST(substr(starts_on, 1, 4) AS INTEGER) FROM seasons WHERE id = ${ac}.season_id) - ${ac}.${column}`;
+  return `COALESCE(${ac}.is_youth = 1 AND ${age("birth_year_min")} <= 11 AND (${ac}.birth_year_max IS NULL OR ${age("birth_year_max")} <= 10), 0)`;
+};
 
 /** Playing time of a team's age class in the current season (90 if unknown). */
 export async function teamGameMinutes(db: D1Database, teamId: number): Promise<number> {

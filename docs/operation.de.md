@@ -12,7 +12,7 @@ Trainingspläne, Trainer und Betreuer werden nach dem Wechsel neu gesetzt. Ferie
 
 Unter *Verwaltung → Verein* wählt ein Admin:
 
-- **So werden Namen angezeigt**, wenn andere Eltern und Spieler sie sehen, zum Beispiel im Chat, im Helferplan und bei Fahrgemeinschaften: nur Vorname (Standard), Vorname und erster Buchstabe des Nachnamens oder Vor- und Nachname. Haben zwei Personen in einer Liste denselben Vornamen, kommen Buchstaben des Nachnamens dazu. Trainer und Admins sehen in ihren eigenen Listen weiterhin volle Namen. Bei Vor- und Nachname muss das in der Datenschutzerklärung des Vereins stehen. Im Chat gilt eine neue Wahl für jede Person, sobald sie den Chat wieder öffnet.
+- **So werden Namen angezeigt**, wenn andere Eltern und Spieler sie sehen, zum Beispiel im Chat, im Helferplan und bei Fahrgemeinschaften: nur Vorname (Standard), Vorname und erster Buchstabe des Nachnamens oder Vor- und Nachname. Haben zwei Personen in einer Liste denselben Vornamen, kommen Buchstaben des Nachnamens dazu. Trainer und Admins sehen in ihren eigenen Listen weiterhin volle Namen. Bei Vor- und Nachname sollte das in der Datenschutzerklärung des Vereins stehen. Im Chat gilt eine neue Wahl für jede Person, sobald sie den Chat wieder öffnet.
 - **Chatnachrichten löschen** nach 7, 14, 30, 60, 90 oder 180 Tagen oder erst beim Saisonwechsel. Das geschieht jede Nacht, in allen Mannschaftschats und für alle; gelöschte Nachrichten lassen sich nicht wiederherstellen. Neue Vereine beginnen mit 30 Tagen. Ein Verein, der Kabine schon vor dieser Einstellung genutzt hat, behält seine Nachrichten, bis ein Admin einen Zeitraum wählt.
 
 ## Sicherung
@@ -252,7 +252,7 @@ Optionen: `--origin https://app.dein-verein.de`, wenn die Adresse der App noch n
 1. Öffne den Link sofort auf dem Gerät, das den Zugang bekommen soll.
 2. *Verwaltung → Personen*: prüf jeden Admin und nimm allen die Rolle, die nicht dazugehören. Sorg dafür, dass es wieder mindestens zwei vertrauenswürdige Admins gibt.
 3. Nach kompromittierten Zugängen außerdem: prüf, wer Zugang zum Cloudflare-Konto hat und welche API-Tokens es gibt, ändere die Geheimnisse (siehe *Geheimnisse*), sieh dir die letzten Deployments des Workers an und sperr in der App die Zugänge kompromittierter Personen.
-4. Sag dem Vorstand Bescheid. Könnten Unbefugte personenbezogene Daten gesehen haben, muss der Verein als Verantwortlicher das bewerten und es, wo nötig, innerhalb von 72 Stunden der Datenschutzaufsicht melden (Art. 33 DSGVO).
+4. Sag dem Vorstand Bescheid. Könnten Unbefugte personenbezogene Daten gesehen haben, sollte der Verein als Verantwortlicher das bewerten. Wo die DSGVO gilt, kann eine Meldung an die Datenschutzaufsicht innerhalb von 72 Stunden nötig sein (Art. 33 DSGVO).
 
 ## Deinstallieren
 
