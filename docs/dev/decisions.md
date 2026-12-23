@@ -588,3 +588,11 @@ Special events and friendlies often take place somewhere that comes up once: a b
 - **Registration per family follows the same rule**, because it is a box under the same answer. Coaches and admins see which families have not answered; organisers without coach rights still see only the registered ones and the number.
 - **Move and cancel notices reach everyone invited**, not only those who said yes.
 - **Optional trainings stay as they were:** joining another team's training is an offer, nobody waits for an answer.
+
+## Friendlies (December 2026)
+
+A box "Friendly" for games created by hand (`events.friendly`), asked for by the maintainer.
+
+- **Only games created by hand.** Games from a schedule belong to a competition; the source does not say otherwise.
+- **It says what the game is, and hides the league table.** Squad, reminders, helper duties, result and statistics work as for every game: a friendly takes the same evening and the same people.
+- **Changing only the mark is saved quietly**, it changes nothing for anyone's plans.

@@ -21,6 +21,7 @@ import { Button, CoachMark, confirmDialog, ErrorBox, Field, Notice, Segmented, S
 import { useVenue } from "../club";
 import { LocationButton, LocationSheet } from "../location";
 import { PlaceField, placeOf, type PlaceValue, samePlace } from "../place-field";
+import { FriendlyRow } from "../friendly";
 import { type AttendanceModes, AttendanceModeChoice, AttendanceModeNotice, FamilyCard, FamilyOverviewCard, OptionalYesCard, WaitingCard } from "../special-attendance";
 import { EventTeamsField, useEventTeams } from "../event-teams";
 
@@ -166,7 +167,7 @@ export function EventPage({ id }: { id: string }) {
           </div>
           {coach ? <EventMenu event={event} onChanged={reload} onAbsence={() => setAbsenceOpen(true)} /> : null}
         </div>
-        <div class="kicker">{event.kind === "special" ? event.title : preparing ? homeAway(event) : kindLabel(event.kind)}</div>
+        <div class="kicker">{event.kind === "special" ? event.title : preparing ? homeAway(event) : event.game?.friendly ? t`Friendly` : kindLabel(event.kind)}</div>
         <h1>{longDate(event.startsAt)}</h1>
         {event.kind === "game" ? <div class="hero-game" style={{ fontWeight: 700, fontSize: "18px" }}>{event.title}</div> : null}
         <div class="meta-line">
@@ -261,7 +262,8 @@ function TeamCounts({ counts }: { counts: NonNullable<EventDetail["counts"]> }) 
 
 function homeAway(event: EventDetail): string {
   const isHome = event.game?.isHome;
-  return isHome ? t`Home game` : isHome === false ? t`Away game` : t`Game`;
+  const where = isHome ? t`Home game` : isHome === false ? t`Away game` : t`Game`;
+  return event.game?.friendly ? `${t`Friendly`} · ${where}` : where;
 }
 
 /** brief: for coaches before the game, without what the header and GamePreparation say already. */
@@ -1153,7 +1155,9 @@ function GameEditSheet({ event, onClose, onDone }: { event: EventDetail; onClose
   const [date, setDate] = useState(event.startsAt.slice(0, 10));
   const [start, setStart] = useState(time(event.startsAt));
   const [place, setPlace] = useState<PlaceValue>(placeOf(event.location));
+  const [friendly, setFriendly] = useState(g.friendly);
   const startsAt = `${date}T${start}`;
+  // The mark alone is saved quietly
   const changed = opponent.trim() !== before || (where === "home") !== wasHome || startsAt !== event.startsAt || !samePlace(place, placeOf(event.location));
   return (
     <Sheet open onClose={onClose} title={t`Edit game`}>
@@ -1178,6 +1182,11 @@ function GameEditSheet({ event, onClose, onDone }: { event: EventDetail; onClose
         value={place}
         onChange={setPlace}
       />
+      <ul class="list">
+        <li>
+          <FriendlyRow checked={friendly} onChange={setFriendly} />
+        </li>
+      </ul>
       <p class="small muted">
         <Trans>The team is told about the change. Helper duties move along with the game.</Trans>
       </p>
@@ -1185,20 +1194,20 @@ function GameEditSheet({ event, onClose, onDone }: { event: EventDetail; onClose
         variant="primary"
         size="lg"
         block
-        disabled={!changed || !opponent.trim() || !date || !start}
+        disabled={(!changed && friendly === g.friendly) || !opponent.trim() || !date || !start}
         onClick={async () => {
           if (startsAt !== event.startsAt && startsAt <= nowLocal()) {
             toast(t`The event must be in the future.`, "error");
             return;
           }
-          await api.patch(`/events/${event.id}`, { opponent: opponent.trim(), isHome: where === "home", startsAt, ...place });
+          await api.patch(`/events/${event.id}`, { opponent: opponent.trim(), isHome: where === "home", startsAt, ...place, friendly });
           invalidate("/duties", "/coach-hints");
-          toast(t`Saved, everyone has been informed.`);
+          toast(changed ? t`Saved, everyone has been informed.` : t`Saved.`);
           onClose();
           onDone();
         }}
       >
-        <Trans>Save and inform</Trans>
+        {changed || friendly === g.friendly ? t`Save and inform` : t`Save`}
       </Button>
     </Sheet>
   );

@@ -4,7 +4,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PushJob } from "../worker/domain/notify";
 import { addDays, todayLocal } from "../worker/lib/time";
-import { api, exec, freshDb, guardian, loginAs, member, one, person, rows, season, team } from "./helpers";
+import { api, exec, freshDb, guardian, loginAs, eventIn, member, migrateRest, one, person, rows, season, team, upgradeFrom } from "./helpers";
 
 let wd: number;
 let game: number;
@@ -159,4 +159,43 @@ it("trainings have no opponent and cannot be deleted", async () => {
   await exec("INSERT INTO event_teams (event_id, team_id) VALUES (?, ?)", training, wd);
   expect((await patch(coachCookie, { opponent: "SG Neustadt" }, training)).status).toBe(400);
   expect((await api(`/events/${training}`, { method: "DELETE", cookie: coachCookie })).status).toBe(400);
+});
+
+describe("Friendlies", () => {
+  const detail = async (id: number) => (await api(`/events/${id}`, { cookie: playerCookie })).body;
+
+  it("a new friendly says so in the push and at the game", async () => {
+    const res = await api<{ id: number }>(`/duties/teams/${wd}/games`, { cookie: coachCookie, body: { opponent: "SG Muster", isHome: false, date, time: "15:00", friendly: true } });
+    expect(res.status).toBe(201);
+    await vi.waitFor(() => expect(pushes.map((p) => p.title)).toContain("Neues Freundschaftsspiel: wD bei SG Muster"));
+    expect((await detail(res.body.id)).game).toMatchObject({ friendly: true, manual: true });
+    expect((await detail(game)).game.friendly).toBe(false);
+  });
+
+  it("marking a game is quiet and stays with other changes; it has no league table", async () => {
+    await exec("INSERT INTO league_tables (team_id, connector, league_name, rows, fetched_at) VALUES (?, 'handball4all', 'Bezirksliga', ?, '2026-12-01T10:00:00.000Z')", wd, JSON.stringify([{ pos: 1, team: "SVM", own: true, games: 1, won: 1, draw: 0, lost: 0 }]));
+    expect((await patch(coachCookie, { friendly: true })).status).toBe(200);
+    // Only the one about the new game from the set-up may still arrive
+    expect(pushes.filter((p) => !p.title.startsWith("Neues Spiel"))).toEqual([]);
+    // An older app does not send the mark
+    expect((await patch(coachCookie, { opponent: "TuS Neustadt" })).status).toBe(200);
+    expect((await detail(game)).game.friendly).toBe(true);
+    expect((await detail(game)).standings).toBeNull();
+    expect((await patch(coachCookie, { friendly: false })).body.game.friendly).toBe(false);
+  });
+
+  it("only games created by hand, only by their coaches", async () => {
+    expect((await patch(otherCoachCookie, { friendly: true })).status).toBe(403);
+    expect((await patch(playerCookie, { friendly: true })).status).toBe(403);
+    await fromSchedule();
+    expect((await patch(coachCookie, { friendly: true })).body.error.code).toBe("not_manual_game");
+  });
+
+  it("update: games of a club are no friendlies", async () => {
+    await upgradeFrom("202612251100_core_friendly-games.sql");
+    await season();
+    const id = await eventIn(await team("wC", "wC"), 4, { kind: "game" });
+    await migrateRest();
+    expect(await one("SELECT friendly FROM events WHERE id = ?", id)).toEqual({ friendly: 0 });
+  });
 });

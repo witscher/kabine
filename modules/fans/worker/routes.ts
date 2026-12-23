@@ -53,7 +53,7 @@ routes.get("/fans/games/:id", async (c) => {
   const actor = requireActor(c);
   const game = await fanGame(c.env.DB, actor, intParam(c, "id"));
   if (!game) throw notFound(t`This game does not exist.`);
-  const standings = await loadLeagueTable(c.env.DB, game.teams.map((tm) => tm.id));
+  const standings = game.friendly ? null : await loadLeagueTable(c.env.DB, game.teams.map((tm) => tm.id));
   const [withWord] = await withOutcomeWord(c.env.DB, [game]);
   const page: FanGamePage = { ...withWord!, standings };
   return c.json(page);

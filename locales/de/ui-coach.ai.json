@@ -67,5 +67,12 @@
   "(over, but a late answer still helps)": "(vorbei, aber auch eine späte Antwort hilft)",
   "Please respond by {date}": "Bitte antworte bis {date}",
   "The deadline was {date}. Reminders no longer go out by themselves.": "Die Frist war {date}, Erinnerungen gehen nicht mehr automatisch raus.",
-  "Deadline: {date}. Reminders also go out by themselves, {first} and {last} days before it.": "Frist ist {date}, Erinnerungen gehen auch automatisch raus, {first} und {last} Tage vorher."
+  "Deadline: {date}. Reminders also go out by themselves, {first} and {last} days before it.": "Frist ist {date}, Erinnerungen gehen auch automatisch raus, {first} und {last} Tage vorher.",
+  "Friendly": "Freundschaftsspiel",
+  "Says so at the game, without the league table": "Steht dann am Spiel, ohne Tabelle der Liga",
+  "New friendly: {teamName} vs {opponent}": "Neues Freundschaftsspiel: {teamName} gegen {opponent}",
+  "New friendly: {teamName} at {opponent}": "Neues Freundschaftsspiel: {teamName} bei {opponent}",
+  "Friendly {teams} {vs}": "Freundschaftsspiel {teams} {vs}",
+  "Friendly {vs}": "Freundschaftsspiel {vs}",
+  "Only games created by hand can be a friendly.": "Nur selbst angelegte Spiele können ein Freundschaftsspiel sein."
 }

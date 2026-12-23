@@ -378,6 +378,8 @@ export interface GameInfo {
   nominatedCount: number;
   /** Whole team at games: every player takes part, the nomination only decides who plays. */
   allPlayers: boolean;
+  /** A friendly (games created by hand): said wherever the game shows, and without the league table */
+  friendly: boolean;
   /** League table at the team's schedule source (fixture connector), if one is linked. */
   table: { url: string; name: string; connector: string } | null;
   /**

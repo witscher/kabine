@@ -33,6 +33,8 @@ export interface FanGame extends GameRef {
   /** Not taking place (without the reason and who cancelled). */
   cancelled: { at: string } | null;
   result: { home: number; guest: number } | null;
+  /** A friendly, without the league table */
+  friendly: boolean;
   /** One follows a team of this game. */
   following: boolean;
 }

@@ -145,16 +145,24 @@ test("Admin legt ein Freundschaftsspiel mit freiem Ort über die Terminverwaltun
   await page.getByLabel("Spielbeginn").fill("15:00");
   await page.getByLabel(/\(optional\)$/).first().selectOption({ label: "Anderer Ort (selbst eingeben)" });
   await page.getByLabel("Name oder Adresse des Ortes").fill("Sportpark am See");
+  await page.getByRole("checkbox", { name: /^Freundschaftsspiel/ }).check();
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/admin-game.png`, fullPage: true });
   await page.getByRole("button", { name: "Spiel anlegen" }).click();
   await expect(page).toHaveURL(/\/termine\/\d+/);
   await expect(page.getByText("Sportpark am See").first()).toBeVisible();
+  await expect(page.locator("header.hero .kicker")).toContainText("Freundschaftsspiel · Heimspiel");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/admin-game-page.png` });
 
   // The edit sheet knows the text; one of the venues replaces it
   await eventMenu(page, /^Bearbeiten/);
   const sheet = page.getByRole("dialog", { name: "Spiel bearbeiten" });
   await expect(sheet.getByLabel("Name oder Adresse des Ortes")).toHaveValue("Sportpark am See");
+  // The mark alone is saved quietly
+  await expect(sheet.getByRole("button", { name: "Speichern und informieren" })).toBeDisabled();
+  await sheet.getByRole("checkbox", { name: /^Freundschaftsspiel/ }).uncheck();
+  await sheet.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.locator("header.hero .kicker")).toHaveText("Heimspiel");
+  await eventMenu(page, /^Bearbeiten/);
   await sheet.getByRole("button", { name: "Schließen" }).click();
   // Gone again, so that the other tests find the schedule as it was
   const id = /\/termine\/(\d+)/.exec(page.url())![1];

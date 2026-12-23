@@ -127,6 +127,7 @@ export function FanGamePage({ id }: { id: string }) {
             <section class="card" aria-label={g.title}>
               <div class="card-head fan-game-head">
                 <span class="label">
+                  {g.friendly ? `${t`Friendly`} · ` : ""}
                   {g.isHome === true ? t`Home game` : g.isHome === false ? t`Away game` : t`Game`} · <span class="nocaps">{team}</span>
                 </span>
               </div>

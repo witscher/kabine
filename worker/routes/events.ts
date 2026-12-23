@@ -161,7 +161,7 @@ eventRoutes.get("/events/:id", async (c) => {
     moduleEventDetail(c.env.DB, actor, event, ctx, now),
     loadLeaders(c.env.DB, event, teamIds),
     // League table from the last sync: public data of the source, for everyone who sees the game
-    event.kind === "game" ? loadLeagueTable(c.env.DB, teamIds) : null,
+    event.kind === "game" && event.friendly !== 1 ? loadLeagueTable(c.env.DB, teamIds) : null,
     elsewhereSameDay(c.env.DB, event, ctx, isCoachOfAny(actor, teamIds)),
   ]);
   const { creatorInCharge, people: organizerPeople, ...infoView } = info;
@@ -778,6 +778,7 @@ const updateSchema = z.object({
   /** Games created by hand only */
   opponent: lineText().min(1, { error: () => t`Please enter the opponent.` }).max(80).optional(),
   isHome: z.boolean().optional(),
+  friendly: z.boolean().optional(),
   /** Special events only: how people respond (at most one of the three) */
   noAttendance: z.boolean().optional(),
   optionalAttendance: z.boolean().optional(),
@@ -903,6 +904,7 @@ eventRoutes.patch("/events/:id", async (c) => {
   }
   const modes = attendanceModes(modeInput, event);
   const respondBy = respondByOf(input.respondBy, modes, startsAt, event);
+  if (!manualGame && input.friendly !== undefined) throw badRequest(t`Only games created by hand can be a friendly.`, "not_manual_game");
   if (!manualGame && (input.opponent !== undefined || input.isHome !== undefined)) throw badRequest(t`Only games have an opponent.`);
   const pairing = manualGame ? await changedPairing(c.env.DB, event, input) : null;
   if (event.kind === "training" && input.place) throw badRequest(t`A training takes place at one of the venues.`);
@@ -923,7 +925,7 @@ eventRoutes.patch("/events/:id", async (c) => {
     c.env.DB,
     `UPDATE events SET title = ?, starts_at = ?, ends_at = ?, location_id = ?, place = ?, notes = ?, meeting_point = ?, meeting_time = ?,
        coach_notes = ?, decline_hours = ?, is_detached = ?, no_attendance = ?, optional_attendance = ?, family_attendance = ?,
-       respond_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+       respond_by = ?, friendly = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
      WHERE id = ?`,
     input.title ?? event.title,
     startsAt,
@@ -940,6 +942,7 @@ eventRoutes.patch("/events/:id", async (c) => {
     modes.optionalAttendance ? 1 : 0,
     modes.familyAttendance ? 1 : 0,
     respondBy,
+    (input.friendly ?? event.friendly === 1) ? 1 : 0,
     event.id,
   );
   await c.env.DB.batch([

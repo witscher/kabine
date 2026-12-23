@@ -944,6 +944,11 @@ msgstr "Die Adresse wurde inzwischen geändert. Bitte bestätige die neue Adress
 msgid "How many are coming, including you?"
 msgstr "Wie viele kommen mit dir?"
 
+# ai
+#: worker/domain/calendar.ts
+msgid "Friendly {teams} {vs}"
+msgstr "Freundschaftsspiel {teams} {vs}"
+
 #: modules/carpools/worker/domain.ts
 msgid "{seats, plural, one {{driver} has one free seat: {game}. Book it in the app.} other {{driver} has # free seats: {game}. Book it in the app.}}"
 msgstr "{seats, plural, one {{driver} hat einen freien Platz: {game}. In der App mitfahren.} other {{driver} hat # freie Plätze: {game}. In der App mitfahren.}}"
@@ -1505,6 +1510,11 @@ msgstr "Schritt {step}"
 #: modules/mascot/app/admin.tsx
 msgid "Draw"
 msgstr "Unentschieden"
+
+# ai
+#: worker/routes/manual-games.ts
+msgid "New friendly: {teamName} at {opponent}"
+msgstr "Neues Freundschaftsspiel: {teamName} bei {opponent}"
 
 #: src/pages/group.tsx
 msgid "Rename"
@@ -5342,6 +5352,11 @@ msgid "Ready"
 msgstr "Fertig"
 
 # ai
+#: worker/domain/calendar.ts
+msgid "Friendly {vs}"
+msgstr "Freundschaftsspiel {vs}"
+
+# ai
 #: src/pages/updates.tsx
 msgid "The check for new versions is off. Update pull requests still arrive in your club's copy on GitHub."
 msgstr "Die Suche nach neuen Versionen ist aus. Update-Pull-Requests kommen trotzdem in der Kopie deines Vereins auf GitHub an."
@@ -7837,6 +7852,17 @@ msgstr "Inaktiv oder dauerhaft abwesend: Was ist der Unterschied?"
 #: modules/polls/app/pages.tsx
 msgid "If you change an answer, its votes still count, even if it then means something else. If you remove an answer, its votes are lost; whoever had chosen only that one votes again."
 msgstr "Änderst du eine Antwort, zählen die Stimmen dafür weiter, auch wenn sie dann etwas anderes bedeutet. Entfernst du eine Antwort, gehen ihre Stimmen verloren; wer nur sie gewählt hatte, stimmt neu ab."
+
+# ai
+#: modules/fans/app/pages.tsx
+#: src/friendly.tsx
+#: src/pages/event.tsx
+#: src/pages/event.tsx
+#: src/pages/home.tsx
+#: src/pages/home.tsx
+#: src/pages/home.tsx
+msgid "Friendly"
+msgstr "Freundschaftsspiel"
 
 #: modules/carpools/worker/routes.ts
 msgid "Looking for a lift"
@@ -11408,6 +11434,7 @@ msgstr "Ein Foto konnte nicht gespeichert werden. Versuch es über „Umfrage be
 #: src/pages/admin.tsx
 #: src/pages/event.tsx
 #: src/pages/event.tsx
+#: src/pages/event.tsx
 #: src/pages/group.tsx
 #: src/pages/profile.tsx
 #: src/pages/season.tsx
@@ -11842,6 +11869,11 @@ msgstr "Abmelden?"
 #: modules/polls/app/index.tsx
 msgid "Polls of the whole club, payment for orders"
 msgstr "Umfragen für den ganzen Verein, Bezahlung bei Bestellungen"
+
+# ai
+#: src/friendly.tsx
+msgid "Says so at the game, without the league table"
+msgstr "Steht dann am Spiel, ohne Tabelle der Liga"
 
 #: modules/duties/app/admin.tsx
 #: src/duty-blocks.tsx
@@ -13902,6 +13934,11 @@ msgid "Environment: {environment}"
 msgstr "Umgebung: {environment}"
 
 # ai
+#: worker/routes/manual-games.ts
+msgid "New friendly: {teamName} vs {opponent}"
+msgstr "Neues Freundschaftsspiel: {teamName} gegen {opponent}"
+
+# ai
 #: src/pages/audit.tsx
 msgid "{who} deleted {person}"
 msgstr "{who} hat {person} gelöscht"
@@ -15383,6 +15420,7 @@ msgstr "Spielerlinks, die auf einem angemeldeten Gerät geöffnet werden, führe
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
 #: src/pages/club-settings.tsx
+#: src/pages/event.tsx
 #: src/pages/event.tsx
 #: src/pages/event.tsx
 #: src/pages/event.tsx
@@ -18586,6 +18624,11 @@ msgid "Record leaving the club?"
 msgstr "Vereinsaustritt eintragen?"
 
 # ai
+#: worker/routes/events.ts
+msgid "Only games created by hand can be a friendly."
+msgstr "Nur selbst angelegte Spiele können ein Freundschaftsspiel sein."
+
+# ai
 #: src/pages/admin.tsx
 msgid "born {to} or earlier"
 msgstr "Jahrgang {to} und älter"
@@ -19612,3 +19655,4 @@ msgstr "Offen"
 #: worker/routes/events.ts
 msgid "In one time block the end is before the start."
 msgstr "Bei einem Zeitblock liegt das Ende vor dem Beginn."
+

@@ -22,6 +22,7 @@ import {
 import { useLocations } from "./event";
 import { AttendanceModeSwitches, NO_MODE } from "../special-attendance";
 import { useVenue } from "../club";
+import { FriendlyRow } from "../friendly";
 import { NO_PLACE, PlaceField, type PlaceValue } from "../place-field";
 
 type NewKind = "game" | "special";
@@ -267,6 +268,7 @@ function NewGameForm({
   const [where, setWhere] = useState<"home" | "away">("home");
   const [date, setDate] = useState(addDays(todayLocal(), 7));
   const [time, setTime] = useState("11:00");
+  const [friendly, setFriendly] = useState(false);
   const [place, setPlace] = useState<PlaceValue>(NO_PLACE);
   return (
     <>
@@ -317,6 +319,11 @@ function NewGameForm({
         value={place}
         onChange={setPlace}
       />
+      <ul class="list">
+        <li>
+          <FriendlyRow checked={friendly} onChange={setFriendly} />
+        </li>
+      </ul>
       <Button
         variant="primary"
         size="lg"
@@ -330,6 +337,7 @@ function NewGameForm({
               date,
               time,
               ...place,
+              friendly,
             },
           );
           invalidate("/events");

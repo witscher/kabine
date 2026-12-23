@@ -64,6 +64,8 @@ export interface EventRow {
   guest_goals: number | null;
   /** 1 = the result was entered by a coach, not delivered by the game schedule */
   result_manual: number;
+  /** 1 = a friendly; only games created by hand */
+  friendly: number;
   meeting_point: string | null;
   meeting_time: string | null;
   coach_notes: string | null;
@@ -907,7 +909,9 @@ export function toSummary(e: EventRow, ctx: EventContext, actor: Actor, now: num
             squadPublished: e.squad_published_at != null,
             nominatedCount: parts.filter((p) => p.nominated).length,
             allPlayers,
-            table: gameTable(teams),
+            friendly: e.friendly === 1,
+            // A friendly is not part of the league
+            table: e.friendly === 1 ? null : gameTable(teams),
             source: gameSource(e, teams),
             manual: isManualGame(e),
             liveMinutes: gameLiveMinutes(teams.map((t) => t.game_minutes)),

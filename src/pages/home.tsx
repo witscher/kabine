@@ -157,6 +157,7 @@ function NextCard({ event, onDecline, later = false }: { event: EventSummary; on
             {event.kind === "game" && event.teams.length ? <span class="team-badge next-team">{event.teams.map((t) => t.name).join(" + ")}</span> : null}
           </div>
           {event.kind !== "training" ? <div style={{ fontWeight: 700, fontSize: "17px" }}>{event.shortTitle}</div> : null}
+          {event.game?.friendly ? <div class="small">{t`Friendly`}</div> : null}
         </a>
         <div class="meta-line">
           <span>
@@ -354,9 +355,12 @@ function EventRow({ event }: { event: EventSummary }) {
             {byName ? t`by ${byName}` : ""}
             {event.cancelled!.reason ? `${event.cancelled!.byName ? ": " : ""}${event.cancelled!.reason}` : ""}
           </div>
-        ) : result ? null : (
+        ) : result ? (
+          result.friendly ? <div class="sub">{t`Friendly`}</div> : null
+        ) : (
           <div class="sub">
             {game ? `${time(event.startsAt)} · ` : ""}
+            {event.game?.friendly ? `${t`Friendly`} · ` : ""}
             {event.location?.name ?? t`Location to follow`}
             {event.teams.length > 1 && !team && !game ? ` · ${event.teams.map((t) => t.name).join(" + ")}` : ""}
           </div>

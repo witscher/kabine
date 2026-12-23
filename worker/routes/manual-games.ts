@@ -34,6 +34,7 @@ const manualGameSchema = z.object({
   date: z.string().refine(isDate, { error: () => t`Invalid date.` }),
   time: z.string().refine(isTime, { error: () => t`Invalid time.` }),
   ...placeFields,
+  friendly: z.boolean().default(false),
 });
 
 /** Game not from a game schedule (friendlies, tournaments, Bambinis, Minis). The team is notified. */
@@ -49,8 +50,8 @@ manualGameRoutes.post("/duties/teams/:id/games", async (c) => {
   const own = (await loadClub(c.env.DB)).name;
   const row = await first<{ id: number }>(
     c.env.DB,
-    `INSERT INTO events (kind, starts_at, ends_at, location_id, place, home_team, guest_team, is_home)
-     VALUES ('game', ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+    `INSERT INTO events (kind, starts_at, ends_at, location_id, place, home_team, guest_team, is_home, friendly)
+     VALUES ('game', ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
     startsAt,
     addMinutesLocal(startsAt, await teamGameMinutes(c.env.DB, teamId)),
     where.locationId,
@@ -58,6 +59,7 @@ manualGameRoutes.post("/duties/teams/:id/games", async (c) => {
     input.isHome ? own : input.opponent,
     input.isHome ? input.opponent : own,
     input.isHome ? 1 : 0,
+    input.friendly ? 1 : 0,
   );
   await run(c.env.DB, "INSERT INTO event_teams (event_id, team_id) VALUES (?, ?)", row!.id, teamId);
   c.executionCtx.waitUntil(notifyDutyChange(c.env, teamId));
@@ -82,7 +84,13 @@ manualGameRoutes.post("/duties/teams/:id/games", async (c) => {
         const date = shortDate(startsAt);
         const time = shortTime(startsAt);
         return {
-          title: input.isHome ? t`New game: ${teamName} vs ${opponent}` : t`New game: ${teamName} at ${opponent}`,
+          title: input.friendly
+            ? input.isHome
+              ? t`New friendly: ${teamName} vs ${opponent}`
+              : t`New friendly: ${teamName} at ${opponent}`
+            : input.isHome
+              ? t`New game: ${teamName} vs ${opponent}`
+              : t`New game: ${teamName} at ${opponent}`,
           body: place
             ? t`${date}, ${time}, ${place}. The coach will announce the squad.`
             : t`${date}, ${time}. The coach will announce the squad.`,

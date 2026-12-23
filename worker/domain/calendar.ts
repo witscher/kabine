@@ -221,6 +221,7 @@ function eventTitle(e: EventSummary): string {
   if (e.kind === "training") return teams ? t`Training ${teams}` : t`Training`;
   if (e.kind === "game" && isMatchday(e.game)) return e.title;
   const vs = gameVs(e);
+  if (e.game?.friendly) return teams ? t`Friendly ${teams} ${vs}` : t`Friendly ${vs}`;
   if (e.kind === "game") return teams ? t`Game ${teams} ${vs}` : t`Game ${vs}`;
   return teams ? `${e.title} · ${teams}` : e.title;
 }

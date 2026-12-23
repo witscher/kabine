@@ -849,6 +849,10 @@ msgstr "The address has been changed in the meantime. Please confirm the new add
 msgid "How many are coming, including you?"
 msgstr "How many are coming, including you?"
 
+#: worker/domain/calendar.ts
+msgid "Friendly {teams} {vs}"
+msgstr "Friendly {teams} {vs}"
+
 #: modules/carpools/worker/domain.ts
 msgid "{seats, plural, one {{driver} has one free seat: {game}. Book it in the app.} other {{driver} has # free seats: {game}. Book it in the app.}}"
 msgstr "{seats, plural, one {{driver} has one free seat: {game}. Book it in the app.} other {{driver} has # free seats: {game}. Book it in the app.}}"
@@ -1354,6 +1358,10 @@ msgstr "Step {step}"
 #: modules/mascot/app/admin.tsx
 msgid "Draw"
 msgstr "Draw"
+
+#: worker/routes/manual-games.ts
+msgid "New friendly: {teamName} at {opponent}"
+msgstr "New friendly: {teamName} at {opponent}"
 
 #: src/pages/group.tsx
 msgid "Rename"
@@ -4772,6 +4780,10 @@ msgstr "Former member"
 msgid "Ready"
 msgstr "Ready"
 
+#: worker/domain/calendar.ts
+msgid "Friendly {vs}"
+msgstr "Friendly {vs}"
+
 #: src/pages/updates.tsx
 msgid "The check for new versions is off. Update pull requests still arrive in your club's copy on GitHub."
 msgstr "The check for new versions is off. Update pull requests still arrive in your club's copy on GitHub."
@@ -6992,6 +7004,16 @@ msgstr "Inactive or away long-term: what is the difference?"
 #: modules/polls/app/pages.tsx
 msgid "If you change an answer, its votes still count, even if it then means something else. If you remove an answer, its votes are lost; whoever had chosen only that one votes again."
 msgstr "If you change an answer, its votes still count, even if it then means something else. If you remove an answer, its votes are lost; whoever had chosen only that one votes again."
+
+#: modules/fans/app/pages.tsx
+#: src/friendly.tsx
+#: src/pages/event.tsx
+#: src/pages/event.tsx
+#: src/pages/home.tsx
+#: src/pages/home.tsx
+#: src/pages/home.tsx
+msgid "Friendly"
+msgstr "Friendly"
 
 #: modules/carpools/worker/routes.ts
 msgid "Looking for a lift"
@@ -10174,6 +10196,7 @@ msgstr "A photo could not be saved. Try again with “Edit poll”."
 #: src/pages/admin.tsx
 #: src/pages/event.tsx
 #: src/pages/event.tsx
+#: src/pages/event.tsx
 #: src/pages/group.tsx
 #: src/pages/profile.tsx
 #: src/pages/season.tsx
@@ -10568,6 +10591,10 @@ msgstr "Sign out?"
 #: modules/polls/app/index.tsx
 msgid "Polls of the whole club, payment for orders"
 msgstr "Polls of the whole club, payment for orders"
+
+#: src/friendly.tsx
+msgid "Says so at the game, without the league table"
+msgstr "Says so at the game, without the league table"
 
 #: modules/duties/app/admin.tsx
 #: src/duty-blocks.tsx
@@ -12400,6 +12427,10 @@ msgstr "Load the holidays of the club's region, or add periods yourself."
 msgid "Environment: {environment}"
 msgstr "Environment: {environment}"
 
+#: worker/routes/manual-games.ts
+msgid "New friendly: {teamName} vs {opponent}"
+msgstr "New friendly: {teamName} vs {opponent}"
+
 #: src/pages/audit.tsx
 msgid "{who} deleted {person}"
 msgstr "{who} deleted {person}"
@@ -13727,6 +13758,7 @@ msgstr "Player invitation links opened on a signed-in device lead straight to th
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
 #: src/pages/club-settings.tsx
+#: src/pages/event.tsx
 #: src/pages/event.tsx
 #: src/pages/event.tsx
 #: src/pages/event.tsx
@@ -16604,6 +16636,10 @@ msgstr "Feedback"
 #: src/pages/team.tsx
 msgid "Record leaving the club?"
 msgstr "Record leaving the club?"
+
+#: worker/routes/events.ts
+msgid "Only games created by hand can be a friendly."
+msgstr "Only games created by hand can be a friendly."
 
 #: src/pages/admin.tsx
 msgid "born {to} or earlier"

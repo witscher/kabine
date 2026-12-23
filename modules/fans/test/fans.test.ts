@@ -136,7 +136,7 @@ describe("what fans see", () => {
     const fans = (await page(fridaCookie))!;
     expect(fans.teams).toEqual([{ id: wc, name: "wC" }]);
     expect(fans.games.map((g) => g.id)).toEqual([home, away]);
-    expect(fans.games[0]).toMatchObject({ kind: "game", isHome: true, following: true, cancelled: null, teams: [{ id: wc, name: "wC" }] });
+    expect(fans.games[0]).toMatchObject({ kind: "game", isHome: true, friendly: false, following: true, cancelled: null, teams: [{ id: wc, name: "wC" }] });
     expect(fans.games[1]!.cancelled).toEqual({ at: "2026-01-01T00:00:00Z" });
     const text = JSON.stringify(fans);
     for (const secret of ["Lina", "Kowalczyk", "Uwe", "Zahnarzt", "Halle gesperrt", "Eingang Nord", "14:00"]) expect(text).not.toContain(secret);
