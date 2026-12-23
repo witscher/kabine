@@ -5,12 +5,12 @@ import { useState } from "preact/hooks";
 import { api } from "../../../src/api";
 import { joinNames, time } from "../../../src/format";
 import { Button, Sheet } from "../../../src/ui";
-import { FORMAT } from "../shared/plan";
+import { FORMAT, groupLetter } from "../shared/plan";
 import { allTables, type Game, podium, resolveGames, type Resolved, type TableRow } from "../shared/rules";
 import type { TournamentView } from "../types";
 import type { Act } from "./checkin";
 import { pathOf } from "./parts";
-import { differenceWord, groupLetter, slotName, stageName } from "./words";
+import { differenceWord, slotName, stageName, teamTitle } from "./words";
 
 export interface Standing {
   tables: TableRow[][];
@@ -25,7 +25,7 @@ export function standing(view: TournamentView): Standing {
   return { tables, who: resolveGames(games, tables), first: podium(plan.format, games, tables) };
 }
 
-const ownTeams = (view: TournamentView) => [...new Set(view.entries.filter((e) => e.mine && e.team != null).map((e) => e.team!))];
+const ownTeams = (view: TournamentView) => [...new Set([...view.own, ...view.entries.filter((e) => e.mine && e.team != null).map((e) => e.team!)])];
 
 export function sideName(view: TournamentView, s: Standing, g: Game, side: "home" | "guest"): string {
   const team = s.who.get(g.no)?.[side];
@@ -33,7 +33,7 @@ export function sideName(view: TournamentView, s: Standing, g: Game, side: "home
 }
 
 export function Winner({ view, s }: { view: TournamentView; s: Standing }) {
-  const [first, second, third] = s.first.map((n) => view.plan!.names[n]!);
+  const [first, second, third] = s.first.map((n) => teamTitle(view.plan!, n));
   if (!first) return null;
   return (
     <section class="card tour-winner" aria-label={t`Winner`}>
@@ -52,7 +52,7 @@ export function OwnTeam({ view, s }: { view: TournamentView; s: Standing }) {
   return (
     <>
       {ownTeams(view).map((team) => {
-        const name = view.plan!.names[team]!;
+        const name = teamTitle(view.plan!, team);
         const mine = view.entries.filter((e) => e.mine && e.team === team);
         const own = view.mine.find((m) => m.self)?.entryId;
         const self = mine.find((e) => e.id === own);
@@ -63,7 +63,7 @@ export function OwnTeam({ view, s }: { view: TournamentView; s: Standing }) {
         const field = next?.field ?? 1;
         return (
           <section key={team} class="card dark card-pad stack-sm tour-own" aria-label={name}>
-            <span class="kicker">{self?.coach ? [t`You coach`, others].filter(Boolean).join(" · ") : self ? (others ? t`You and ${others}` : t`Your team`) : others}</span>
+            <span class="kicker">{self?.coach ? [t`You coach`, others].filter(Boolean).join(" · ") : self ? (others ? t`You and ${others}` : t`Your team`) : others || t`Your team`}</span>
             <strong class="tour-own-name">{name}</strong>
             {view.phase === "games" && (next || !s.first.length) ? (
               <span>{next ? (several ? t`Next game at ${at} on field ${field} against ${opponent}` : t`Next game at ${at} against ${opponent}`) : t`No further game is certain at the moment.`}</span>

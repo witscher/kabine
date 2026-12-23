@@ -6,7 +6,7 @@ Stand: 23.12.2026. In Arbeit im Branch `feature/tournament`. Grundlage: der Vors
 
 Ein vereinsinternes Turnier an einem Tag: Kinder oder Erwachsene kommen, checken ein, werden zufällig und ausgewogen auf Mannschaften verteilt, spielen einen ausgelosten Spielplan, am Ende gibt es Tabellen, Finale und Sieger. Alles in der App, an einer Sonderveranstaltung.
 
-Nicht gemeint: Turniere mit fremden Vereinen und festen Mannschaften. Dafür gibt es weiter „Spiel anlegen“.
+Ergänzt am 23.12.2026 (Maintainer): Turniere mit anderen Vereinen, bei denen der Organisator die Mannschaften von Hand einträgt, ohne Spieler. Siehe `decisions.md`, Tournament.
 
 **Vom Maintainer entschieden:**
 

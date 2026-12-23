@@ -56,6 +56,13 @@ export const groupOf = (format: FormatId, team: number): number => team % FORMAT
 export const teamsOfGroup = (format: FormatId, teams: number, group: number): number[] =>
   Array.from({ length: teams }, (_, i) => i).filter((i) => groupOf(format, i) === group);
 
+/** 0 → "A" */
+export const groupLetter = (group: number): string => String.fromCharCode(65 + group);
+
+/** "A1", "B2": group and number in it, so the name says where a team plays. null: a single group, plain numbers. */
+export const groupCode = (format: FormatId, team: number): string | null =>
+  FORMAT[format].groups > 1 ? `${groupLetter(groupOf(format, team))}${Math.floor(team / FORMAT[format].groups) + 1}` : null;
+
 /** Small repeatable generator (mulberry32): the plan for the same numbers is always the same. */
 function repeatable(seed: number): () => number {
   let a = seed;

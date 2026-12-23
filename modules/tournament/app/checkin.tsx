@@ -1,17 +1,18 @@
 // Before the games: check-in, who is there, and for organisers the suggestions and the draft of the teams.
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
+import { Fragment } from "preact";
 import { useState } from "preact/hooks";
 import { api } from "../../../src/api";
 import { Icon } from "../../../src/icons";
 import { joinNames, nowLocal, time } from "../../../src/format";
 import { Button, confirmDialog, Field, Notice, Sheet, SwitchRow, TextField, toast } from "../../../src/ui";
-import { type FormatId, MAX_TEAMS } from "../shared/plan";
-import { tournamentSport } from "../shared/sports";
+import { FORMAT, type FormatId, groupOf, MAX_TEAMS, teamsOfGroup } from "../shared/plan";
+import { type TeamSize, tournamentSport } from "../shared/sports";
 import { type Frame, firstGame, suggest, type Variant, variant, variantsFor } from "../shared/suggest";
 import type { Entry, TournamentView } from "../types";
-import { pathOf, Stepper } from "./parts";
-import { formatHint, formatName, variantLine } from "./words";
+import { pathOf, SizeFold, Stepper } from "./parts";
+import { formatHint, formatName, groupName, variantLine } from "./words";
 
 export type Act = (request: Promise<TournamentView>) => Promise<void>;
 
@@ -201,12 +202,15 @@ export function AddPeopleSheet({ view, act, onClose }: { view: TournamentView; a
 /** Three suggestions; whoever wants something else changes the number of teams or the length of the games below. */
 export function DrawSheet({ view, act, onClose }: { view: TournamentView; act: Act; onClose: () => void }) {
   const { setup, plan } = view;
-  const sport = tournamentSport(view.sport);
-  const people = view.entries.filter((e) => !e.coach).length;
+  const [size, setSize] = useState<TeamSize | undefined>(setup.size);
+  const sport = tournamentSport(view.sport, size);
+  // With other clubs the teams are there already: as many people as make every size right
+  const named = setup.named?.length;
+  const people = named ? named * sport.size.from : view.entries.filter((e) => !e.coach).length;
   const coaches = view.entries.length - people;
   const date = view.startsAt.slice(0, 10);
   const frame: Frame = { people, fields: setup.fields, start: firstGame(date, setup.start, nowLocal()), finishBy: setup.finishBy && `${date}T${setup.finishBy}` };
-  const first = suggest(frame, sport);
+  const first = named ? variantsFor(frame, sport, named) : suggest(frame, sport);
   const [teams, setTeams] = useState<number | null>(null);
   const [format, setFormat] = useState<FormatId | null>(null);
   const [minutes, setMinutes] = useState<number | null>(null);
@@ -216,13 +220,24 @@ export function DrawSheet({ view, act, onClose }: { view: TournamentView; act: A
   const shown = (v: Variant) => (v === chosen && minutes != null ? variant(frame, sport, v.format, v.teams, minutes) : v);
   const picked = shown(chosen);
   const finishBy = setup.finishBy ?? "";
-  const without = setup.coaches ? Math.max(0, picked.teams - coaches) : 0;
+  const without = setup.coaches && !named ? Math.max(0, picked.teams - coaches) : 0;
   return (
-    <Sheet open onClose={onClose} title={plan ? t`Draw again` : t`Draw the teams`}>
+    <Sheet open onClose={onClose} title={named ? t`Format and length` : plan ? t`Draw again` : t`Draw the teams`}>
       <div class="stack">
-        <p class="small muted">{setup.coaches
+        <p class="small muted">{named ? plural(named, { one: "# team.", other: "# teams." }) : setup.coaches
             ? `${plural(people, { one: "# player", other: "# players" })}, ${plural(coaches, { one: "# coach for a team", other: "# coaches for the teams" })}.`
             : plural(people, { one: "# person is there.", other: "# people are there." })} {teams == null ? t`This fits:` : t`This is possible with this number of teams:`}</p>
+        {named ? null : (
+          <SizeFold
+            size={sport.size}
+            onChange={(next) => {
+              setSize(next);
+              setTeams(null);
+              setFormat(null);
+              setMinutes(null);
+            }}
+          />
+        )}
         <div class="stack-sm" role="radiogroup" aria-label={t`Format`}>
           {list.map((item) => {
             const v = shown(item);
@@ -242,7 +257,7 @@ export function DrawSheet({ view, act, onClose }: { view: TournamentView; act: A
                 <span class={`radio ${item === chosen ? "on" : ""}`} aria-hidden="true" />
                 <span class="main">
                   <strong>{formatName(v.format)}</strong>
-                  <span class="small">{variantLine(v)}</span>
+                  <span class="small">{variantLine(v, !!named)}</span>
                   <span class="small muted">{formatHint(v.format)}</span>
                   <span class={`small ${v.tooLong ? "tour-late" : "muted"}`}>{v.tooLong ? t`Done around ${end}, too late for ${finishBy}` : t`Done around ${end}`}</span>
                 </span>
@@ -257,17 +272,19 @@ export function DrawSheet({ view, act, onClose }: { view: TournamentView; act: A
             </strong>
           </summary>
           <div class="stack-sm">
-            <Stepper
-              label={t`Number of teams`}
-              value={picked.teams}
-              min={2}
-              max={Math.min(MAX_TEAMS, people)}
-              onChange={(n) => {
-                setTeams(n);
-                setFormat(picked.format);
-                setMinutes(null);
-              }}
-            />
+            {named ? null : (
+              <Stepper
+                label={t`Number of teams`}
+                value={picked.teams}
+                min={2}
+                max={Math.min(MAX_TEAMS, people)}
+                onChange={(n) => {
+                  setTeams(n);
+                  setFormat(picked.format);
+                  setMinutes(null);
+                }}
+              />
+            )}
             <Stepper label={t`Length of a game`} value={picked.minutes} min={3} max={60} unit={t`min`} onChange={setMinutes} />
           </div>
         </details>
@@ -280,11 +297,11 @@ export function DrawSheet({ view, act, onClose }: { view: TournamentView; act: A
           variant="primary"
           block
           onClick={async () => {
-            await act(api.post(`${pathOf(view.eventId)}/draw`, { format: picked.format, teams: picked.teams, minutes: picked.minutes }));
+            await act(api.post(`${pathOf(view.eventId)}/draw`, { format: picked.format, teams: picked.teams, minutes: picked.minutes, size }));
             onClose();
           }}
         >
-          <Trans>Draw the teams</Trans>
+          {named ? t`Use this format` : t`Draw the teams`}
         </Button>
       </div>
     </Sheet>
@@ -300,27 +317,97 @@ export function Draft({ view, act, onRedraw }: { view: TournamentView; act: Act;
       <section class="card card-pad stack-sm" aria-label={t`Draft`}>
         <h2 class="section-title tour-title">{formatName(plan.format)}</h2>
         <p class="small muted">
-          {view.rehearsal
+          {plan.from
+            ? FORMAT[plan.format].groups > 1
+              ? t`Only the organisers see this. The groups were drawn; tap a team to rename it or put it in another group.`
+              : t`Only the organisers see this. Tap a team to rename it.`
+            : view.rehearsal
             ? t`Tap a name to swap it with someone of the same age. On the day everyone then sees the teams and gets a message.`
             : t`Only the organisers see this. Tap a name to swap it with someone of the same age.`}
         </p>
         <Button variant="primary" block icon="check" onClick={() => act(api.post(`${path}/confirm`))}>
-          {view.rehearsal ? t`Make the schedule` : t`Show everyone, make the schedule`}
+          {view.rehearsal || plan.from ? t`Make the schedule` : t`Show everyone, make the schedule`}
         </Button>
         <div class="btn-row">
-          <Button onClick={() => act(api.post(`${path}/draw`, { format: plan.format, teams: plan.names.length, minutes: plan.minutes }))}>
-            <Trans>Shuffle again</Trans>
-          </Button>
+          {plan.from && FORMAT[plan.format].groups === 1 ? null : (
+            <Button onClick={() => act(api.post(`${path}/draw`, { format: plan.format, teams: plan.names.length, minutes: plan.minutes }))}>
+              <Trans>Shuffle again</Trans>
+            </Button>
+          )}
           <Button onClick={onRedraw}>
             <Trans>Other format</Trans>
           </Button>
         </div>
       </section>
-      <TeamCards view={view} act={act} onTap={(e) => act(api.post(`${path}/swap`, { entryId: e.id }))} />
+      {plan.from ? <NamedGroups view={view} act={act} /> : <TeamCards view={view} act={act} onTap={(e) => act(api.post(`${path}/swap`, { entryId: e.id }))} />}
       {view.entries.some((e) => e.team == null) ? (
         <Notice>
           <Trans>Someone has just checked in and joins a team when you confirm.</Trans>
         </Notice>
+      ) : null}
+    </>
+  );
+}
+
+/** With other clubs: who is in which group. A tap renames a team or lets it change places with one of another group. */
+function NamedGroups({ view, act }: { view: TournamentView; act: Act }) {
+  const [edit, setEdit] = useState<{ no: number; name: string } | null>(null);
+  const { format, names } = view.plan!;
+  const { groups } = FORMAT[format];
+  const path = pathOf(view.eventId);
+  const others = edit ? names.map((name, no) => ({ name, no })).filter((x) => groupOf(format, x.no) !== groupOf(format, edit.no)) : [];
+  const now = edit ? names[edit.no]! : "";
+  return (
+    <>
+      {Array.from({ length: groups }, (_, g) => {
+        const title = groups > 1 ? groupName(g) : t({ message: "Teams", context: "tournament" });
+        return (
+          <section key={g} class="card card-pad stack-sm" aria-label={title}>
+            <h3>{title}</h3>
+            <div class="chips">
+              {teamsOfGroup(format, names.length, g).map((no) => (
+                <button key={no} type="button" class="chip" onClick={() => setEdit({ no, name: names[no]! })}>
+                  {names[no]}
+                </button>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+      {edit ? (
+        <Sheet open onClose={() => setEdit(null)} title={now}>
+          <form
+            class="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (edit.name.trim()) void act(api.put(`${path}/teams/${edit.no + 1}`, { name: edit.name.trim() })).then(() => setEdit(null));
+            }}
+          >
+            <TextField label={t({ message: "Name of the team", context: "with other clubs" })} value={edit.name} maxLength={40} required onInput={(name) => setEdit({ ...edit, name })} />
+            <Button type="submit" variant="primary" block disabled={!edit.name.trim() || edit.name.trim() === now}>
+              <Trans>Save</Trans>
+            </Button>
+          </form>
+          {others.length ? (
+            <div class="stack-sm tour-exchange">
+              <span class="field-label">
+                <Trans>Change places with</Trans>
+              </span>
+              <ul class="list tour-list">
+                {others.map((o) => (
+                  <li key={o.no}>
+                    <button type="button" class="list-row" onClick={() => void act(api.post(`${path}/places`, { teams: [edit.no, o.no] })).then(() => setEdit(null))}>
+                      <span class="main">
+                        <span class="title">{o.name}</span>
+                        <span class="sub">{groupName(groupOf(format, o.no))}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </Sheet>
       ) : null}
     </>
   );
@@ -381,15 +468,22 @@ function CoachSheet({ view, act, team, onClose }: { view: TournamentView; act: A
 export function TeamCards({ view, act, onTap }: { view: TournamentView; act: Act; onTap?: (e: Entry) => unknown }) {
   const [rename, setRename] = useState<{ no: number; name: string } | null>(null);
   const [coachOf, setCoachOf] = useState<number | null>(null);
-  const names = view.plan!.names;
+  const { names, format } = view.plan!;
+  const { groups } = FORMAT[format];
+  // Group by group: A1, A2, A3, then B1
+  const order = Array.from({ length: groups }, (_, g) => teamsOfGroup(format, names.length, g)).flat();
   const mayChoose = view.canManage && view.phase !== "ended";
   return (
     <>
-      {names.map((name, no) => {
+      {order.map((no, i) => {
+        const name = names[no]!;
+        const group = groupOf(format, no);
         const list = view.entries.filter((e) => e.team === no && !e.coach);
         const coaches = view.entries.filter((e) => e.team === no && e.coach);
         return (
-          <section key={no} class="card card-pad stack-sm" aria-label={name}>
+          <Fragment key={no}>
+          {groups > 1 && (i === 0 || groupOf(format, order[i - 1]!) !== group) ? <h2 class="section-title tour-title tour-group-title">{groupName(group)}</h2> : null}
+          <section class="card card-pad stack-sm" aria-label={name}>
             <div class="tour-team-head">
               <h3>{name}</h3>
               <span class="small muted">{list.length}</span>
@@ -437,6 +531,7 @@ export function TeamCards({ view, act, onTap }: { view: TournamentView; act: Act
               })}
             </div>
           </section>
+          </Fragment>
         );
       })}
       {coachOf != null ? <CoachSheet view={view} act={act} team={coachOf} onClose={() => setCoachOf(null)} /> : null}
@@ -449,7 +544,7 @@ export function TeamCards({ view, act, onTap }: { view: TournamentView; act: Act
               if (rename.name.trim()) void act(api.put(`${pathOf(view.eventId)}/teams/${rename.no + 1}`, { name: rename.name.trim() })).then(() => setRename(null));
             }}
           >
-            <TextField label={t`Name`} value={rename.name} maxLength={24} required onInput={(name) => setRename({ ...rename, name })} />
+            <TextField label={t`Name`} value={rename.name} maxLength={40} required onInput={(name) => setRename({ ...rename, name })} />
             <Button type="submit" variant="primary" block>
               <Trans>Save</Trans>
             </Button>

@@ -248,6 +248,144 @@ describe("Coaches", () => {
   });
 });
 
+describe("Who plays, names by group, team size", () => {
+  let herren: number;
+  let adult: number;
+  let adultCookie: string;
+  let admin: string;
+
+  beforeEach(async () => {
+    await exec("INSERT INTO age_classes (season_id, code, name, rank, is_youth) SELECT id, 'Erw', 'Erwachsene', 99, 0 FROM seasons WHERE is_current = 1 AND NOT EXISTS (SELECT 1 FROM age_classes WHERE code = 'Erw')");
+    herren = await team("Herren", "Erw");
+    adult = await person("Hugo", { lastName: "Groß" });
+    await member(adult, herren);
+    adultCookie = await loginAs(adult);
+    admin = await loginAs(await person("Ada", { lastName: "Min", admin: true }));
+    await exec("UPDATE events SET club_wide = 1 WHERE id = ?", id);
+    await exec("DELETE FROM event_teams WHERE event_id = ?", id);
+    pushes = [];
+  });
+
+  it("the whole club is there, only the youth plays: the others watch, hear nothing and cannot check in", async () => {
+    const teams = (await api<{ id: number; name: string; youth: boolean }[]>("/tournament/teams", { cookie: coachCookie })).body;
+    expect(teams.find((x) => x.id === herren)).toEqual({ id: herren, name: "Herren", youth: false });
+    expect((await api("/tournament/teams", { cookie: adultCookie })).status).toBe(403);
+    // Everyone first
+    expect((await call("/setup", setup, admin, "PUT")).body.teams!.map((x) => x.name).sort()).toEqual(["Herren", "wD"]);
+    await call("/start", {}, admin);
+    await call("/entries", { personId: adult }, adultCookie);
+    await call("/entries", { personId: kids[0] }, admin);
+    const { entries } = (await call("/setup", { ...setup, out: [herren, 9999] }, admin, "PUT")).body;
+    expect(entries.map((e) => e.from)).toEqual(["wD"]);
+    const seen = (await call("", undefined, adultCookie)).body;
+    expect(seen).toMatchObject({ phase: "checkin", mine: [], teams: null });
+    expect((await call("/entries", { personId: adult }, adultCookie)).status).toBe(403);
+    expect((await call("", undefined, admin)).body.missing!.every((m) => m.from === "wD")).toBe(true);
+    const home = async (cookie: string) => (await api<{ modules?: Record<string, unknown> }>("/events?limit=10&teams=all", { cookie })).body.modules?.tournament ?? null;
+    expect(await home(adultCookie)).toBeNull();
+    expect(await home(monaCookie)).not.toBeNull();
+    expect((await call("/setup", { ...setup, out: [herren, wd] }, admin, "PUT")).status).toBe(400);
+  });
+
+  it("only their coaches coach", async () => {
+    const trainer = await person("Hanno", { lastName: "Pfiff" });
+    await member(trainer, herren, "coach");
+    await call("/setup", { ...setup, coaches: true, out: [herren] }, admin, "PUT");
+    await call("/start", {}, admin);
+    const names = (await call("", undefined, admin)).body.missing!.filter((m) => m.coach).map((m) => m.name);
+    expect(names).toHaveLength(1);
+    expect(names[0]).toMatch(/^Tara/);
+  });
+
+  it("names follow the groups, chosen ones stay; the size is kept for the next draw", async () => {
+    await call("/setup", setup, admin, "PUT");
+    await call("/start", {}, admin);
+    for (const personId of kids) await call("/entries", { personId }, admin);
+    const draw = async (format: string, teams: number, extra = {}) => (await call("/draw", { format, teams, minutes: 10, ...extra }, admin)).body;
+    expect((await draw("groupsFinal", 6)).plan!.names).toEqual(["A1", "B1", "A2", "B2", "A3", "B3"]);
+    await call("/teams/2", { name: "Die Wölfe" }, admin, "PUT");
+    expect((await draw("league", 4)).plan!.names).toEqual(["Team 1", "Die Wölfe", "Team 3", "Team 4"]);
+    const size = { from: 1, to: 2, max: 3 };
+    const again = await draw("groupsFinal", 6, { size });
+    expect(again.plan!.names).toEqual(["A1", "Die Wölfe", "A2", "B2", "A3", "B3"]);
+    expect(again.setup.size).toEqual(size);
+    expect((await call("/draw", { format: "league", teams: 4, minutes: 10, size: { from: 5, to: 2, max: 3 } }, admin)).status).toBe(400);
+    await exec("INSERT INTO push_subscriptions (account_id, endpoint, p256dh, auth) SELECT id, 'https://push.example/x', 'k', 'a' FROM accounts WHERE person_id = ?", mona);
+    pushes = [];
+    await call("/teams/2", { name: "B1" }, admin, "PUT");
+    await call("/confirm", {}, admin);
+    await vi.waitFor(() => expect(pushes.length).toBeGreaterThan(0));
+    expect(pushes[0]!.payload.body).toMatch(/^Kim spielt in Team [AB][123]\. Erstes Spiel um \d{1,2}:\d\d Uhr gegen [AB][123]\.$/);
+  });
+});
+
+describe("With other clubs", () => {
+  const list = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `Gast ${i + 1}` }));
+  const named = (n: number, extra: Record<string, unknown> = {}) => ({ ...setup, start: "10:00", named: [{ name: "SVB wD", team: wd }, ...list(n - 1)], ...extra });
+
+  beforeEach(async () => {
+    id = await special(5);
+    pushes = [];
+  });
+
+  it("the schedule stands days before, without check-in; only then others see it, and nobody gets a message", async () => {
+    expect((await call("/setup", named(6), coachCookie, "PUT")).body).toMatchObject({ phase: "setup", entries: [], mine: [], missing: null });
+    expect((await call("/rehearse", {})).body.error?.code).toBe("named");
+    expect((await call("/entries", { personId: kids[0] })).body.error?.code).toBe("named");
+    expect((await call("/guests", { firstName: "Gast" })).body.error?.code).toBe("named");
+    expect((await call("/draw", { format: "league", teams: 5, minutes: 10 })).body.error?.code).toBe("teams_changed");
+    const draft = (await call("/draw", { format: "groupsFinal", teams: 6, minutes: 10 })).body.plan!;
+    expect([...draft.names].sort()).toEqual(named(6).named.map((n) => n.name).sort());
+    expect((await call("", undefined, monaCookie)).body).toMatchObject({ phase: "setup", plan: null, own: [] });
+    // Into the other group, and a better name
+    const own = draft.names.indexOf("SVB wD");
+    const other = (own + 1) % 2;
+    const placed = (await call("/places", { teams: [own, other] })).body;
+    expect(placed.plan!.names[other]).toBe("SVB wD");
+    expect(placed.own).toEqual([other]);
+    expect((await call(`/teams/${own + 1}`, { name: "svb WD" }, coachCookie, "PUT")).status).toBe(400);
+    const renamed = (await call(`/teams/${own + 1}`, { name: "HSG Nachbarn" }, coachCookie, "PUT")).body;
+    expect(renamed.setup.named!.map((n) => n.name)).toContain("HSG Nachbarn");
+    expect(renamed.setup.named!.map((n) => n.name)).not.toContain(draft.names[other]);
+    expect((await call("/places", { teams: [0, 1] }, monaCookie)).status).toBe(403);
+
+    expect((await call("/confirm", {})).body.phase).toBe("games");
+    const seen = (await call("", undefined, monaCookie)).body;
+    expect(seen.phase).toBe("games");
+    expect(seen.own).toEqual([other]);
+    expect(seen.games!.every((g) => g.startsAt.startsWith(addDays(todayLocal(), 5)))).toBe(true);
+    expect(seen.games![0]!.startsAt.slice(11)).toBe("10:00");
+    expect((await call("/entries", { personId: kids[0] }, monaCookie)).body.error?.code).toBe("named");
+    expect(pushes).toHaveLength(0);
+    // Not on home before the day, then for the own team
+    const home = async () => (await api<{ modules?: Record<string, unknown> }>("/events?limit=10&teams=all", { cookie: monaCookie })).body.modules?.tournament ?? null;
+    expect(await home()).toBeNull();
+    await exec("UPDATE events SET starts_at = ? WHERE id = ?", `${todayLocal()}T10:00`, id);
+    expect(await home()).not.toBeNull();
+    // Results as in every tournament
+    expect((await call("/games/1", { score: [3, 1] }, coachCookie, "PUT")).body.games![0]!.score).toEqual([3, 1]);
+    await exec("UPDATE events SET starts_at = ? WHERE id = ?", `${addDays(todayLocal(), -2)}T10:00`, id);
+    expect((await call("")).body.phase).toBe("ended");
+  });
+
+  it("another list of teams needs a new schedule; the kind stays once an in-house tournament runs", async () => {
+    await call("/setup", named(4), coachCookie, "PUT");
+    await call("/draw", { format: "leagueFinal", teams: 4, minutes: 10 });
+    expect((await call("/setup", named(4, { fields: 2 }), coachCookie, "PUT")).body.plan).not.toBeNull();
+    expect((await call("/setup", named(5), coachCookie, "PUT")).body.plan).toBeNull();
+    await call("/draw", { format: "leagueFinal", teams: 5, minutes: 10 });
+    await call("/confirm", {});
+    const back = (await call("/reset", { what: "teams" })).body;
+    expect(back).toMatchObject({ phase: "setup", plan: null, games: null });
+    expect(back.setup.named).toHaveLength(5);
+    expect((await call("/setup", named(5, { named: [{ name: "A" }, { name: "a" }] }), coachCookie, "PUT")).status).toBe(400);
+    // To the other kind and into a trial run: fixed from then on
+    expect((await call("/setup", setup, coachCookie, "PUT")).body.setup.named).toBeUndefined();
+    await call("/rehearse", {});
+    expect((await call("/setup", named(4), coachCookie, "PUT")).body.error?.code).toBe("started");
+  });
+});
+
 describe("Set up and start", () => {
   it("off: nothing answers; on: organisers set it up, others see nothing before", async () => {
     await saveClub(env.DB, { modules: { ...DEFAULT_MODULES, tournament: false } });

@@ -78,7 +78,7 @@ Services of the core a module calls (also in `worker/module-api.ts`):
 | `eventCardLine` | a line on event cards on the start page |
 | `homeList` | buttons after the team buttons on home, query parameters for the page, rows sorted into the list, a view of its own (`takeover`), a large card in time order with the card of the next event (`card`, which can cover rows of other modules); a plain function with the data of the worker hook `eventPage` |
 | `homeTakeover` | stands in for the whole start page while something is going on right now that concerns the person (the tournament on its day), decided from the data of the worker hook `eventPage`; "To the events" leads to the list, with a card back on top |
-| `newSpecialEvent` | a switch at the top of the form for a new special event (in-house tournament), with its own fields; saved once the event exists |
+| `newSpecialEvent` | a switch at the top of the form for a new special event (tournament), with its own fields; saved once the event exists |
 | `calendarOptions` | rows under *Profile → My events* (the personal calendar), saved by the module |
 | `eventSection` | a section on the event page; with `eventSectionFirst` at the top, if the event is what the module made of it |
 | `gameLinks` | links of a fixture module for a game (live ticker, game report) on the "In progress" card, the event page and pages of modules (a `GameRef`) |

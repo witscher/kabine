@@ -91,7 +91,7 @@ function Tournament({ eventId, toEvents }: { eventId: number; toEvents?: () => v
               <Icon name="back" size={24} stroke={2.2} />
             </a>
           )}
-          {canManage && view?.phase && view.phase !== "setup" ? (
+          {canManage && view?.phase && (view.phase !== "setup" || view.setup.named) ? (
             <button type="button" class="icon-btn" aria-label={t`Manage the tournament`} onClick={() => setOpen("menu")}>
               <Icon name="settings" size={22} />
             </button>
@@ -106,12 +106,20 @@ function Tournament({ eventId, toEvents }: { eventId: number; toEvents?: () => v
 
         {view?.rehearsal ? <TrialRun view={view} act={quiet} /> : null}
 
-        {view && (view.phase === null || view.phase === "setup") ? (
+        {view && canManage && view.setup.named && view.phase === "setup" ? (
+          view.plan ? (
+            <Draft view={view} act={quiet} onRedraw={() => setOpen("draw")} />
+          ) : (
+            <NamedTeams view={view} go={setOpen} />
+          )
+        ) : view && (view.phase === null || view.phase === "setup") ? (
           <Empty title={t`The tournament has not started yet`} icon="clock">
             {canManage ? (
               <a class="btn" href={`/termine/${eventId}`}>
                 <Trans>To the event</Trans>
               </a>
+            ) : view.setup.named ? (
+              t`The schedule appears here as soon as it is fixed.`
             ) : (
               t`As soon as it starts you can check in here.`
             )}
@@ -154,12 +162,12 @@ function Tournament({ eventId, toEvents }: { eventId: number; toEvents?: () => v
               options={[
                 { value: "games", label: t`Games` },
                 { value: "table", label: t`Table` },
-                { value: "teams", label: t({ message: "Teams", context: "tournament" }) },
+                ...(view.setup.named ? [] : [{ value: "teams" as const, label: t({ message: "Teams", context: "tournament" }) }]),
               ]}
             />
             {canManage ? (
               <Button size="sm" onClick={() => printOut(view, s)}>
-                {view.entries.length ? t`Schedule and teams as PDF (A4)` : t`Schedule as PDF (A4)`}
+                {view.setup.named ? t`Print or send as PDF (A4)` : view.entries.length ? t`Schedule and teams as PDF (A4)` : t`Schedule as PDF (A4)`}
               </Button>
             ) : null}
             {tab === "games" ? (
@@ -188,6 +196,36 @@ function Tournament({ eventId, toEvents }: { eventId: number; toEvents?: () => v
       {view && open === "shift" ? <ShiftSheet view={view} act={act} onClose={() => setOpen(null)} /> : null}
       {view && open === "menu" ? <Menu view={view} act={quiet} go={setOpen} /> : null}
     </main>
+  );
+}
+
+/** With other clubs, before there is a schedule. */
+function NamedTeams({ view, go }: { view: TournamentView; go: (o: Open) => void }) {
+  const names = view.setup.named!.map((n) => n.name);
+  return (
+    <section class="card card-pad stack-sm" aria-label={t`Teams that play`}>
+      <h2 class="section-title tour-title">
+        <Trans>Teams that play</Trans> <span class="count">{names.length}</span>
+      </h2>
+      {names.length ? (
+        <div class="chips">
+          {names.map((n) => (
+            <span key={n} class="chip">
+              {n}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      <p class="small muted">{names.length < 2 ? t`Enter at least two teams.` : t`The app suggests formats that fit the teams, fields and time.`}</p>
+      <div class="btn-row">
+        <Button onClick={() => go("setup")}>
+          <Trans>Change teams</Trans>
+        </Button>
+        <Button variant="primary" disabled={names.length < 2} onClick={() => go("draw")}>
+          <Trans>Choose a format</Trans>
+        </Button>
+      </div>
+    </section>
   );
 }
 
@@ -238,6 +276,7 @@ function TrialRun({ view, act }: { view: TournamentView; act: Act }) {
 function Menu({ view, act, go }: { view: TournamentView; act: Act; go: (o: Open) => void }) {
   const path = pathOf(view.eventId);
   const running = view.phase !== "ended";
+  const named = !!view.setup.named;
   const row = (title: string, sub: string, onClick: () => unknown, danger = false) => (
     <li>
       <button type="button" class={`list-row ${danger ? "danger" : ""}`} onClick={() => void onClick()}>
@@ -256,21 +295,24 @@ function Menu({ view, act, go }: { view: TournamentView; act: Act; go: (o: Open)
   return (
     <Sheet open onClose={() => go(null)} title={t`Manage the tournament`}>
       <ul class="list tour-list">
-        {running && view.plan ? row(t`Check in others`, t`Whoever comes late joins one of the smallest teams.`, () => go("people")) : null}
+        {running && view.plan && !named ? row(t`Check in others`, t`Whoever comes late joins one of the smallest teams.`, () => go("people")) : null}
         {/* Fields and times are in the schedule once there is one */}
         {view.games
           ? row(t`Scoring`, rulesLine(view.setup.rules, view.sport), () => go("rules"))
-          : row(t`Change settings`, t`Fields, times and scoring`, () => go("setup"))}
+          : row(t`Change settings`, named ? t`Teams, fields, times and scoring` : t`Fields, times and scoring`, () => go("setup"))}
         {running && view.games ? row(t`Move the games`, t`If you are running late or take a break.`, () => go("shift")) : null}
         {view.games ? row(t`Delete all results`, t`Teams and schedule stay.`, () => ask(t`Delete all results?`, t`All results entered so far are gone. Teams and schedule stay.`, t`Delete all results`, reset("results")), true) : null}
-        {view.plan ? row(t`Draw new teams`, t`Everyone stays checked in.`, () => ask(t`Draw new teams?`, t`Teams, schedule and results are gone. Everyone stays checked in.`, t`Draw new teams`, reset("teams")), true) : null}
-        {running && !view.rehearsal
+        {named && view.games
+          ? row(t`Make a new schedule`, t`To change teams, fields, times or format.`, () => ask(t`Make a new schedule?`, t`Schedule and results are gone. The teams stay in the list.`, t`Make a new schedule`, reset("teams")), true)
+          : null}
+        {view.plan && !named ? row(t`Draw new teams`, t`Everyone stays checked in.`, () => ask(t`Draw new teams?`, t`Teams, schedule and results are gone. Everyone stays checked in.`, t`Draw new teams`, reset("teams")), true) : null}
+        {running && !view.rehearsal && (!named || (view.today && view.games))
           ? row(t`End the tournament`, t`The start page shows the events again. The results stay at the event.`, () =>
               ask(t`End the tournament?`, t`The start page shows the events again for everyone. The results stay at the event.`, t`End the tournament`, () => api.post<TournamentView>(`${path}/end`), false),
             )
           : null}
         {!running && view.today ? row(t`Continue the tournament`, t`If you ended it by mistake.`, () => (go(null), act(api.post(`${path}/start`)))) : null}
-        {view.rehearsal ? null : row(t`Delete the tournament`, t`With check-ins, teams and results.`, () => ask(t`Delete the tournament?`, t`Check-ins, teams, schedule and results are gone. The event stays.`, t`Delete the tournament`, reset("all")), true)}
+        {view.rehearsal ? null : row(t`Delete the tournament`, named ? t`With teams, schedule and results.` : t`With check-ins, teams and results.`, () => ask(t`Delete the tournament?`, named ? t`Teams, schedule and results are gone. The event stays.` : t`Check-ins, teams, schedule and results are gone. The event stays.`, t`Delete the tournament`, reset("all")), true)}
       </ul>
     </Sheet>
   );

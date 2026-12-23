@@ -1,6 +1,14 @@
 // What the API of the tournament module sends to the app.
 import type { FormatId } from "./shared/plan";
 import type { Game, Rules } from "./shared/rules";
+import type { TeamSize } from "./shared/sports";
+
+/** A team entered by hand, for a tournament with other clubs. No people. */
+export interface NamedTeam {
+  name: string;
+  /** It is this team of the club: its people see when they play next */
+  team?: number;
+}
 
 /** What the organiser sets: two or three questions and the scoring. */
 export interface Setup {
@@ -9,9 +17,25 @@ export interface Setup {
   start: string;
   /** HH:MM, the field must be free by then; null: open end */
   finishBy: string | null;
+  /**
+   * With other clubs: these teams play, and there is no check-in and no draw of people. Missing: an in-house tournament.
+   * The schedule can be made days before, because the guests only have the printout.
+   */
+  named?: NamedTeam[];
   /** Every team gets a coach: coaches of the club who check in are given a team instead of playing. Missing: no */
   coaches?: boolean;
+  /** Invited teams of the club that do not play: the whole club is there, but only the youth plays. Missing: all play */
+  out?: number[];
+  /** Players per team; missing: as usual in the sport */
+  size?: TeamSize;
   rules: Rules;
+}
+
+/** An invited team of the club, or a group. */
+export interface ClubTeam {
+  id: number;
+  name: string;
+  youth: boolean;
 }
 
 export interface TeamPlan {
@@ -22,6 +46,8 @@ export interface TeamPlan {
   names: string[];
   /** Team numbers in the order of the lot, for complete equality in a table */
   lots: number[];
+  /** With other clubs: which of `setup.named` each team is */
+  from?: number[];
 }
 
 /** checkin: running, teams may be drawn but are not confirmed; games: schedule and results. */
@@ -62,8 +88,12 @@ export interface TournamentView {
   plan: TeamPlan | null;
   games: Game[] | null;
   entries: Entry[];
+  /** With other clubs: the own teams, or those of a child */
+  own: number[];
   /** Oneself and the children who may play, checked in or not */
   mine: { personId: number; name: string; self: boolean; coach: boolean; entryId: number | null }[];
+  /** Organisers: the invited teams, to choose who plays */
+  teams: ClubTeam[] | null;
   /** Organisers: who could still be checked in */
   missing: { personId: number; name: string; from: string | null; coach: boolean; declined: boolean }[] | null;
   /** Organisers: age classes for guests */
@@ -78,6 +108,8 @@ export interface RunningTournament {
 
 /** Data on the event page (hook eventDetail). */
 export interface TournamentAtEvent {
+  /** With other clubs, teams entered by hand */
+  named: boolean;
   /** During a rehearsal "setup", also for organisers */
   phase: Phase | null;
   canManage: boolean;

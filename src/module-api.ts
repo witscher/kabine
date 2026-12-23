@@ -61,6 +61,8 @@ export interface NewSpecialEvent {
   start: string;
   /** HH:MM, "" without an end */
   end: string;
+  /** Invited teams; null: the whole club */
+  teamIds: number[] | null;
 }
 
 /** A module's part of the list on home. */

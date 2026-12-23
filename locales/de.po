@@ -28,6 +28,11 @@ msgid "The mobile number of people who enter one themselves, and whether it is c
 msgstr "Die Handynummer von Personen, die selbst eine eintragen, und ob sie bestätigt ist."
 
 # ai
+#: modules/tournament/app/parts.tsx
+msgid "Leave the end empty if there is no hurry."
+msgstr "Lass das Ende leer, wenn es keine Eile gibt."
+
+# ai
 #: modules/tournament/app/pages.tsx
 msgid "The tournament has not started yet"
 msgstr "Das Turnier hat noch nicht begonnen"
@@ -309,6 +314,11 @@ msgstr "Niemand gefunden."
 #: src/pages/join.tsx
 msgid "{count, plural, one {{names} is already linked to you.} other {{names} are already linked to you.}}"
 msgstr "{count, plural, one {{names} ist schon mit dir verknüpft.} other {{names} sind schon mit dir verknüpft.}}"
+
+# ai
+#: modules/tournament/app/pages.tsx
+msgid "Teams, fields, times and scoring"
+msgstr "Mannschaften, Felder, Zeiten und Wertung"
 
 #: modules/duties/worker/notify.ts
 msgid "Open helper places · {team}"
@@ -924,6 +934,7 @@ msgstr "Die Teilnehmenden sehen, wer was geantwortet hat, mit Namen, wie der Ver
 msgid "Event"
 msgstr "Termin"
 
+#: modules/tournament/app/parts.tsx
 #: src/pages/special.tsx
 msgid "e.g. HSG Musterstadt"
 msgstr "z. B. HSG Musterstadt"
@@ -1028,6 +1039,16 @@ msgstr "{venue, select, hall {Die Vereinshallen können nicht gelöscht werden.}
 #: src/list-import.tsx
 msgid "Add pasted table"
 msgstr "Eingefügte Tabelle hinzufügen"
+
+# ai
+#: modules/tournament/app/card.tsx
+msgid "Make the schedule as soon as you know the teams, also days before. Then you can print it for the guests."
+msgstr "Erstelle den Spielplan, sobald du die Mannschaften kennst, gern schon Tage vorher. Dann kannst du ihn für die Gäste ausdrucken."
+
+# ai
+#: modules/tournament/app/parts.tsx
+msgid "At most, if time is short"
+msgstr "Höchstens, wenn die Zeit knapp ist"
 
 # ai
 #: src/pages/team.tsx
@@ -1257,6 +1278,11 @@ msgstr "Nein"
 #: src/pages/squad.tsx
 msgid "Nominate squad"
 msgstr "Kader nominieren"
+
+# ai
+#: modules/tournament/app/checkin.tsx
+msgid "Only the organisers see this. The groups were drawn; tap a team to rename it or put it in another group."
+msgstr "Das sehen nur die Organisatoren. Die Gruppen sind ausgelost. Tippe auf eine Mannschaft, um sie umzubenennen oder in eine andere Gruppe zu setzen."
 
 #: src/duty-manage.tsx
 #: src/pages/admin-home.tsx
@@ -2046,6 +2072,7 @@ msgstr "Training, Spiele und Helferdienste eurer Familie"
 # ai
 #: modules/tournament/app/games.tsx
 #: modules/tournament/app/pages.tsx
+#: modules/tournament/app/print.ts
 #: src/league-table.tsx
 msgid "Table"
 msgstr "Tabelle"
@@ -2122,6 +2149,7 @@ msgid "Nominations, reminders before games and stand-in requests"
 msgstr "Nominierungen, Erinnerungen vor Spielen und Aushilfe-Anfragen"
 
 # ai
+#: modules/tournament/app/card.tsx
 #: modules/tournament/app/checkin.tsx
 msgid "Make the schedule"
 msgstr "Spielplan erstellen"
@@ -2618,6 +2646,12 @@ msgstr "Diese Person gibt es nicht."
 msgid "Unlink"
 msgstr "Lösen"
 
+# ai
+#: modules/tournament/app/pages.tsx
+#: modules/tournament/app/pages.tsx
+msgid "Make a new schedule"
+msgstr "Neuen Spielplan erstellen"
+
 #: src/pages/admin.tsx
 msgid "{parent} can then no longer act for {child}. Both people are kept."
 msgstr "{parent} kann danach nicht mehr für {child} handeln. Beide Personen bleiben erhalten."
@@ -3055,6 +3089,11 @@ msgstr "Ungültige Saison."
 msgid "Only the owner can hand over this role."
 msgstr "Nur der Inhaber kann diese Rolle übergeben."
 
+# ai
+#: modules/tournament/app/card.tsx
+msgid "The schedule is fixed."
+msgstr "Der Spielplan steht."
+
 #: src/respond.tsx
 msgid "Reason: “{reason}”"
 msgstr "Grund: „{reason}“"
@@ -3228,6 +3267,11 @@ msgstr "Deine Eltern haben den Chat für dich noch nicht freigegeben."
 #: worker/domain/calendar.ts
 msgid "Helper duty {label} · {game}"
 msgstr "Helferdienst {label} · {game}"
+
+# ai
+#: modules/tournament/app/print.ts
+msgid "Tables"
+msgstr "Tabellen"
 
 #: src/pages/event.tsx
 #: src/pages/event.tsx
@@ -3492,6 +3536,11 @@ msgstr "Diese Dienstart gibt es nicht."
 #: src/pages/team.tsx
 msgid "Decline {name}?"
 msgstr "{name} ablehnen?"
+
+# ai
+#: modules/tournament/app/pages.tsx
+msgid "Teams, schedule and results are gone. The event stays."
+msgstr "Mannschaften, Spielplan und Ergebnisse sind dann weg. Der Termin bleibt."
 
 #: src/pages/team.tsx
 msgid "Remove {firstName} as a stand-in"
@@ -4344,6 +4393,11 @@ msgid "Do you use the app from the Home Screen? Then you are not signed in there
 msgstr "Nutzt du die App vom Home-Bildschirm? Dann bist du dort nicht automatisch angemeldet. Fordere dort einen Code an und gib ihn direkt in der App ein."
 
 # ai
+#: modules/tournament/app/checkin.tsx
+msgid "Use this format"
+msgstr "Diese Turnierform nehmen"
+
+# ai
 #: modules/polls/module.ts
 msgid "Coaches ask their team, admins the whole club: choose an answer, find a date, or collect orders with payment."
 msgstr "Trainer fragen ihre Mannschaft, Admins den ganzen Verein: eine Antwort wählen, einen Termin finden oder Bestellungen mit Bezahlung sammeln."
@@ -4487,6 +4541,11 @@ msgid "Move with your finger, zoom with two fingers or the slider."
 msgstr "Verschieben mit dem Finger, vergrößern mit zwei Fingern oder dem Regler."
 
 # ai
+#: modules/tournament/app/pages.tsx
+msgid "Change teams"
+msgstr "Mannschaften ändern"
+
+# ai
 #: modules/mascot/app/prepare.ts
 msgid "Please choose a PNG, WebP or SVG file."
 msgstr "Bitte eine PNG-, WebP- oder SVG-Datei wählen."
@@ -4501,6 +4560,11 @@ msgstr "{0, plural, one {# Altersklasse} other {# Altersklassen}}"
 msgid "There are several teams in the new age class. Suggestion: 1st team. A 2nd team will be formed again after the change if needed."
 msgstr "In der neuen Altersklasse gibt es mehrere Mannschaften. Vorschlag: 1. Mannschaft. Eine 2. Mannschaft wird nach dem Wechsel bei Bedarf neu gebildet."
 
+# ai
+#: modules/tournament/app/pages.tsx
+msgid "Enter at least two teams."
+msgstr "Trage mindestens zwei Mannschaften ein."
+
 #: src/pages/admin.tsx
 msgid "Already {teamRole} everywhere."
 msgstr "Überall schon {teamRole}."
@@ -4509,6 +4573,11 @@ msgstr "Überall schon {teamRole}."
 #: src/pages/admin.tsx
 msgid "Load"
 msgstr "Laden"
+
+# ai
+#: modules/tournament/app/card.tsx
+msgid "To the schedule"
+msgstr "Zum Spielplan"
 
 # ai
 #: modules/duties/app/stats.tsx
@@ -4853,6 +4922,11 @@ msgstr "Saisonwechsel verworfen."
 #: worker/routes/join.ts
 msgid "A confirmed e-mail address is already stored for this access. Use this address or set up a passkey."
 msgstr "Für diesen Zugang ist schon eine bestätigte E-Mail-Adresse hinterlegt. Nimm diese Adresse oder richte einen Passkey ein."
+
+# ai
+#: modules/tournament/app/pages.tsx
+msgid "To change teams, fields, times or format."
+msgstr "Um Mannschaften, Felder, Zeiten oder Turnierform zu ändern."
 
 # ai
 #: modules/tournament/app/words.ts
@@ -5333,6 +5407,11 @@ msgid "Help"
 msgstr "Hilfe"
 
 # ai
+#: modules/tournament/module.ts
+msgid "A tournament at a special event. Within the club everyone checks in on the spot and the app draws the teams; with other clubs you enter the teams. The app suggests a format that fits teams, fields and time and shows schedule, results and tables, also as a PDF to print. While it runs, it stands on the start page."
+msgstr "Ein Turnier bei einem Sondertermin. Vereinsintern checken alle vor Ort ein, und die App lost die Teams aus; bei Turnieren mit anderen Vereinen trägst du die Mannschaften ein. Die App schlägt eine Turnierform vor, die zu Mannschaften, Feldern und Zeit passt, und zeigt Spielplan, Ergebnisse und Tabellen, auch als PDF zum Drucken. Solange das Turnier läuft, steht es auf der Startseite."
+
+# ai
 #: src/pages/event.tsx
 msgid "The team has been told that you are not there."
 msgstr "Die Mannschaft weiß schon, dass du nicht da bist."
@@ -5797,6 +5876,7 @@ msgstr "Feiertage (kein Training)"
 
 # ai
 #: modules/tournament/app/games.tsx
+#: modules/tournament/app/print.ts
 #: src/league-table.tsx
 msgid "Points"
 msgstr "Punkte"
@@ -5888,6 +5968,16 @@ msgstr "Bestätigt. Du kannst dich damit per Code anmelden."
 #: worker/routes/join.ts
 msgid "The setup link has already been used. Sign in with your passkey."
 msgstr "Der Einrichtungslink wurde bereits verwendet. Melde dich mit deinem Passkey an."
+
+# ai
+#: modules/tournament/app/parts.tsx
+msgid "All invited teams"
+msgstr "Alle eingeladenen Mannschaften"
+
+# ai
+#: modules/tournament/app/checkin.tsx
+msgid "Change places with"
+msgstr "Platz tauschen mit"
 
 #: worker/domain/fixtures.ts
 #: worker/domain/fixtures.ts
@@ -6367,11 +6457,6 @@ msgid "Saved, everyone has been informed."
 msgstr "Gespeichert, alle wurden informiert."
 
 # ai
-#: modules/tournament/app/parts.tsx
-msgid "This is an in-house tournament"
-msgstr "Das ist ein vereinsinternes Turnier"
-
-# ai
 #: src/pages/admin.tsx
 msgid "Creates the person, makes them a coach of {teamName} and shows the access link to share."
 msgstr "Legt die Person an, macht sie zum Trainer von {teamName} und zeigt den Zugangslink zum Teilen."
@@ -6451,6 +6536,8 @@ msgid "Only if your club runs a changed version of Kabine: the link to your copy
 msgstr "Nur wenn euer Verein eine veränderte Fassung von Kabine betreibt: der Link zu eurer Kopie. Die Lizenz (AGPL) verlangt, deren Quellcode anzubieten."
 
 # ai
+#: modules/tournament/app/words.ts
+#: modules/tournament/worker/domain.ts
 #: modules/tournament/worker/routes.ts
 msgid "Team {no}"
 msgstr "Team {no}"
@@ -6550,6 +6637,12 @@ msgstr "Adresse"
 #: src/pages/join.tsx
 msgid "Your child (one or more)"
 msgstr "Dein Kind (eins oder mehrere)"
+
+# ai
+#: modules/tournament/worker/routes.ts
+#: modules/tournament/worker/routes.ts
+msgid "Two teams have the same name."
+msgstr "Zwei Mannschaften heißen gleich."
 
 # ai
 #: src/pages/audit.tsx
@@ -7115,14 +7208,14 @@ msgstr "Was seit dem Start eures Vereins mit der App am {started} dazugekommen i
 msgid "Edit"
 msgstr "Bearbeiten"
 
+# ai
+#: modules/tournament/app/pages.tsx
+msgid "Choose a format"
+msgstr "Turnierform wählen"
+
 #: worker/routes/events.ts
 msgid "Organisers are changed by coaches, admins and whoever created the event."
 msgstr "Organisatoren ändern Trainer, Admins und wer den Termin angelegt hat."
-
-# ai
-#: modules/tournament/app/card.tsx
-msgid "On the day you check in here in the app, then the teams are drawn."
-msgstr "Am Turniertag checkst du hier in der App ein, dann werden die Teams ausgelost."
 
 # ai
 #: worker/routes/join.ts
@@ -7669,6 +7762,11 @@ msgid "Nobody nominated yet"
 msgstr "Noch niemand nominiert"
 
 # ai
+#: modules/tournament/app/pages.tsx
+msgid "Make a new schedule?"
+msgstr "Neuen Spielplan erstellen?"
+
+# ai
 #: src/list-import.tsx
 #: src/pages/admin.tsx
 #: src/pages/setup-wizard.tsx
@@ -7858,9 +7956,19 @@ msgstr "{added, plural, one {# neu} other {# neu}}"
 msgid "Your helper duty tomorrow"
 msgstr "Dein Helferdienst morgen"
 
+# ai
+#: modules/tournament/app/pages.tsx
+msgid "The app suggests formats that fit the teams, fields and time."
+msgstr "Die App schlägt Turnierformen vor, die zu Mannschaften, Feldern und Zeit passen."
+
 #: worker/domain/invites.ts
 msgid "Parents are not involved in this team. The parent link is therefore not valid."
 msgstr "In dieser Mannschaft sind keine Eltern eingebunden. Der Elternlink gilt deshalb nicht."
+
+# ai
+#: modules/tournament/app/parts.tsx
+msgid "You enter the teams, without their players. The schedule can be made days before and printed for the guests."
+msgstr "Du trägst die Mannschaften ein, ohne Spieler. Der Spielplan lässt sich schon Tage vorher erstellen und für die Gäste ausdrucken."
 
 #: src/pages/join.tsx
 #: src/pages/login.tsx
@@ -7941,6 +8049,11 @@ msgstr "Von Hand"
 msgid "Delete all results?"
 msgstr "Alle Ergebnisse löschen?"
 
+# ai
+#: modules/tournament/app/parts.tsx
+msgid "Everyone checks in with the app on the day. It then suggests teams, format and length of the games and draws the teams."
+msgstr "Alle checken am Turniertag mit der App ein. Dann schlägt sie Teams, Turnierform und Spieldauer vor und lost die Teams aus."
+
 #: src/pages/event.tsx
 #: src/respond.tsx
 msgid "Accept"
@@ -8003,6 +8116,7 @@ msgid "Other training venues"
 msgstr "Weitere Trainingsorte"
 
 #: modules/duties/app/helpers.tsx
+#: modules/tournament/app/parts.tsx
 #: src/all-events.tsx
 msgid "All teams"
 msgstr "Alle Mannschaften"
@@ -8010,6 +8124,11 @@ msgstr "Alle Mannschaften"
 #: src/respond.tsx
 msgid "I'll help out"
 msgstr "Ich helfe aus"
+
+# ai
+#: modules/tournament/app/card.tsx
+msgid "On the day everyone who plays checks in here in the app, then the teams are drawn."
+msgstr "Wer mitspielt, checkt am Turniertag hier in der App ein, dann werden die Teams ausgelost."
 
 # ai
 #: shared/changelog.ts
@@ -8201,6 +8320,11 @@ msgstr "An diesem Tag ist kein Heimspieltag, oder du bist nicht dabei."
 #: modules/duties/app/stats.tsx
 msgid "Families of stand-ins from other teams"
 msgstr "Familien von Aushilfen aus anderen Teams"
+
+# ai
+#: modules/tournament/app/words.ts
+msgid "Ideally {from} to {to}, at most {max}"
+msgstr "Am liebsten {from} bis {to}, höchstens {max}"
 
 # ai
 #: src/restore.tsx
@@ -8455,6 +8579,11 @@ msgstr "{who} hat den Austritt von {person} eingetragen"
 msgid "previously {teams}"
 msgstr "bisher {teams}"
 
+# ai
+#: modules/tournament/app/parts.tsx
+msgid "Players per team"
+msgstr "Spieler pro Team"
+
 #: src/pages/admin.tsx
 msgid "{fullName} will then no longer be an admin."
 msgstr "{fullName} ist danach kein Admin mehr."
@@ -8654,6 +8783,7 @@ msgid "The kind and team of a poll stay as they are."
 msgstr "Art und Mannschaft einer Umfrage bleiben, wie sie sind."
 
 # ai
+#: modules/tournament/app/checkin.tsx
 #: modules/tournament/app/pages.tsx
 #: modules/tournament/app/print.ts
 msgctxt "tournament"
@@ -8819,6 +8949,7 @@ msgstr "{name} wurde angefragt."
 msgid "{rider} is riding with you: {game}."
 msgstr "{rider} fährt mit dir mit: {game}."
 
+#: modules/tournament/app/parts.tsx
 #: src/pages/admin.tsx
 msgid "Remove {name}"
 msgstr "{name} entfernen"
@@ -9396,6 +9527,11 @@ msgid "Notifications through this browser's push service are not supported. Plea
 msgstr "Benachrichtigungen über den Push-Dienst dieses Browsers werden nicht unterstützt. Bitte nutze dafür einen anderen Browser."
 
 # ai
+#: modules/tournament/app/parts.tsx
+msgid "Add {name}"
+msgstr "{name} hinzufügen"
+
+# ai
 #: src/pages/updates.tsx
 msgid "On since {since}. Only admins can use the app; reminders and other automatic messages pause."
 msgstr "An seit {since}. Nur Admins können die App nutzen, Erinnerungen und andere automatische Nachrichten pausieren."
@@ -9845,11 +9981,6 @@ msgid "Only orders are paid."
 msgstr "Nur Bestellungen werden bezahlt."
 
 # ai
-#: modules/tournament/app/parts.tsx
-msgid "With check-in, drawn teams, schedule and tables in the app."
-msgstr "Mit Check-in, ausgelosten Teams, Spielplan und Tabellen in der App."
-
-# ai
 #: shared/changelog.ts
 msgid "Kabine 1.0: the first stable release. The modules Polls, Fans and Home game day are no longer beta; switch them on under Administration → Modules."
 msgstr "Kabine 1.0: die erste stabile Version. Die Module Umfragen, Fans und Heimspieltag sind keine Beta mehr; einschalten unter Verwaltung → Module."
@@ -10019,6 +10150,14 @@ msgstr "{total, plural, one {{count} von # Spieler hat ein Elternteil in der App
 #: src/list-import.tsx
 msgid "Columns"
 msgstr "Spalten"
+
+# ai
+#: modules/tournament/app/pages.tsx
+#: modules/tournament/app/pages.tsx
+#: modules/tournament/app/parts.tsx
+#: modules/tournament/app/parts.tsx
+msgid "Teams that play"
+msgstr "Mannschaften im Turnier"
 
 # ai
 #: modules/tournament/app/parts.tsx
@@ -10218,6 +10357,11 @@ msgstr "Ohne beide Links hat die App kein Impressum und keine Datenschutzerklär
 #: worker/routes/mail.ts
 msgid "Please enter the sender address."
 msgstr "Bitte gib die Absenderadresse ein."
+
+# ai
+#: modules/tournament/app/words.ts
+msgid "Ideally {to}, at most {max}"
+msgstr "Am liebsten {to}, höchstens {max}"
 
 # ai
 #: modules/polls/app/pages.tsx
@@ -10511,6 +10655,11 @@ msgid "{who} linked the game schedule of {team} ({source})"
 msgstr "{who} hat den Spielplan von {team} verknüpft ({source})"
 
 # ai
+#: modules/tournament/app/checkin.tsx
+msgid "{named, plural, one {# team.} other {# teams.}}"
+msgstr "{named, plural, one {# Mannschaft.} other {# Mannschaften.}}"
+
+# ai
 #: src/pages/join.tsx
 msgid "Your coach confirms the link to {names}; that is usually quick."
 msgstr "Dein Trainer bestätigt die Verknüpfung mit {names}; das geht meist schnell."
@@ -10802,6 +10951,7 @@ msgstr "Abgesagt: {reason}"
 
 # ai
 #: modules/tournament/app/games.tsx
+#: modules/tournament/app/print.ts
 msgid "Field {field}"
 msgstr "Feld {field}"
 
@@ -11067,6 +11217,11 @@ msgstr "offen"
 msgid "{code}: Please confirm your e-mail address"
 msgstr "{code}: Bitte bestätige deine E-Mail-Adresse"
 
+# ai
+#: modules/tournament/app/parts.tsx
+msgid "With schedule, results and tables in the app."
+msgstr "Mit Spielplan, Ergebnissen und Tabellen in der App."
+
 #: modules/duties/app/admin.tsx
 msgid "Default for away games"
 msgstr "Standard für Auswärtsspiele"
@@ -11199,6 +11354,11 @@ msgstr "Meine Statistik"
 #: worker/routes/squad.ts
 msgid "The game is not taking place."
 msgstr "Das Spiel findet nicht statt."
+
+# ai
+#: modules/tournament/app/checkin.tsx
+msgid "Format and length"
+msgstr "Turnierform und Spieldauer"
 
 # ai
 #: src/special-attendance.tsx
@@ -11449,6 +11609,13 @@ msgstr "Coach von {name} bestimmen"
 #: src/pages/profile.tsx
 msgid "This child is not linked to your access."
 msgstr "Dieses Kind ist nicht mit deinem Zugang verknüpft."
+
+# ai
+#: modules/tournament/app/parts.tsx
+#: modules/tournament/app/parts.tsx
+#: modules/tournament/worker/routes.ts
+msgid "At least one team has to play."
+msgstr "Mindestens eine Mannschaft muss mitspielen."
 
 #: src/pages/join.tsx
 #: src/pages/login.tsx
@@ -11794,6 +11961,7 @@ msgid "{playerName} now also plays in the other team (added by {by})."
 msgstr "{playerName} spielt jetzt auch in der anderen Mannschaft (aufgenommen von {by})."
 
 #: modules/tournament/app/checkin.tsx
+#: modules/tournament/app/parts.tsx
 #: src/duty-blocks.tsx
 #: src/pages/group.tsx
 #: src/pages/plans.tsx
@@ -12543,6 +12711,7 @@ msgstr "Etwas funktioniert nicht, ist unklar oder du hast eine Idee? Schreib uns
 
 # ai
 #: modules/tournament/worker/routes.ts
+#: modules/tournament/worker/routes.ts
 msgid "The tournament has already started."
 msgstr "Das Turnier hat schon begonnen."
 
@@ -12618,6 +12787,11 @@ msgstr "Eingeladene"
 #: src/pages/special.tsx
 msgid "For the whole club"
 msgstr "Für den ganzen Verein"
+
+# ai
+#: modules/tournament/app/parts.tsx
+msgid "This is a tournament"
+msgstr "Das ist ein Turnier"
 
 # ai
 #: worker/routes/plans.ts
@@ -12721,8 +12895,8 @@ msgstr "Nach dem Termin tragen Trainer die Anwesenheit ein: anwesend, entschuldi
 
 # ai
 #: modules/tournament/app/parts.tsx
-msgid "Leave the end empty if there is no hurry. Teams, format and length of the games are suggested once everyone has checked in."
-msgstr "Lass das Ende leer, wenn es keine Eile gibt. Teams, Turnierform und Spieldauer schlägt die App vor, sobald alle eingecheckt sind."
+msgid "Kind of tournament"
+msgstr "Art des Turniers"
 
 # ai
 #: modules/tournament/worker/routes.ts
@@ -13356,6 +13530,12 @@ msgid "The app's server syncs by itself after each game when a coach opens the a
 msgstr "Der Server der App gleicht nach jedem Spiel von selbst ab, wenn ein Trainer die App öffnet. Von Hand nur, wenn ein Spiel kurzfristig verlegt oder abgesagt wurde."
 
 # ai
+#: modules/tournament/app/card.tsx
+#: modules/tournament/app/pages.tsx
+msgid "The schedule appears here as soon as it is fixed."
+msgstr "Der Spielplan erscheint hier, sobald er feststeht."
+
+# ai
 #: modules/duties/worker/notify.ts
 msgid "{opponent} on {date} at {time}"
 msgstr "{opponent} am {date} um {time}"
@@ -13368,6 +13548,11 @@ msgstr "Aus: Du siehst die App wie ein Trainer oder Elternteil, nur mit deinen M
 #: src/faq.tsx
 msgid "Frequently asked questions: {title}"
 msgstr "Häufige Fragen: {title}"
+
+# ai
+#: modules/tournament/app/parts.tsx
+msgid "Only the youth teams"
+msgstr "Nur die Jugend"
 
 # ai
 #: src/pages/privacy.tsx
@@ -13765,11 +13950,6 @@ msgstr "Einrichtungspasswort"
 #: modules/duties/app/stats.tsx
 msgid "{n, plural, one {One family without a duty gets a notification:} other {# families without a duty get a notification:}}"
 msgstr "{n, plural, one {Eine Familie ohne Dienst bekommt eine Benachrichtigung:} other {# Familien ohne Dienst bekommen eine Benachrichtigung:}}"
-
-# ai
-#: modules/tournament/app/parts.tsx
-msgid "Teams, format and length of the games are suggested on the day, once everyone has checked in. You can change all of this until then."
-msgstr "Teams, Turnierform und Spieldauer schlägt die App am Turniertag vor, sobald alle eingecheckt sind. Bis dahin kannst du alles noch ändern."
 
 # ai
 #: src/pages/event.tsx
@@ -14334,6 +14514,11 @@ msgstr "Mitteilungen, die älter als einen Tag sind, verschwinden von selbst."
 msgid "Players · {playerCount}"
 msgstr "Spieler · {playerCount}"
 
+# ai
+#: modules/tournament/worker/routes.ts
+msgid "The list of teams has changed. Please choose again."
+msgstr "Die Liste der Mannschaften hat sich geändert. Bitte wähle noch einmal."
+
 #: src/pages/event.tsx
 msgid "Cancel this training session for everyone?"
 msgstr "Trainingstermin komplett für alle absagen?"
@@ -14478,6 +14663,11 @@ msgid "New: a main team for players in several teams. Its coaches look after the
 msgstr "Neu: eine Stammmannschaft für Spieler in mehreren Mannschaften. Deren Trainer kümmern sich um Zugang und Eltern. Bitte bestätige die Vorschläge einmal unter Verwaltung → Personen."
 
 # ai
+#: modules/tournament/app/parts.tsx
+msgid "Ideally up to"
+msgstr "Am liebsten bis"
+
+# ai
 #: modules/gameday/app/list.tsx
 msgid "Home game day {date}"
 msgstr "Heimspieltag {date}"
@@ -14610,6 +14800,11 @@ msgstr "Selbst zu- und absagen {name}"
 #: src/update-hint.tsx
 msgid "Show update"
 msgstr "Update ansehen"
+
+# ai
+#: modules/tournament/app/checkin.tsx
+msgid "Only the organisers see this. Tap a team to rename it."
+msgstr "Das sehen nur die Organisatoren. Tippe auf eine Mannschaft, um sie umzubenennen."
 
 # ai
 #: worker/domain/notify.ts
@@ -15014,6 +15209,13 @@ msgstr "hat den Termin angelegt"
 #: modules/tournament/app/checkin.tsx
 msgid "Guests"
 msgstr "Gäste"
+
+# ai
+#: modules/tournament/app/checkin.tsx
+#: modules/tournament/app/parts.tsx
+msgctxt "with other clubs"
+msgid "Name of the team"
+msgstr "Name der Mannschaft"
 
 # ai
 #: src/pages/audit.tsx
@@ -15785,6 +15987,11 @@ msgid "Files"
 msgstr "Dateien"
 
 # ai
+#: modules/tournament/worker/routes.ts
+msgid "The teams of this tournament are entered by hand, nobody checks in."
+msgstr "Bei diesem Turnier sind die Mannschaften von Hand eingetragen, niemand checkt ein."
+
+# ai
 #: src/pages/team.tsx
 msgid "Link for the parents of {linkFor}, valid until {linkExpires}. It links only {linkFor}; each parent sets up their own access with it. Please send it to the parents directly."
 msgstr "Link für die Eltern von {linkFor}, gültig bis {linkExpires}. Er verknüpft nur {linkFor}; jedes Elternteil richtet damit seinen eigenen Zugang ein. Bitte direkt an die Eltern schicken."
@@ -15797,6 +16004,11 @@ msgstr "Z. B. Fotoshooting, Feier oder Elternabend. Alle der Mannschaft sind ein
 #: modules/duties/app/stats.tsx
 msgid "{plannedCount} planned"
 msgstr "{plannedCount} geplant"
+
+# ai
+#: modules/tournament/app/pages.tsx
+msgid "With teams, schedule and results."
+msgstr "Mit Mannschaften, Spielplan und Ergebnissen."
 
 #: src/faq.tsx
 msgid "A player should also play in the second team."
@@ -16105,6 +16317,11 @@ msgid "Legal notice or privacy policy missing"
 msgstr "Impressum oder Datenschutzerklärung fehlt"
 
 # ai
+#: modules/tournament/app/parts.tsx
+msgid "Who plays?"
+msgstr "Wer spielt mit?"
+
+# ai
 #: modules/tournament/app/checkin.tsx
 msgid "Guest who is not in the app"
 msgstr "Gast, der nicht in der App ist"
@@ -16399,6 +16616,7 @@ msgstr "Spielerlinks, die auf einem angemeldeten Gerät geöffnet werden, führe
 #: modules/polls/app/pages.tsx
 #: modules/polls/app/pages.tsx
 #: modules/sms/app/settings.tsx
+#: modules/tournament/app/checkin.tsx
 #: modules/tournament/app/checkin.tsx
 #: modules/tournament/app/games.tsx
 #: modules/tournament/app/parts.tsx
@@ -17223,6 +17441,11 @@ msgstr "Admin-Ansicht an."
 msgid "Not synced yet."
 msgstr "Noch nicht abgeglichen."
 
+# ai
+#: modules/tournament/app/parts.tsx
+msgid "Within the club"
+msgstr "Vereinsintern"
+
 #: modules/carpools/app/card.tsx
 #: src/pages/stats.tsx
 msgid "Me"
@@ -17775,6 +17998,11 @@ msgstr "Ein Admin"
 msgid "{date}, {time}, {place}. The coach will announce the squad."
 msgstr "{date}, {time}, {place}. Den Kader gibt der Trainer bekannt."
 
+# ai
+#: modules/tournament/app/parts.tsx
+msgid "{count} of {all} teams"
+msgstr "{count} von {all} Mannschaften"
+
 #: modules/polls/worker/routes.ts
 #: modules/polls/worker/routes.ts
 #: worker/routes/events.ts
@@ -17812,6 +18040,7 @@ msgstr "Auswärts"
 
 # ai
 #: modules/fans/app/pages.tsx
+#: modules/tournament/app/games.tsx
 #: modules/tournament/app/games.tsx
 msgid "Your team"
 msgstr "Deine Mannschaft"
@@ -17972,6 +18201,11 @@ msgid "Changes apply to upcoming games where no one has signed up yet."
 msgstr "Änderungen gelten für kommende Spiele, bei denen sich noch niemand eingetragen hat."
 
 # ai
+#: modules/tournament/app/print.ts
+msgid "Place"
+msgstr "Platz"
+
+# ai
 #: modules/tournament/app/pages.tsx
 msgid "All games without a result move. With a minus they start earlier."
 msgstr "Alle Spiele ohne Ergebnis verschieben sich. Mit Minus beginnen sie früher."
@@ -17983,6 +18217,11 @@ msgstr "Plätze"
 #: worker/routes/parents.ts
 msgid "{name} has turned off “{label}” for {childName}."
 msgstr "{name} hat für {childName} „{label}“ ausgeschaltet."
+
+# ai
+#: modules/tournament/app/pages.tsx
+msgid "Schedule and results are gone. The teams stay in the list."
+msgstr "Spielplan und Ergebnisse sind dann weg. Die Mannschaften bleiben eingetragen."
 
 # ai
 #: src/pages/team.tsx
@@ -18174,6 +18413,7 @@ msgstr "Gebt bitte an, wie viele aus eurer Familie kommen."
 #: modules/tournament/app/games.tsx
 #: modules/tournament/app/games.tsx
 #: modules/tournament/app/pages.tsx
+#: modules/tournament/app/print.ts
 #: src/all-events.tsx
 #: src/calendar.tsx
 #: src/league-table.tsx
@@ -18253,6 +18493,11 @@ msgstr "Einrichtung nicht abgeschlossen"
 #: src/pages/event.tsx
 msgid "Nobody nominated yet."
 msgstr "Noch niemand nominiert."
+
+# ai
+#: modules/tournament/app/parts.tsx
+msgid "With other clubs"
+msgstr "Mit anderen Vereinen"
 
 #: modules/handball4all/app/live.tsx
 msgid "Live ticker on handball4all"
@@ -18519,6 +18764,7 @@ msgstr "{form, select, you {Falls du nicht kannst, sag bitte ab.} one {Falls {na
 
 # ai
 #: modules/tournament/worker/routes.ts
+#: modules/tournament/worker/routes.ts
 msgid "The teams are confirmed already."
 msgstr "Die Teams stehen schon fest."
 
@@ -18612,6 +18858,11 @@ msgstr "Alle Orte"
 #: src/pages/login.tsx
 msgid "<0>No access yet?</0> Your coach sends you an invitation link, for example in the team's WhatsApp group."
 msgstr "<0>Noch kein Zugang?</0> Deine Trainerin oder dein Trainer schickt dir einen Einladungslink, zum Beispiel in der WhatsApp-Gruppe der Mannschaft."
+
+# ai
+#: modules/tournament/app/parts.tsx
+msgid "Ideally from"
+msgstr "Am liebsten ab"
 
 # ai
 #: src/duty-blocks.tsx
@@ -19012,6 +19263,11 @@ msgid "Person, team or setting"
 msgstr "Person, Mannschaft, Einstellung"
 
 # ai
+#: modules/tournament/app/parts.tsx
+msgid "The others are invited to the event and can watch in the app, but they do not check in."
+msgstr "Die übrigen sind zum Termin eingeladen und können in der App zuschauen, checken aber nicht ein."
+
+# ai
 #: modules/polls/app/pages.tsx
 msgid "Maybe"
 msgstr "Vielleicht"
@@ -19210,6 +19466,11 @@ msgstr "Feedback über „Hilfe und Feedback“ geht per E-Mail an die Leute, di
 msgid "This fits:"
 msgstr "Das passt:"
 
+# ai
+#: modules/tournament/app/pages.tsx
+msgid "Print or send as PDF (A4)"
+msgstr "Als PDF drucken oder verschicken (A4)"
+
 #: src/pages/admin.tsx
 msgid "Activity"
 msgstr "Aktivität"
@@ -19328,6 +19589,11 @@ msgstr "Für Schulferien und Feiertage."
 msgid "Help out"
 msgstr "Aushelfen"
 
+# ai
+#: modules/tournament/app/print.ts
+msgid "Games per team"
+msgstr "Spiele je Mannschaft"
+
 #: modules/duties/app/approvals.tsx
 msgid "{candidate} (me)"
 msgstr "{candidate} (ich)"
@@ -19385,6 +19651,11 @@ msgstr "Seite {page} von {pages}"
 #: src/howto.tsx
 msgid "In Safari, tap <0>Share</0> at the bottom, then <1>Add to Home Screen</1> and <2>Add</2>. After that you start {club} from the icon on the home screen. Only then do notifications work on the iPhone."
 msgstr "In Safari unten auf <0>Teilen</0> tippen, dann <1>Zum Home-Bildschirm</1> und <2>Hinzufügen</2>. Danach startest du {club} über das Symbol auf dem Home-Bildschirm. Nur so funktionieren auf dem iPhone auch Benachrichtigungen."
+
+# ai
+#: modules/tournament/app/parts.tsx
+msgid "This team is in the list already."
+msgstr "Diese Mannschaft steht schon in der Liste."
 
 # ai
 #: src/help-texts.ts
@@ -19671,11 +19942,6 @@ msgstr "{firstName} hat einen eigenen Zugang. Hier legst du fest, was {firstName
 #: src/pages/admin.tsx
 msgid "Add age group"
 msgstr "Altersklasse hinzufügen"
-
-# ai
-#: modules/tournament/module.ts
-msgid "An in-house tournament at a special event: everyone checks in on the spot, the app suggests a format that fits the people, fields and time, draws the teams and shows schedule, results and tables. While it runs, it stands on the start page."
-msgstr "Ein vereinsinternes Turnier bei einem Sondertermin: Alle checken vor Ort ein, die App schlägt eine Turnierform vor, die zu Leuten, Feldern und Zeit passt, lost die Teams aus und zeigt Spielplan, Ergebnisse und Tabellen. Solange es läuft, steht es auf der Startseite."
 
 # ai
 #: src/league-table.tsx

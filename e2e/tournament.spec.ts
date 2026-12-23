@@ -12,6 +12,7 @@ const COACH = 902;
 const MOTHER = 903;
 const FIRST_KID = 910;
 const TEAM = 91;
+const ADULTS = 92;
 const EVENT = 9101;
 const KIDS = ["Alma", "Bela", "Carlo", "Dana", "Emil", "Fina", "Gero", "Hedi", "Ilja", "Jule", "Kira", "Levi", "Mats", "Yağmur", "Ole", "Paula", "Quirin", "Ronja", "Sina", "Till", "Uma", "Vito", "Wanda", "Yara"];
 
@@ -55,8 +56,9 @@ test.beforeAll(async ({ browser }) => {
     `INSERT INTO persons (id, first_name, last_name, is_admin, admin_email) VALUES (${ADMIN}, 'Tilo', 'Turm', 1, 'tilo@example.org')`,
     `INSERT INTO persons (id, first_name, last_name) VALUES (${COACH}, 'Cora', 'Coach'), (${MOTHER}, 'Maren', 'Muster')`,
     `INSERT INTO persons (id, first_name, last_name, birth_year) VALUES ${KIDS.map((n, i) => `(${FIRST_KID + i}, '${n}', 'Muster', 2014)`).join(", ")}`,
-    `INSERT INTO teams (id, name, age_class_code, gender) VALUES (${TEAM}, 'xT', 'wD', 'x')`,
-    `INSERT INTO team_memberships (person_id, team_id, role) VALUES (${COACH}, ${TEAM}, 'coach'), ${KIDS.map((_, i) => `(${FIRST_KID + i}, ${TEAM}, 'player')`).join(", ")}`,
+    `INSERT INTO age_classes (season_id, code, name, rank, is_youth) SELECT id, 'xAdults', 'Aktive', 99, 0 FROM seasons WHERE is_current = 1`,
+    `INSERT INTO teams (id, name, age_class_code, gender) VALUES (${TEAM}, 'xT', 'wD', 'x'), (${ADULTS}, 'xErw', 'xAdults', 'x')`,
+    `INSERT INTO team_memberships (person_id, team_id, role) VALUES (${COACH}, ${TEAM}, 'coach'), (${COACH}, ${ADULTS}, 'coach'), ${KIDS.map((_, i) => `(${FIRST_KID + i}, ${TEAM}, 'player')`).join(", ")}`,
     `INSERT INTO guardianships (guardian_id, child_id) VALUES (${MOTHER}, ${FIRST_KID})`,
     // The whole day, so it is "today" whenever the test runs
     `INSERT INTO events (id, kind, title, starts_at, ends_at, optional_attendance) VALUES (${EVENT}, 'special', 'Weihnachtsturnier', '${today}T00:05', NULL, 1)`,
@@ -89,7 +91,7 @@ test("Beim Anlegen eines Sondertermins genügt ein Haken", async () => {
   await page.goto(`/team/${TEAM}/termin-neu`);
   await page.getByLabel("Titel").fill("Osterturnier");
   await expect(page.getByRole("group", { name: "Spielfelder" })).toHaveCount(0);
-  await page.getByRole("switch", { name: /Das ist ein vereinsinternes Turnier/ }).click();
+  await page.getByRole("switch", { name: /Das ist ein Turnier/ }).click();
   await page.getByRole("group", { name: "Spielfelder" }).getByRole("button", { name: "Mehr" }).click();
   // First game and end follow the event until they are changed
   await page.getByLabel("Beginn", { exact: true }).fill("14:00");
@@ -195,7 +197,7 @@ test("Turnier einrichten und starten: drei Angaben genügen", async () => {
   await shot(page, "2-card");
   // The mother sees it is coming, but cannot start it
   await mother.page.goto(`/termine/${EVENT}`);
-  await expect(mother.page.getByText("Am Turniertag checkst du hier in der App ein")).toBeVisible();
+  await expect(mother.page.getByText("Wer mitspielt, checkt am Turniertag hier in der App ein")).toBeVisible();
   await expect(mother.page.getByRole("button", { name: "Turnier starten" })).toHaveCount(0);
 
   await card.getByRole("button", { name: "Turnier starten" }).click();
@@ -260,7 +262,7 @@ test("Vorschläge, Auslosung, Tauschen; alle sehen ihr Team", async () => {
   await sheet.getByRole("button", { name: "Teams auslosen" }).click();
 
   await expect(page.getByRole("region", { name: "Entwurf" })).toBeVisible();
-  await page.getByRole("button", { name: "Team 1 umbenennen" }).click();
+  await page.getByRole("button", { name: "A1 umbenennen" }).click();
   const rename = page.getByRole("dialog", { name: "Name des Teams" });
   await rename.getByRole("textbox").fill("Die Wölfe");
   await rename.getByRole("button", { name: "Speichern" }).click();
@@ -320,4 +322,80 @@ test("Ergebnisse, Tabelle, Finale und Turniersieger", async () => {
   await mother.page.goto(`/termine/${EVENT}`);
   await expect(mother.page.getByText(/^Turniersieger: /)).toBeVisible();
   await shot(mother.page, "16-event");
+});
+
+test("Wer mitspielt und wie groß die Teams sein sollen, steht im Formular", async () => {
+  const { page } = coach;
+  await page.goto(`/team/${TEAM}/termin-neu`);
+  await page.getByRole("switch", { name: /Das ist ein Turnier/ }).click();
+  // One team invited: no question who plays
+  await expect(page.getByText("Wer spielt mit?")).toHaveCount(0);
+  await page.getByRole("button", { name: "xErw", exact: true }).click();
+  const who = page.locator("details", { hasText: "Wer spielt mit?" });
+  await expect(who).toContainText("Alle eingeladenen Mannschaften");
+  await who.locator("summary").click();
+  await who.getByRole("button", { name: "Nur die Jugend" }).click();
+  await expect(who.getByRole("button", { name: "xErw" })).toHaveAttribute("aria-pressed", "false");
+  await expect(who.locator("summary")).toContainText("xT");
+  // The last one stays
+  await who.getByRole("button", { name: "xT", exact: true }).click();
+  await expect(who.getByRole("button", { name: "xT", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const size = page.locator("details", { hasText: "Spieler pro Team" });
+  await expect(size).toContainText("Am liebsten 8 bis 9, höchstens 11");
+  await size.locator("summary").click();
+  await size.getByRole("group", { name: "Am liebsten ab" }).getByRole("button", { name: "Weniger" }).click();
+  await expect(size).toContainText("Am liebsten 7 bis 9, höchstens 11");
+  await shot(page, "20-form-inside");
+});
+
+test("Turnier mit anderen Vereinen: Mannschaften eintragen, Spielplan Tage vorher drucken", async () => {
+  const { page } = coach;
+  await page.goto(`/team/${TEAM}/termin-neu`);
+  await page.getByLabel("Titel").fill("Stadtpokal");
+  await page.getByLabel("Ende (optional)").fill("15:00");
+  await page.getByRole("switch", { name: /Das ist ein Turnier/ }).click();
+  await page.getByRole("button", { name: "Mit anderen Vereinen" }).click();
+  const teams = page.getByRole("group", { name: "Mannschaften im Turnier" });
+  await teams.getByRole("button", { name: /^\S+ xT hinzufügen$/ }).click();
+  for (const name of ["HSG Musterstadt", "TV Beispielheim", "SG Nordhausen-Südtal 2", "Şimşek Spor", "TuS Neudorf", "VfL Waldrand", "SC Hafen"]) {
+    await teams.getByLabel("Name der Mannschaft").fill(name);
+    await page.keyboard.press("Enter");
+  }
+  await expect(teams.getByRole("listitem")).toHaveCount(8);
+  await page.getByRole("group", { name: "Spielfelder" }).getByRole("button", { name: "Mehr" }).click();
+  await shot(page, "21-form-named");
+  await page.getByRole("button", { name: "Termin anlegen" }).click();
+  await expect(page).toHaveURL(/\/termine\/\d+$/);
+  const event = page.url();
+  await shot(page, "22-card-named");
+  await page.getByRole("link", { name: "Spielplan erstellen" }).click();
+  await shot(page, "23-teams-named");
+  await page.getByRole("button", { name: "Turnierform wählen" }).click();
+  const sheet = page.getByRole("dialog", { name: "Turnierform und Spieldauer" });
+  await sheet.getByRole("radio", { name: /Zwei Gruppen, Halbfinale und Finale/ }).click();
+  await shot(page, "24-format-named");
+  await sheet.getByRole("button", { name: "Diese Turnierform nehmen" }).click();
+  // Into the other group
+  const group = page.getByRole("region", { name: "Gruppe A" });
+  const first = (await group.getByRole("button").first().textContent())!;
+  await group.getByRole("button").first().click();
+  await shot(page, "25-exchange");
+  await page.getByRole("dialog", { name: first }).getByRole("list").getByRole("button").first().click();
+  await expect(page.getByRole("region", { name: "Gruppe B" }).getByRole("button", { name: first })).toBeVisible();
+  await shot(page, "26-draft-named");
+  // Nobody else sees it yet
+  await mother.page.goto(event);
+  await expect(mother.page.getByText("Der Spielplan erscheint hier, sobald er feststeht.")).toBeVisible();
+  await page.getByRole("button", { name: "Spielplan erstellen" }).click();
+  await expect(page.getByRole("list", { name: "Spiele" }).getByRole("listitem")).toHaveCount(16);
+  await shot(page, "27-games-named");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Als PDF drucken oder verschicken (A4)" }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^Stadtpokal-/);
+  if (process.env.E2E_SHOTS) await download.saveAs(`${process.env.E2E_SHOTS}/named.pdf`);
+  expect(readFileSync(await download.path()).toString("latin1")).toContain("/Type /Pages /Count 3");
+  await mother.page.goto(event);
+  await mother.page.getByRole("link", { name: "Zum Spielplan" }).click();
+  await expect(mother.page.getByText("Deine Mannschaft")).toBeVisible();
+  await expect(mother.page.getByText(/Nächstes Spiel um/)).toBeVisible();
+  await shot(mother.page, "28-mother-named");
 });

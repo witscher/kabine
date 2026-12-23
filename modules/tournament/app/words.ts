@@ -2,9 +2,11 @@
 import { plural, t } from "@lingui/core/macro";
 import { scoringOf } from "../../../shared/sports";
 import { time } from "../../../src/format";
-import { FORMAT, type FormatId, type Slot } from "../shared/plan";
+import { FORMAT, type FormatId, groupCode, groupLetter, type Slot } from "../shared/plan";
 import type { Game, Rules } from "../shared/rules";
+import type { TeamSize } from "../shared/sports";
 import type { Variant } from "../shared/suggest";
+import type { TeamPlan } from "../types";
 
 export function formatName(format: FormatId): string {
   switch (format) {
@@ -45,23 +47,35 @@ export function formatHint(format: FormatId): string {
 
 const people = (n: number) => plural(n, { one: "# person", other: "# people" });
 
-/** "6 teams of 6 to 7 people · 9 games of 14 min." */
-export function variantLine(v: Variant): string {
+/** "6 teams of 6 to 7 people · 9 games of 14 min."; with other clubs without the teams, whose number is given. */
+export function variantLine(v: Variant, named = false): string {
   const [min, max] = v.size;
   const teams = v.teams;
   const size = min === max ? people(max) : t`${min} to ${max} people`;
   const minutes = v.minutes;
-  return `${t`${teams} teams of ${size}`} · ${plural(v.games, { one: `# game of ${minutes} min`, other: `# games of ${minutes} min` })}`;
+  const games = plural(v.games, { one: `# game of ${minutes} min`, other: `# games of ${minutes} min` });
+  return named ? games : `${t`${teams} teams of ${size}`} · ${games}`;
 }
 
-export const groupLetter = (group: number) => String.fromCharCode(65 + group);
+export const groupName = (group: number): string => {
+  const letter = groupLetter(group);
+  return t`Group ${letter}`;
+};
+
+/** A team named on its own: "Team A1", where the bare "A1" would say little. */
+export function teamTitle(plan: TeamPlan, team: number): string {
+  const no = plan.names[team]!;
+  return groupCode(plan.format, team) === no ? t`Team ${no}` : no;
+}
+
+/** "Ideally 8 to 9, at most 11" */
+export function sizeLine({ from, to, max }: TeamSize): string {
+  return from === to ? t`Ideally ${to}, at most ${max}` : t`Ideally ${from} to ${to}, at most ${max}`;
+}
 
 /** Heading of the stage a game belongs to; group games of a single group have none. */
 export function stageName(g: Game, format: FormatId): string {
-  if (g.stage === "group") {
-    const letter = groupLetter(g.group ?? 0);
-    return FORMAT[format].groups > 1 ? t`Group ${letter}` : "";
-  }
+  if (g.stage === "group") return FORMAT[format].groups > 1 ? groupName(g.group ?? 0) : "";
   if (g.stage === "semi") return t`Semi-final`;
   if (g.stage === "final") return t`Final`;
   const place = g.place ?? 3;

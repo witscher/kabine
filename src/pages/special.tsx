@@ -54,6 +54,7 @@ export function SpecialEventPage({ id }: { id?: string }) {
   // What modules make of the event (a tournament), by module id; null or missing: nothing
   const moduleParts = useActiveModules().flatMap((m) => (m.newSpecialEvent ? [{ id: m.manifest.id, part: m.newSpecialEvent }] : []));
   const [extras, setExtras] = useState<Record<string, unknown>>({});
+  const formEvent = { start, end, teamIds: clubWide ? null : teamIds };
   const [blocks, setBlocks] = useState<NewBlock[]>([]);
   // Groups only have special events
   const isGroup = !!id && me.groupIds.includes(Number(id));
@@ -114,7 +115,7 @@ export function SpecialEventPage({ id }: { id?: string }) {
                 key={module}
                 value={extras[module] ?? null}
                 onChange={(next) => setExtras((x) => ({ ...x, [module]: next }))}
-                event={{ start, end }}
+                event={formEvent}
               />
             ))}
             <TextField
@@ -237,7 +238,7 @@ export function SpecialEventPage({ id }: { id?: string }) {
                   return;
                 }
                 const chosen = moduleParts.filter((m) => extras[m.id] != null);
-                const wrong = chosen.map((m) => m.part.check(extras[m.id], { start, end })).find((x) => x);
+                const wrong = chosen.map((m) => m.part.check(extras[m.id], formEvent)).find((x) => x);
                 if (wrong) {
                   toast(wrong, "error");
                   return;
@@ -263,7 +264,7 @@ export function SpecialEventPage({ id }: { id?: string }) {
                 invalidate("/events");
                 toast(t`Event created. Everyone involved has been notified.`);
                 // The event exists by now: if a module's part fails, it says so and can be done on the event page
-                for (const m of chosen) await m.part.save(event.id, extras[m.id], { start, end }).catch((err) => toast(errorMessage(err), "error"));
+                for (const m of chosen) await m.part.save(event.id, extras[m.id], formEvent).catch((err) => toast(errorMessage(err), "error"));
                 route(`/termine/${event.id}`, true);
               }}
             >

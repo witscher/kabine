@@ -11,7 +11,7 @@ import type { TournamentAtEvent } from "../types";
 import { pathOf, SetupSheet } from "./parts";
 
 export function TournamentCard({ event, data, reload }: { event: EventDetail; data: unknown; reload: () => void }) {
-  const { phase, canManage, rehearsal, today, winner } = data as TournamentAtEvent;
+  const { named, phase, canManage, rehearsal, today, winner } = data as TournamentAtEvent;
   const [open, setOpen] = useState(false);
   const { route } = useLocation();
   const changed = () => {
@@ -38,8 +38,12 @@ export function TournamentCard({ event, data, reload }: { event: EventDetail; da
       </h2>
       {phase === "setup" ? (
         <p class="small muted">
-          {!canManage
-            ? t`On the day you check in here in the app, then the teams are drawn.`
+          {named
+            ? canManage
+              ? t`Make the schedule as soon as you know the teams, also days before. Then you can print it for the guests.`
+              : t`The schedule appears here as soon as it is fixed.`
+            : !canManage
+            ? t`On the day everyone who plays checks in here in the app, then the teams are drawn.`
             : today
               ? t`Everything is ready. With the start, check-in opens for everyone.`
               : t`Everything is ready. You start the tournament on the day of the event, then check-in opens.`}
@@ -48,9 +52,14 @@ export function TournamentCard({ event, data, reload }: { event: EventDetail; da
       ) : phase === "ended" ? (
         <p>{winner ? t`Winner: ${winner}` : t`The tournament is over.`}</p>
       ) : (
-        <p class="small muted">{phase === "checkin" ? t`Check-in is open.` : t`The games are running.`}</p>
+        <p class="small muted">{phase === "checkin" ? t`Check-in is open.` : today ? t`The games are running.` : t`The schedule is fixed.`}</p>
       )}
-      {phase === "setup" && canManage && today ? (
+      {named && phase === "setup" && canManage ? (
+        <a class="btn btn-primary" href={page}>
+          <Trans>Make the schedule</Trans>
+        </a>
+      ) : null}
+      {!named && phase === "setup" && canManage && today ? (
         <Button
           variant="primary"
           block
@@ -84,7 +93,7 @@ export function TournamentCard({ event, data, reload }: { event: EventDetail; da
       ) : null}
       {running || phase === "ended" ? (
         <a class={`btn ${running ? "btn-primary" : ""}`} href={page}>
-          {running ? t`To the tournament` : t`Results and tables`}
+          {!running ? t`Results and tables` : named && !today ? t`To the schedule` : t`To the tournament`}
         </a>
       ) : null}
       {sheet}

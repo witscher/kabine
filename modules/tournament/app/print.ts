@@ -11,8 +11,9 @@ import { fullDate, joinNames, time } from "../../../src/format";
 import { handOver } from "../../../src/hand-over";
 import { A4, fitText, type Font, loadFont, Pdf, textWidth } from "../../../src/pdf";
 import type { TournamentView } from "../types";
+import { FORMAT, teamsOfGroup } from "../shared/plan";
 import { sideName, type Standing } from "./games";
-import { formatName, rulesLine, stageName } from "./words";
+import { differenceWord, formatHint, formatName, groupName, rulesLine, stageName } from "./words";
 
 const MARGIN = 42;
 const WIDTH = A4.width - 2 * MARGIN;
@@ -39,9 +40,11 @@ function header(pdf: Pdf, f: Fonts, view: TournamentView, title: string): number
   return 118;
 }
 
+const inOrder = (view: TournamentView) => [...view.games!].sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.no - b.no);
+
 function schedule(pdf: Pdf, f: Fonts, view: TournamentView, s: Standing): void {
   const format = view.plan!.format;
-  const games = [...view.games!].sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.no - b.no);
+  const games = inOrder(view);
   const several = view.setup.fields > 1;
   const stages = games.map((g) => stageName(g, format));
   const col = { time: MARGIN + 4, field: MARGIN + 52, stage: MARGIN + (several ? 92 : 52), result: A4.width - MARGIN - 78 };
@@ -91,49 +94,159 @@ function schedule(pdf: Pdf, f: Fonts, view: TournamentView, s: Standing): void {
   pdf.text(MARGIN, y + 16, rulesLine(view.setup.rules, view.sport), { font: f.text, size: 9, min: 7, colour: GREY, width: WIDTH });
 }
 
-function teams(pdf: Pdf, f: Fonts, view: TournamentView): void {
-  const names = view.plan!.names;
-  const columns = names.length > 4 ? 3 : 2;
+interface Box {
+  title: string;
+  right: string;
+  /** Coach; undefined: the boxes have no such line */
+  sub?: string;
+  lines: [text: string, right: string][];
+}
+
+/**
+ * Boxes side by side, by group. As many columns and as large as one page allows, for the wall; if not even small print
+ * fits, further pages.
+ */
+function boxes(pdf: Pdf, f: Fonts, view: TournamentView, title: string, sections: { title: string | null; boxes: Box[] }[]): void {
   const gap = 12;
-  const width = (WIDTH - gap * (columns - 1)) / columns;
-  const lists = names.map((name, no) => {
-    const all = view.entries.filter((e) => e.team === no);
-    return { name, coaches: all.filter((e) => e.coach), players: all.filter((e) => !e.coach) };
-  });
-  const rows = Array.from({ length: Math.ceil(lists.length / columns) }, (_, i) => lists.slice(i * columns, (i + 1) * columns));
-  const title = t({ message: "Teams", context: "tournament" });
-  let y = header(pdf, f, view, title) + 16;
-  const top = view.setup.coaches ? 48 : 32;
-  const tall = (row: typeof lists, k: number) => (top + Math.max(1, ...row.map((l) => l.players.length)) * 14.5 + 4) * k;
-  // As large as one page allows, for the wall; if not even small print fits, a second page
-  const room = BOTTOM - y;
-  const k = [1.4, 1.3, 1.2, 1.1, 1, 0.9].find((x) => rows.reduce((n, row) => n + tall(row, x) + gap, -gap) <= room) ?? 1;
-  for (const row of rows) {
-    const height = tall(row, k);
-    if (y + height > BOTTOM) y = header(pdf, f, view, title) + 16;
-    row.forEach((list, i) => {
-      const x = MARGIN + i * (width + gap);
-      const pad = 10;
-      const inner = width - 2 * pad;
-      const right = x + width - pad;
-      pdf.box(x, y, width, height, { stroke: 0.6, line: 0.75 });
-      pdf.box(x, y, width, 24 * k, { fill: 0.1 });
-      pdf.text(x + pad, y + 17 * k, list.name, { font: f.title, size: 14 * k, colour: 1, min: 9, width: inner - 20 * k });
-      pdf.text(right, y + 16.5 * k, String(list.players.length), { font: f.text, size: 11 * k, colour: 1, align: "right" });
-      if (view.setup.coaches) {
-        const coach = joinNames(list.coaches.map((e) => e.name));
-        pdf.text(x + pad, y + 38 * k, `${t({ message: "Coach", context: "tournament" })}: ${coach || "____________"}`, { font: f.bold, size: 10.5 * k, min: 7.5, width: inner });
-        pdf.line(x + pad, y + 44 * k, right, y + 44 * k, 0.5, RULE);
+  const heading = 24;
+  const top = sections.some((x) => x.boxes.some((b) => b.sub != null)) ? 48 : 32;
+  const start = () => header(pdf, f, view, title) + 16;
+  let y = start();
+  const most = Math.max(...sections.map((x) => x.boxes.length));
+  const rowsOf = (list: Box[], columns: number) => Array.from({ length: Math.ceil(list.length / columns) }, (_, i) => list.slice(i * columns, (i + 1) * columns));
+  const tall = (row: Box[], k: number) => (top + Math.max(1, ...row.map((b) => b.lines.length)) * 14.5 + 4) * k;
+  const widthOf = (columns: number) => (WIDTH - gap * (columns - 1)) / columns;
+  const total = (columns: number, k: number) =>
+    sections.reduce((n, x) => n + (x.title ? heading : 0) + rowsOf(x.boxes, columns).reduce((m, row) => m + tall(row, k) + gap, 0), -gap);
+  const choices = [2, 3, 4]
+    .filter((c) => c === 2 || c <= most)
+    .flatMap((columns) => [1.4, 1.3, 1.2, 1.1, 1, 0.9].filter((k) => widthOf(columns) / k >= 130).map((k) => ({ columns, k })))
+    .sort((a, b) => b.k - a.k || a.columns - b.columns);
+  const { columns, k } = choices.find((c) => total(c.columns, c.k) <= BOTTOM - y) ?? { columns: most > 2 ? 3 : 2, k: 1 };
+  const width = widthOf(columns);
+  for (const section of sections) {
+    rowsOf(section.boxes, columns).forEach((row, first) => {
+      const height = tall(row, k);
+      const head = section.title && first === 0 ? heading : 0;
+      if (y + head + height > BOTTOM) y = start();
+      if (head) {
+        pdf.text(MARGIN, y + 13, section.title!, { font: f.title, size: 16 });
+        y += head;
       }
-      list.players.forEach((e, n) => {
-        const base = y + (top + n * 14.5 + 8) * k;
-        const from = e.from ? fitText(f.text, e.from, 8.5 * k, inner * 0.42) : "";
-        pdf.text(right, base, from, { font: f.text, size: 8.5 * k, colour: GREY, align: "right" });
-        pdf.text(x + pad, base, e.name, { font: f.text, size: 11 * k, min: 8, width: inner - (from ? textWidth(f.text, from, 8.5 * k) + 6 : 0) });
+      row.forEach((b, i) => {
+        const x = MARGIN + i * (width + gap);
+        const pad = 10;
+        const inner = width - 2 * pad;
+        const right = x + width - pad;
+        pdf.box(x, y, width, height, { stroke: 0.6, line: 0.75 });
+        pdf.box(x, y, width, 24 * k, { fill: 0.1 });
+        const side = textWidth(f.text, b.right, 11 * k);
+        pdf.text(x + pad, y + 17 * k, b.title, { font: f.title, size: 14 * k, colour: 1, min: 9, width: inner - side - 8 });
+        pdf.text(right, y + 16.5 * k, b.right, { font: f.text, size: 11 * k, colour: 1, align: "right" });
+        if (b.sub != null) {
+          pdf.text(x + pad, y + 38 * k, b.sub, { font: f.bold, size: 10.5 * k, min: 7.5, width: inner });
+          pdf.line(x + pad, y + 44 * k, right, y + 44 * k, 0.5, RULE);
+        }
+        b.lines.forEach(([text, note], n) => {
+          const base = y + (top + n * 14.5 + 8) * k;
+          const small = note ? fitText(f.text, note, 8.5 * k, inner * 0.42) : "";
+          pdf.text(right, base, small, { font: f.text, size: 8.5 * k, colour: GREY, align: "right" });
+          pdf.text(x + pad, base, text, { font: f.text, size: 11 * k, min: 8, width: inner - (small ? textWidth(f.text, small, 8.5 * k) + 6 : 0) });
+        });
       });
+      y += height + gap;
     });
-    y += height + gap;
   }
+}
+
+/** Team numbers by group, with the heading of the group if there are several. */
+function byGroup(view: TournamentView): { title: string | null; teams: number[] }[] {
+  const { format, names } = view.plan!;
+  const { groups } = FORMAT[format];
+  return Array.from({ length: groups }, (_, g) => ({ title: groups > 1 ? groupName(g) : null, teams: teamsOfGroup(format, names.length, g) }));
+}
+
+const teams = (pdf: Pdf, f: Fonts, view: TournamentView) =>
+  boxes(
+    pdf,
+    f,
+    view,
+    t({ message: "Teams", context: "tournament" }),
+    byGroup(view).map((g) => ({
+      title: g.title,
+      boxes: g.teams.map((no): Box => {
+        const all = view.entries.filter((e) => e.team === no);
+        const players = all.filter((e) => !e.coach);
+        const coach = joinNames(all.filter((e) => e.coach).map((e) => e.name));
+        return {
+          title: view.plan!.names[no]!,
+          right: String(players.length),
+          ...(view.setup.coaches ? { sub: `${t({ message: "Coach", context: "tournament" })}: ${coach || "____________"}` } : {}),
+          lines: players.map((e) => [e.name, e.from ?? ""]),
+        };
+      }),
+    })),
+  );
+
+/** For guests without the app: every team finds its own games. Later rounds are only in the schedule until they are certain. */
+const gamesByTeam = (pdf: Pdf, f: Fonts, view: TournamentView, s: Standing) => {
+  const games = inOrder(view);
+  boxes(
+    pdf,
+    f,
+    view,
+    t`Games per team`,
+    byGroup(view).map((g) => ({
+      title: g.title,
+      boxes: g.teams.map((no): Box => {
+        const own = games.filter((x) => [s.who.get(x.no)?.home, s.who.get(x.no)?.guest].includes(no));
+        return {
+          title: view.plan!.names[no]!,
+          right: "",
+          lines: own.map((x) => {
+            const field = x.field;
+            return [`${time(x.startsAt)}  ${sideName(view, s, x, s.who.get(x.no)?.home === no ? "guest" : "home")}`, view.setup.fields > 1 ? t`Field ${field}` : ""];
+          }),
+        };
+      }),
+    })),
+  );
+};
+
+/** Tables as they stand; before the first result with empty cells, to fill in by hand. */
+function tables(pdf: Pdf, f: Fonts, view: TournamentView, s: Standing): void {
+  const { format, names } = view.plan!;
+  const several = FORMAT[format].groups > 1;
+  const played = view.games!.some((g) => g.stage === "group" && g.score);
+  const title = s.tables.length > 1 ? t`Tables` : t`Table`;
+  let y = header(pdf, f, view, title) + 20;
+  const lines = s.tables.reduce((n, rows) => n + rows.length, 0);
+  const row = Math.max(20, Math.min(30, (BOTTOM - y - s.tables.length * 52 - 34) / lines));
+  const cell = 56;
+  const heads = [t`Games`, differenceWord(view.sport), t`Points`, t`Place`];
+  const x0 = A4.width - MARGIN - cell * heads.length;
+  s.tables.forEach((rows, g) => {
+    if (y + 40 + rows.length * row > BOTTOM) y = header(pdf, f, view, title) + 20;
+    pdf.text(MARGIN, y + 12, several ? groupName(g) : "", { font: f.title, size: 16 });
+    heads.forEach((h, i) => pdf.text(x0 + i * cell + cell / 2, y + 12, h, { font: f.bold, size: 9, min: 6, colour: GREY, align: "center", width: cell - 4 }));
+    y += 20;
+    // Before there are results the teams stand as in the group, afterwards as in the table
+    const order = played ? rows : [...rows].sort((a, b) => a.team - b.team);
+    for (const r of order) {
+      const base = y + row / 2 + 4;
+      pdf.box(MARGIN, y, x0 - MARGIN, row, { stroke: 0.6 });
+      pdf.text(MARGIN + 8, base, names[r.team]!, { font: f.bold, size: 12, min: 8, width: x0 - MARGIN - 16 });
+      const values = played ? [r.games, r.difference > 0 ? `+${r.difference}` : r.difference, r.points, r.rank] : [];
+      heads.forEach((_, i) => {
+        pdf.box(x0 + i * cell, y, cell, row, { stroke: 0.6 });
+        if (played) pdf.text(x0 + i * cell + cell / 2, base, String(values[i]), { font: f.text, size: 12, align: "center" });
+      });
+      y += row;
+    }
+    y += 22;
+  });
+  pdf.text(MARGIN, y, formatHint(format), { font: f.text, size: 10, width: WIDTH });
+  pdf.text(MARGIN, y + 14, rulesLine(view.setup.rules, view.sport), { font: f.text, size: 9, min: 7, colour: GREY, width: WIDTH });
 }
 
 export async function tournamentPdf(view: TournamentView, s: Standing, lang: string): Promise<Uint8Array> {
@@ -141,6 +254,10 @@ export async function tournamentPdf(view: TournamentView, s: Standing, lang: str
   const f: Fonts = { title, text, bold: strong };
   const pdf = new Pdf();
   schedule(pdf, f, view, s);
+  if (view.setup.named) {
+    gamesByTeam(pdf, f, view, s);
+    tables(pdf, f, view, s);
+  }
   // The names are gone a week after the event
   if (view.entries.length) teams(pdf, f, view);
   const pages = pdf.pageCount;

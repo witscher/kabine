@@ -1,7 +1,7 @@
 // Tournament: formats, suggestions, draw, tables. Pure functions, no database.
 import { describe, expect, it } from "vitest";
 import { drawTeams, type Entrant, swapPartner, teamForLatecomer } from "../shared/draw";
-import { FORMAT, FORMATS, type FormatId, MAX_FIELDS, MAX_TEAMS, minutesBetween, planGames, plusMinutes, teamsOfGroup } from "../shared/plan";
+import { FORMAT, FORMATS, type FormatId, groupCode, groupOf, MAX_FIELDS, MAX_TEAMS, minutesBetween, planGames, plusMinutes, teamsOfGroup } from "../shared/plan";
 import { allTables, type Game, groupTable, laterGameChanged, podium, resolveGames, type Rules, type Score } from "../shared/rules";
 import { tournamentSport } from "../shared/sports";
 import { PAUSE_MINUTES, suggest, variant, variantsFor } from "../shared/suggest";
@@ -69,6 +69,15 @@ describe("Plan of the games", () => {
   });
 });
 
+describe("Names by group", () => {
+  it("A1, B1, A2 …: the letter is the group, the number counts in it; a single group has plain numbers", () => {
+    expect(Array.from({ length: 7 }, (_, i) => groupCode("groupsFinal", i))).toEqual(["A1", "B1", "A2", "B2", "A3", "B3", "A4"]);
+    expect(Array.from({ length: 6 }, (_, i) => groupCode("fourGroups", i))).toEqual(["A1", "B1", "C1", "D1", "A2", "B2"]);
+    expect(groupCode("leagueFinal", 0)).toBeNull();
+    for (let i = 0; i < 16; i++) expect(groupCode("fourGroups", i)![0]).toBe("ABCD"[groupOf("fourGroups", i)]);
+  });
+});
+
 describe("Suggestions", () => {
   const handball = tournamentSport("handball");
   const start = "2026-12-22T15:00";
@@ -82,6 +91,28 @@ describe("Suggestions", () => {
       expect(v.minutes).toBeGreaterThanOrEqual(handball.minutes.min);
       expect(v.size[0]).toBeGreaterThanOrEqual(5);
     }
+  });
+
+  it("handball: teams of 8 to 9 with enough time, up to 11 if it is short, never more", () => {
+    const best = (people: number, finishBy: string | null, fields = 2) => suggest({ people, fields, start, finishBy }, handball)[0]!;
+    for (const people of [32, 50, 68, 72, 96, 100]) {
+      const { size } = best(people, null);
+      expect(size[0], `${people}`).toBeGreaterThanOrEqual(8);
+      expect(size[1], `${people}`).toBeLessThanOrEqual(9);
+    }
+    // 96 people on two fields in two and a half hours: twelve teams would play very short games
+    const short = best(96, "2026-12-22T17:30");
+    expect(short.size[1]).toBeGreaterThan(9);
+    expect(short.size[1]).toBeLessThanOrEqual(11);
+    expect(short.minutes).toBeGreaterThan(variant({ people: 96, fields: 2, start, finishBy: "2026-12-22T17:30" }, handball, short.format, 12).minutes);
+    for (let people = 12; people <= 170; people++) for (const v of suggest({ people, fields: 1, start, finishBy: "2026-12-22T17:30" }, handball)) expect(v.size[1], `${people}`).toBeLessThanOrEqual(11);
+  });
+
+  it("the organiser's own size counts", () => {
+    const small = tournamentSport("handball", { from: 5, to: 6, max: 6 });
+    for (const v of suggest({ people: 60, fields: 3, start, finishBy: null }, small)) expect(v.size[1]).toBeLessThanOrEqual(6);
+    expect(suggest({ people: 60, fields: 3, start, finishBy: null }, small)[0]!.size[0]).toBeGreaterThanOrEqual(5);
+    expect(tournamentSport("handball").size).toEqual({ from: 8, to: 9, max: 11 });
   });
 
   it("more fields mean longer games in the same time", () => {

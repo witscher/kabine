@@ -14,10 +14,10 @@ import { conflict, forbidden, notFound } from "../../../worker/lib/http";
 import { addDays, nowLocal, todayLocal } from "../../../worker/lib/time";
 import type { NamedPerson } from "../../../shared/names";
 import type { Entrant } from "../shared/draw";
-import type { Slot } from "../shared/plan";
+import { groupCode, type Slot } from "../shared/plan";
 import { allTables, type Game, podium } from "../shared/rules";
 import { tournamentSport } from "../shared/sports";
-import type { Phase, RunningTournament, Setup, TeamPlan, TournamentAtEvent, TournamentView } from "../types";
+import type { ClubTeam, Phase, RunningTournament, Setup, TeamPlan, TournamentAtEvent, TournamentView } from "../types";
 
 /** A tournament nobody ended is over at this hour of the next morning, so nobody is stuck with it on home. */
 const OVER_AT = "04:00";
@@ -37,6 +37,9 @@ interface Row {
   rehearsal: number;
   version: number;
 }
+
+/** With other clubs: teams entered by hand, no check-in. */
+export const isNamed = (tour: Pick<Tournament, "setup"> | null): boolean => !!tour?.setup.named;
 
 export interface Tournament {
   phase: Phase;
@@ -85,14 +88,20 @@ export function loadEntries(db: D1Database, eventId: number): Promise<EntryRow[]
   );
 }
 
+/** A team named on its own: "Team A1", where the bare "A1" would say little. */
+function teamTitle(plan: TeamPlan, team: number): string {
+  const no = plan.names[team]!;
+  return groupCode(plan.format, team) === no ? t`Team ${no}` : no;
+}
+
 // Around the event --------------------------------------------------------------------------------
 
-interface ClubTeam {
+interface TeamRow {
   id: number;
   name: string;
   gender: "f" | "m" | "x";
-  code: string | null;
   rank: number | null;
+  youth: number;
 }
 
 interface AgeClass {
@@ -101,11 +110,11 @@ interface AgeClass {
   rank: number;
 }
 
-const clubTeams = (db: D1Database, versions: CacheVersions) =>
+export const clubTeams = (db: D1Database, versions: CacheVersions) =>
   fromCache(versions, "ref", "tournament-teams", () =>
-    all<ClubTeam>(
+    all<TeamRow>(
       db,
-      `SELECT t.id, t.name, t.gender, ac.code, ac.rank FROM teams t
+      `SELECT t.id, t.name, t.gender, ac.rank, t.kind = 'team' AND COALESCE(ac.is_youth, 0) = 1 AS youth FROM teams t
          LEFT JOIN age_classes ac ON ac.code = t.age_class_code AND ac.season_id = (SELECT id FROM seasons WHERE is_current = 1)
         ORDER BY t.name`,
     ),
@@ -116,7 +125,10 @@ export const ageClasses = (db: D1Database, versions: CacheVersions) =>
     all<AgeClass>(db, "SELECT code, name, rank FROM age_classes WHERE season_id = (SELECT id FROM seasons WHERE is_current = 1) ORDER BY rank"),
   );
 
-/** Someone who may play: a player of an invited team. */
+/** For the choice of who plays. */
+export const teamChoice = (teams: readonly TeamRow[]): ClubTeam[] => teams.map((tm) => ({ id: tm.id, name: tm.name, youth: tm.youth === 1 }));
+
+/** Someone who may play: a player of a team that plays. */
 interface Player extends NamedPerson {
   from: string;
   age: number | null;
@@ -143,27 +155,51 @@ export interface Scope {
   event: EventRow;
   teamIds: number[];
   canManage: boolean;
-  players: Map<number, Player>;
-  /** Coaches of the invited teams, and helpers at training who play in none of them */
-  coaches: Map<number, Player & { helper: boolean }>;
+  /** Invited teams and groups; at an event of the whole club all of them */
+  invited: TeamRow[];
+  /** Players, coaches and helpers at training of the club */
+  members: Member[];
+}
+
+interface Member {
+  team_id: number;
+  person_id: number;
+  first_name: string;
+  last_name: string | null;
+  role: string;
 }
 
 /**
- * Who may check in: the players; if every team gets a coach, also the coaches of the invited teams. They never play then,
- * even if they are players of another invited team, unless an organiser decides otherwise for them.
+ * Who may check in: the players of the invited teams that play; if every team gets a coach, also the coaches of these
+ * teams. They never play then, even if they are players of another one, unless an organiser decides otherwise for them.
  */
-export function participants(scope: Scope, setup: Pick<Setup, "coaches"> | null | undefined): Map<number, Participant> {
-  const out = new Map<number, Participant>([...scope.players].map(([id, p]) => [id, { ...p, coach: false, onlyCoach: false }]));
+export function participants(scope: Scope, setup: Pick<Setup, "coaches" | "out"> | null | undefined): Map<number, Participant> {
+  const playing = new Map(scope.invited.filter((tm) => !setup?.out?.includes(tm.id)).map((tm) => [tm.id, tm]));
+  const out = new Map<number, Participant>();
+  const someone = (m: Member, team: TeamRow) => ({ id: m.person_id, firstName: m.first_name, lastName: m.last_name, from: team.name });
+  for (const m of scope.members) {
+    const team = playing.get(m.team_id);
+    if (!team || m.role !== "player") continue;
+    // In two of the teams: the younger one, where the person belongs by age
+    const known = out.get(m.person_id);
+    if (known && (known.age ?? Infinity) <= (team.rank ?? Infinity)) continue;
+    out.set(m.person_id, { ...someone(m, team), age: team.rank, sex: team.gender === "x" ? null : team.gender, coach: false, onlyCoach: false });
+  }
   if (!setup?.coaches) return out;
-  for (const [id, { helper, ...c }] of scope.coaches) {
-    const player = out.get(id);
-    if (!player) out.set(id, { ...c, coach: true, onlyCoach: true });
-    else if (!helper) out.set(id, { ...player, coach: true });
+  // Helpers at training last: whoever plays in one of the teams plays
+  for (const role of ["coach", "helper"]) {
+    for (const m of scope.members) {
+      const team = playing.get(m.team_id);
+      if (!team || m.role !== role) continue;
+      const known = out.get(m.person_id);
+      if (!known) out.set(m.person_id, { ...someone(m, team), age: null, sex: null, coach: true, onlyCoach: true });
+      else if (role === "coach") known.coach = true;
+    }
   }
   return out;
 }
 
-/** The special event with its players, for whoever sees it; at an event of the whole club every player of the club. */
+/** The special event with its people, for whoever sees it; at an event of the whole club every player of the club. */
 export async function loadScope(db: D1Database, actor: Actor, eventId: number): Promise<Scope | null> {
   const event = await loadVisibleEvent(db, actor, eventId);
   if (!event || event.kind !== "special") return null;
@@ -175,25 +211,10 @@ export async function loadScope(db: D1Database, actor: Actor, eventId: number): 
     clubCoaches(db, actor.versions),
   ]);
   const teamIds = teamRows.map((r) => r.team_id);
-  const invited = new Map(teams.filter((tm) => event.club_wide === 1 || teamIds.includes(tm.id)).map((tm) => [tm.id, tm]));
-  const players = new Map<number, Player>();
-  for (const m of roster) {
-    const team = invited.get(m.team_id);
-    if (!team || m.is_active !== 1 || m.role !== "player") continue;
-    // In two of the teams: the younger one, where the person belongs by age
-    const known = players.get(m.person_id);
-    if (known && (known.age ?? Infinity) <= (team.rank ?? Infinity)) continue;
-    players.set(m.person_id, { id: m.person_id, firstName: m.first_name, lastName: m.last_name, from: team.name, age: team.rank, sex: team.gender === "x" ? null : team.gender });
-  }
-  const coaches: Scope["coaches"] = new Map();
-  const lead = (m: { person_id: number; team_id: number; first_name: string; last_name: string | null }, helper: boolean) => {
-    const team = invited.get(m.team_id);
-    if (team && !coaches.has(m.person_id)) coaches.set(m.person_id, { id: m.person_id, firstName: m.first_name, lastName: m.last_name, from: team.name, age: null, sex: null, helper });
-  };
-  for (const m of leaders) lead(m, false);
-  for (const m of roster) if (m.role === "helper" && m.is_active === 1) lead(m, true);
+  const invited = teams.filter((tm) => event.club_wide === 1 || teamIds.includes(tm.id));
+  const members: Member[] = [...roster.filter((m) => m.is_active === 1 && (m.role === "player" || m.role === "helper")), ...leaders.map((m) => ({ ...m, role: "coach" }))];
   // The same people who manage the event's helper duties: coaches of its teams, admins, creator, organisers
-  return { event, teamIds, canManage: mayManageDuties(actor, teamIds, managers.get(eventId)), players, coaches };
+  return { event, teamIds, canManage: mayManageDuties(actor, teamIds, managers.get(eventId)), invited, members };
 }
 
 export async function requireScope(db: D1Database, actor: Actor, eventId: number): Promise<Scope> {
@@ -223,12 +244,14 @@ export const mayRehearse = (event: EventRow, now = Date.now()): boolean => !even
 
 /**
  * Running as stored, but the event was cancelled or its night is over: ended. A rehearsal is over when the event begins,
- * as if there had been none.
+ * as if there had been none. With other clubs the schedule stands days before.
  */
 export function phaseNow(event: EventRow, tour: Tournament, now = Date.now()): Phase {
   if (tour.rehearsal) return mayRehearse(event, now) ? tour.phase : "setup";
   const running = tour.phase === "checkin" || tour.phase === "games";
-  return running && (event.cancelled_at || !isToday(event, now)) ? "ended" : tour.phase;
+  if (!running) return tour.phase;
+  const ahead = isNamed(tour) && nowLocal(now) < event.starts_at.slice(0, 10);
+  return event.cancelled_at || !(isToday(event, now) || ahead) ? "ended" : tour.phase;
 }
 
 export function defaultSetup(event: EventRow): Setup {
@@ -252,6 +275,12 @@ export function seenBy(scope: Scope, tour: Tournament): Tournament {
   return tour.rehearsal && (!scope.canManage || !mayRehearse(scope.event)) ? { ...tour, phase: "setup", plan: null, games: null } : tour;
 }
 
+/** Numbers of the teams this person or a child is in, or coaches. */
+function ownNamed(actor: Actor, tour: Tournament | null): number[] {
+  const mine = new Set([...actor.memberships, ...[...actor.childMemberships.values()].flat()].map((m) => m.teamId));
+  return (tour?.plan?.from ?? []).flatMap((from, no) => (mine.has(tour!.setup.named?.[from]?.team ?? -1) ? [no] : []));
+}
+
 export async function tournamentView(db: D1Database, actor: Actor, scope: Scope): Promise<TournamentView> {
   const { event, canManage } = scope;
   const stored = await loadTournament(db, event.id);
@@ -267,12 +296,13 @@ export async function tournamentView(db: D1Database, actor: Actor, scope: Scope)
   const phase = tour && phaseNow(event, tour);
   const people = participants(scope, tour?.setup);
   const names = viewNames([...people.values(), ...entries.map((e) => ({ id: nameId(e), firstName: e.first_name, lastName: e.last_name }))]);
-  const own = ownPlayers(actor, scope, people);
+  const named = isNamed(tour);
+  const own = named ? [] : ownPlayers(actor, scope, people);
   // Teams that may still change: nobody but the organisers sees them, so nobody tells a child a wrong one
   const drawn = canManage || !!tour?.games;
   const byPerson = new Map(entries.filter((e) => e.person_id != null).map((e) => [e.person_id!, e]));
   const no = new Set(declined.map((d) => d.person_id));
-  const open = canManage && (phase === "checkin" || phase === "games");
+  const open = canManage && !named && (phase === "checkin" || phase === "games");
   return {
     eventId: event.id,
     title: event.title ?? "",
@@ -297,6 +327,8 @@ export async function tournamentView(db: D1Database, actor: Actor, scope: Scope)
       team: drawn ? e.team : null,
     })),
     mine: own.map((id) => ({ personId: id, name: names.get(id)!, self: id === actor.personId, coach: byPerson.has(id) ? byPerson.get(id)!.coach === 1 : people.get(id)!.coach, entryId: byPerson.get(id)?.id ?? null })),
+    own: drawn ? ownNamed(actor, tour) : [],
+    teams: canManage ? teamChoice(scope.invited) : null,
     missing: open
       ? [...people.values()].filter((p) => !byPerson.has(p.id)).map((p) => ({ personId: p.id, name: names.get(p.id)!, from: p.from, coach: p.coach, declined: no.has(p.id) }))
       : null,
@@ -392,7 +424,7 @@ export async function tellTeams(env: Env, scope: Scope, tour: Tournament, exclud
   for (const p of pairs) mine.set(p.account_id, [...(mine.get(p.account_id) ?? []), p]);
   const line = (p: RecipientPair): string => {
     const no = teamOf.get(p.person_id)!;
-    const team = plan.names[no]!;
+    const team = teamTitle(plan, no);
     const name = p.first_name;
     const where = coaching.has(p.person_id)
       ? p.self
@@ -432,9 +464,10 @@ export async function tellTeams(env: Env, scope: Scope, tour: Tournament, exclud
 export const tellAll = (env: Env, eventId: number) => notifyLive(env, channel(eventId));
 
 /** Entries as the draw sees them, without the coaches. */
-export function entrants(entries: readonly EntryRow[], scope: Scope, classes: readonly AgeClass[]): (Entrant & { team: number | null })[] {
+export function entrants(entries: readonly EntryRow[], scope: Scope, setup: Setup, classes: readonly AgeClass[]): (Entrant & { team: number | null })[] {
+  const people = participants(scope, setup);
   return entries.filter((e) => !e.coach).map((e) => {
-    const player = e.person_id != null ? scope.players.get(e.person_id) : undefined;
+    const player = e.person_id != null ? people.get(e.person_id) : undefined;
     return { id: e.id, age: player?.age ?? classes.find((a) => a.code === e.age_class)?.rank ?? null, sex: player?.sex ?? null, team: e.team };
   });
 }
@@ -450,9 +483,9 @@ export const random = (): number => crypto.getRandomValues(new Uint32Array(1))[0
  */
 export async function runningFor(db: D1Database, actor: Actor, now = Date.now()): Promise<RunningTournament | null> {
   const today = todayLocal(now);
-  const rows = await all<{ event_id: number; coaches: number | null }>(
+  const rows = await all<{ event_id: number; setup: string }>(
     db,
-    `SELECT t.event_id, json_extract(t.setup, '$.coaches') AS coaches FROM tournaments t CROSS JOIN events e ON e.id = t.event_id
+    `SELECT t.event_id, t.setup FROM tournaments t CROSS JOIN events e ON e.id = t.event_id
       WHERE t.phase IN ('checkin', 'games') AND t.rehearsal = 0 AND e.cancelled_at IS NULL AND e.starts_at >= ? AND e.starts_at < ? ORDER BY e.starts_at`,
     `${addDays(today, -1)}T00:00`,
     `${addDays(today, 1)}T00:00`,
@@ -460,8 +493,9 @@ export async function runningFor(db: D1Database, actor: Actor, now = Date.now())
   for (const r of rows) {
     const scope = await loadScope(db, actor, r.event_id);
     if (!scope || !isToday(scope.event, now)) continue;
-    const own = ownPlayers(actor, scope, participants(scope, { coaches: !!r.coaches }));
+    const own = ownPlayers(actor, scope, participants(scope, JSON.parse(r.setup) as Setup));
     if (!scope.canManage) {
+      // With other clubs too: the players of the invited teams, though nobody checks in
       if (!own.length) continue;
       const out = await all<{ person_id: number }>(
         db,
@@ -487,9 +521,9 @@ export async function atEvent(db: D1Database, actor: Actor, event: EventRow, tea
   const today = isToday(event) && !event.cancelled_at;
   if (tour && (tour.rehearsal || tour.phase === "setup")) {
     const rehearsal = !canManage || !mayRehearse(event) ? null : tour.rehearsal ? "running" : "possible";
-    return { phase: "setup", canManage, rehearsal, today, winner: null };
+    return { named: isNamed(tour), phase: "setup", canManage, rehearsal: isNamed(tour) ? null : rehearsal, today, winner: null };
   }
-  return { phase: tour && phaseNow(event, tour), canManage, rehearsal: null, today, winner: winner != null ? plan!.names[winner]! : null };
+  return { named: isNamed(tour), phase: tour && phaseNow(event, tour), canManage, rehearsal: null, today, winner: winner != null ? teamTitle(plan!, winner) : null };
 }
 
 /** Hourly: names, check-ins and teams of tournaments a week ago; the results stay with the event. */

@@ -45,6 +45,29 @@
   padding-inline: 0;
 }
 
+.tour-add {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.tour-add .field {
+  flex: 1;
+  min-width: 0;
+}
+.tour-add .btn {
+  min-height: 48px;
+}
+.tour-named .list-row {
+  min-height: 44px;
+  padding-block: 0;
+}
+.tour-exchange {
+  margin-top: 16px;
+}
+.tour-group-title {
+  margin: 12px 0 0;
+}
+
 .tour-coach {
   display: flex;
   align-items: center;

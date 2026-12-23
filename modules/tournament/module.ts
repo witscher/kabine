@@ -11,7 +11,7 @@ export default defineModule({
   paths: [/^\/api\/tournament\//],
   label: () => t`Tournament`,
   description: () =>
-    t`An in-house tournament at a special event: everyone checks in on the spot, the app suggests a format that fits the people, fields and time, draws the teams and shows schedule, results and tables. While it runs, it stands on the start page.`,
+    t`A tournament at a special event. Within the club everyone checks in on the spot and the app draws the teams; with other clubs you enter the teams. The app suggests a format that fits teams, fields and time and shows schedule, results and tables, also as a PDF to print. While it runs, it stands on the start page.`,
   privacy: () => ({
     stores: t`Who was there, in which tournament team they played and who checked them in; first and last name of guests an organiser adds, with their age class. The schedule and the results contain no names.`,
     visibleTo: t`Everyone who sees the event: the invited players, their parents, coaches and organisers.`,

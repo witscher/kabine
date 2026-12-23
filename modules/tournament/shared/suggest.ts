@@ -68,20 +68,22 @@ export function variant(frame: Frame, sport: TournamentSport, format: FormatId, 
 
 /** Lower is better. The weights only have to put sensible tournaments first; the organiser sees three and picks. */
 function cost(v: Variant, sport: TournamentSport): number {
-  const size = (v.size[0] + v.size[1]) / 2;
+  const [smallest, largest] = v.size;
+  const { from, to, max } = sport.size;
   const { ideal, min } = sport.minutes;
   return (
     (v.tooLong ? 1000 : 0) +
-    Math.abs(size - sport.size.ideal) * 7 +
-    (v.size[0] < sport.size.min ? (sport.size.min - v.size[0]) * 15 : 0) +
-    (v.size[1] > sport.size.max ? (v.size[1] - sport.size.max) * 15 : 0) +
+    // Larger teams cost less than very short games: often the time in the hall is the limit
+    Math.max(0, from - smallest) * 8 +
+    Math.max(0, largest - to) * 5 +
+    Math.max(0, largest - max) * 15 +
     // Three to six games for everyone
     Math.max(0, 3 - v.minGames) * 16 +
     Math.max(0, v.minGames - 6) * 6 +
     Math.max(0, ideal - v.minutes) * (v.minutes <= min ? 4 : 3) +
     Math.max(0, v.minutes - ideal - 4) +
     // One against one is no team
-    (v.size[0] < 2 ? 40 : 0) +
+    (smallest < 2 ? 40 : 0) +
     // A tournament lives from its final
     (v.format === "league" || v.format === "double" ? 10 : 0) +
     // Groups of different size: the others play one game more
@@ -89,12 +91,16 @@ function cost(v: Variant, sport: TournamentSport): number {
   );
 }
 
-/** Numbers of teams that make sense; with few people also very small teams. */
-export function teamCounts(people: number, sport: TournamentSport): number[] {
+/**
+ * Numbers of teams that make sense, in up to three steps: teams as wanted, a few people fewer allowed; then smaller ones,
+ * still none above the maximum; then, only if there is no other way, everything (two hundred people).
+ */
+export function teamCounts(people: number, sport: TournamentSport): number[][] {
+  const { from, max } = sport.size;
   const all = Array.from({ length: MAX_TEAMS - 1 }, (_, i) => i + 2).filter((n) => n <= people);
-  const good = all.filter((n) => Math.floor(people / n) >= sport.size.min && Math.ceil(people / n) <= sport.size.max);
-  // Too few people for the usual size (or far too many): everything possible, the costs sort it out
-  return good.length ? good : all;
+  const allowed = all.filter((n) => Math.ceil(people / n) <= max);
+  const good = allowed.filter((n) => Math.floor(people / n) >= Math.ceil(from * 0.6));
+  return [good, allowed.length ? allowed : all];
 }
 
 /** Every format for a number of teams, best first. */
@@ -106,11 +112,9 @@ export function variantsFor(frame: Frame, sport: TournamentSport, teams: number)
 
 /** Up to three suggestions, best first, each a different kind of tournament. */
 export function suggest(frame: Frame, sport: TournamentSport): Variant[] {
-  const good = teamCounts(frame.people, sport);
-  const possible = Array.from({ length: MAX_TEAMS - 1 }, (_, i) => i + 2).filter((n) => n <= frame.people);
   const out: Variant[] = [];
-  // Usual team sizes first; where they give fewer than three (14 people: two teams), smaller or larger teams fill up
-  for (const counts of [good, possible]) {
+  // Where the wanted sizes give fewer than three (18 people: two teams), smaller teams fill up
+  for (const counts of teamCounts(frame.people, sport)) {
     const all = counts.flatMap((n) => variantsFor(frame, sport, n)).sort((a, b) => cost(a, sport) - cost(b, sport));
     const fitting = all.some((v) => !v.tooLong) ? all.filter((v) => !v.tooLong) : all;
     for (const v of fitting) if (out.length < 3 && !out.some((o) => o.format === v.format)) out.push(v);
