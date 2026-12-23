@@ -41,6 +41,18 @@
   font-size: 17px;
 }
 
+.tour-switch .switch-row {
+  padding-inline: 0;
+}
+
+.tour-coach {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+}
+
 .card.tour-trial {
   border: 2px dashed var(--yellow);
 }

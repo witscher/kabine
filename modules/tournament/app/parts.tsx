@@ -83,6 +83,14 @@ function SetupFields({ setup, sport, onChange, hint }: { setup: Setup; sport: st
         <TimeField label={t`Free the field by`} value={setup.finishBy ?? ""} onInput={(v) => onChange({ finishBy: v || null })} />
       </div>
       <p class="small muted">{hint}</p>
+      <div class="tour-switch">
+        <SwitchRow
+          label={t`Every team gets a coach`}
+          sub={t`Coaches of the club who check in are given a team and do not play.`}
+          checked={!!setup.coaches}
+          onChange={(coaches) => onChange({ coaches })}
+        />
+      </div>
       <details class="tour-fold">
         <summary>
           <span>

@@ -336,6 +336,10 @@ msgstr "Back to the lists"
 msgid "Others take on this duty."
 msgstr "Others take on this duty."
 
+#: modules/tournament/app/checkin.tsx
+msgid "Players of the team"
+msgstr "Players of the team"
+
 #: src/duty-manage.tsx
 #: src/pages/special.tsx
 msgid "Add shift"
@@ -973,6 +977,10 @@ msgstr "Notes"
 msgid "The school holidays of the club's region replace all previous holiday periods at the change. Afterwards they can be changed, deleted or supplemented under Administration → Holidays (e.g. carnival holidays). No trainings take place on public holidays. Source: {holidaySource}."
 msgstr "The school holidays of the club's region replace all previous holiday periods at the change. Afterwards they can be changed, deleted or supplemented under Administration → Holidays (e.g. carnival holidays). No trainings take place on public holidays. Source: {holidaySource}."
 
+#: modules/tournament/worker/domain.ts
+msgid "You coach {team}."
+msgstr "You coach {team}."
+
 #: src/pages/team.tsx
 msgid "The link signs out the previous devices, for example after losing a device."
 msgstr "The link signs out the previous devices, for example after losing a device."
@@ -983,6 +991,13 @@ msgstr "The link signs out the previous devices, for example after losing a devi
 #: modules/polls/shared/order-export.ts
 msgid "Orders"
 msgstr "Orders"
+
+#: modules/tournament/app/checkin.tsx
+#: modules/tournament/app/checkin.tsx
+#: modules/tournament/app/print.ts
+msgctxt "tournament"
+msgid "Coach"
+msgstr "Coach"
 
 #: src/pages/admin.tsx
 msgid "Holiday periods"
@@ -1202,6 +1217,10 @@ msgstr "Ended"
 msgid "wanted, to {replyTo} (replies to this mail go there)"
 msgstr "wanted, to {replyTo} (replies to this mail go there)"
 
+#: modules/tournament/app/checkin.tsx
+msgid "You are checked in as a coach"
+msgstr "You are checked in as a coach"
+
 #: src/pages/plans.tsx
 msgid "Regular plan"
 msgstr "Regular plan"
@@ -1375,6 +1394,10 @@ msgstr "On your event you see under \"Elsewhere the same day\" where your player
 msgid "I am {playerName} – set up passkey"
 msgstr "I am {playerName} – set up passkey"
 
+#: modules/tournament/app/checkin.tsx
+msgid "Check in more coaches, or choose somebody after the draw."
+msgstr "Check in more coaches, or choose somebody after the draw."
+
 #: src/pages/admin.tsx
 msgid "Create the first one with the plus sign at the top."
 msgstr "Create the first one with the plus sign at the top."
@@ -1459,6 +1482,10 @@ msgstr "Youth"
 #: src/pages/event.tsx
 msgid "Table on {tableSource}"
 msgstr "Table on {tableSource}"
+
+#: modules/tournament/app/checkin.tsx
+msgid "{name} is checked in as a coach"
+msgstr "{name} is checked in as a coach"
 
 #: src/pages/stats.tsx
 msgid "Statistics {teamName}"
@@ -2392,6 +2419,10 @@ msgstr "Additional privacy notes (optional)"
 msgid "b. {birthYear}"
 msgstr "b. {birthYear}"
 
+#: modules/tournament/worker/domain.ts
+msgid "{name} coaches {team}."
+msgstr "{name} coaches {team}."
+
 #: src/duty-blocks.tsx
 msgid "after the event"
 msgstr "after the event"
@@ -2458,6 +2489,10 @@ msgstr "{days, plural, one {# day ago} other {# days ago}}"
 #: src/pages/setup-wizard.tsx
 msgid "Skip"
 msgstr "Skip"
+
+#: modules/tournament/app/checkin.tsx
+msgid "{who} then does not play."
+msgstr "{who} then does not play."
 
 #: modules/tournament/app/index.tsx
 msgid "The tournament is running. Back to it"
@@ -2632,6 +2667,10 @@ msgstr "This request does not exist."
 msgid "Everyone an admin approved for it takes this duty, from all teams, for example youth referees for the home games of the youngest age groups. Approve people under “Approvals”; under Admin → Age groups you choose which home games get it."
 msgstr "Everyone an admin approved for it takes this duty, from all teams, for example youth referees for the home games of the youngest age groups. Approve people under “Approvals”; under Admin → Age groups you choose which home games get it."
 
+#: modules/tournament/worker/routes.ts
+msgid "Coaches do not play in this tournament."
+msgstr "Coaches do not play in this tournament."
+
 #: src/pages/admin.tsx
 #: src/pages/group.tsx
 msgid "Continue without parents?"
@@ -2785,6 +2824,12 @@ msgstr "Field content is missing"
 msgid "I don't want to receive chat messages."
 msgstr "I don't want to receive chat messages."
 
+#: modules/tournament/app/checkin.tsx
+#: modules/tournament/app/checkin.tsx
+msgctxt "tournament"
+msgid "Coaches"
+msgstr "Coaches"
+
 #: src/email.tsx
 #: src/ui.tsx
 msgid "Confirm"
@@ -2822,6 +2867,10 @@ msgstr "Update notices: Administration → Updates and maintenance shows when a 
 #: src/help-texts.ts
 msgid "This person may take the duty and sees it in the Helpers tab. Without the approval they do not see it at all. Coaches and admins can still enter anyone. For duties taken across teams, such as youth referee, the Helpers tab lists all games that still need someone."
 msgstr "This person may take the duty and sees it in the Helpers tab. Without the approval they do not see it at all. Coaches and admins can still enter anyone. For duties taken across teams, such as youth referee, the Helpers tab lists all games that still need someone."
+
+#: modules/tournament/app/checkin.tsx
+msgid "No coach yet"
+msgstr "No coach yet"
 
 #: src/special-attendance.tsx
 msgid "Your family is not coming"
@@ -2910,6 +2959,10 @@ msgstr "This team has no helper plan."
 #: src/respond.tsx
 msgid "Not this time"
 msgstr "Not this time"
+
+#: modules/tournament/app/checkin.tsx
+msgid "Coaches the team"
+msgstr "Coaches the team"
 
 #: src/pages/team.tsx
 msgid "The team is set up: whoever joins through the team link waits for your approval."
@@ -3525,6 +3578,10 @@ msgctxt "role"
 msgid "Player"
 msgstr "Player"
 
+#: modules/tournament/app/checkin.tsx
+msgid "Now coaches {now}"
+msgstr "Now coaches {now}"
+
 #: src/update.tsx
 msgid "Please reload once, then you can continue."
 msgstr "Please reload once, then you can continue."
@@ -3847,6 +3904,10 @@ msgstr "Under <0>Profile → your child</0>, tap <1>Set up access for …</1>. G
 msgid "For minors, the parents approve the picture. Until then only you and your parents see it."
 msgstr "For minors, the parents approve the picture. Until then only you and your parents see it."
 
+#: modules/tournament/app/checkin.tsx
+msgid "For example a parent. Does not play."
+msgstr "For example a parent. Does not play."
+
 #: src/duty-manage.tsx
 msgid "No one found."
 msgstr "No one found."
@@ -3920,6 +3981,10 @@ msgstr "Gms."
 #: worker/routes/events.ts
 msgid "The official result is already there. It comes from the game schedule and cannot be changed here."
 msgstr "The official result is already there. It comes from the game schedule and cannot be changed here."
+
+#: modules/tournament/app/checkin.tsx
+msgid "Coach of {name}"
+msgstr "Coach of {name}"
 
 #: src/avatar.tsx
 msgid "Move with your finger, zoom with two fingers or the slider."
@@ -4751,6 +4816,10 @@ msgstr "{what}. Assigned by {by}. If you can't make it, withdraw in the helper p
 #: worker/routes/events.ts
 msgid "Events for several teams are created by admins or the coaches of all those teams."
 msgstr "Events for several teams are created by admins or the coaches of all those teams."
+
+#: modules/tournament/app/pages.tsx
+msgid "Schedule as PDF (A4)"
+msgstr "Schedule as PDF (A4)"
 
 #: modules/duties/worker/routes.ts
 msgid "Sorry, this place has already been taken."
@@ -6501,6 +6570,7 @@ msgstr "The passkey was not created because the dialog was cancelled. Please tap
 #: modules/tournament/app/card.tsx
 #: modules/tournament/app/pages.tsx
 #: modules/tournament/app/pages.tsx
+#: modules/tournament/app/print.ts
 msgid "Trial run"
 msgstr "Trial run"
 
@@ -6871,6 +6941,10 @@ msgstr "To the helper plan: {link}"
 #: src/pages/event.tsx
 msgid "With all entries, nobody is told"
 msgstr "With all entries, nobody is told"
+
+#: modules/tournament/app/games.tsx
+msgid "You coach"
+msgstr "You coach"
 
 #: modules/duties/worker/notify.ts
 msgid "You can choose which notifications you get by push or mail in the app under Profile → Notifications."
@@ -7252,6 +7326,10 @@ msgstr "Date of birth or birth year"
 msgid "Core squad saved ({count})."
 msgstr "Core squad saved ({count})."
 
+#: modules/tournament/app/print.ts
+msgid "Schedule"
+msgstr "Schedule"
+
 #: src/pages/messages.tsx
 msgid "Messages cannot be answered. They are deleted after 90 days."
 msgstr "Messages cannot be answered. They are deleted after 90 days."
@@ -7585,6 +7663,10 @@ msgstr "{form, select, you {You are in the squad} one {{names} is in the squad} 
 msgid "You are now working as a coach."
 msgstr "You are now working as a coach."
 
+#: modules/tournament/worker/routes.ts
+msgid "Only a team without a coach can be coached by one of its players."
+msgstr "Only a team without a coach can be coached by one of its players."
+
 #: src/pages/group.tsx
 #: src/pages/help.tsx
 #: src/pages/help.tsx
@@ -7597,6 +7679,7 @@ msgid "The kind and team of a poll stay as they are."
 msgstr "The kind and team of a poll stay as they are."
 
 #: modules/tournament/app/pages.tsx
+#: modules/tournament/app/print.ts
 msgctxt "tournament"
 msgid "Teams"
 msgstr "Teams"
@@ -8147,6 +8230,10 @@ msgstr "Move event"
 #: src/pages/setup-wizard.tsx
 msgid "Has access."
 msgstr "Has access."
+
+#: modules/tournament/app/parts.tsx
+msgid "Coaches of the club who check in are given a team and do not play."
+msgstr "Coaches of the club who check in are given a team and do not play."
 
 #: worker/domain/fixtures.ts
 msgid "According to {source} from {oldDate}, {oldTime} to {date}, {time}, {location}."
@@ -8797,6 +8884,10 @@ msgstr "Columns"
 msgid "Highest difference that counts per game"
 msgstr "Highest difference that counts per game"
 
+#: modules/tournament/app/parts.tsx
+msgid "Every team gets a coach"
+msgstr "Every team gets a coach"
+
 #: modules/sms/module.ts
 msgid "Sign-in codes and helper plan reminders by text message, for people who enter a mobile number. Needs a provider account (costs per message)."
 msgstr "Sign-in codes and helper plan reminders by text message, for people who enter a mobile number. Needs a provider account (costs per message)."
@@ -8994,6 +9085,10 @@ msgstr "It's your turn for {label}: {game}, {from}–{until}. Sign up in the Hel
 #: src/pages/team.tsx
 msgid "Responses visible to everyone"
 msgstr "Responses visible to everyone"
+
+#: modules/tournament/app/pages.tsx
+msgid "Schedule and teams as PDF (A4)"
+msgstr "Schedule and teams as PDF (A4)"
 
 #: modules/tournament/app/pages.tsx
 #: src/pages/profile.tsx
@@ -9364,6 +9459,10 @@ msgstr "Format"
 #: src/respond.tsx
 msgid "<0>Help request:</0> {team} asks whether {name} can help out at this game."
 msgstr "<0>Help request:</0> {team} asks whether {name} can help out at this game."
+
+#: modules/tournament/app/checkin.tsx
+msgid "Plays instead of coaching"
+msgstr "Plays instead of coaching"
 
 #: src/faq.tsx
 msgid "Both are possible, the latest response counts. You each see who answered. What your child may do themselves (accept, decline, chat) you set under <0>Profile → your child</0>. In teams without parent involvement, usually the older ones, the child handles everything themselves."
@@ -9796,6 +9895,11 @@ msgstr "from {teams}"
 msgid "as admin · last message {when}"
 msgstr "as admin · last message {when}"
 
+#: modules/tournament/app/print.ts
+msgctxt "tournament"
+msgid "Field"
+msgstr "Field"
+
 #: src/pages/admin.tsx
 msgid "Group"
 msgstr "Group"
@@ -9875,6 +9979,10 @@ msgstr "The data names no league"
 #: modules/tournament/app/pages.tsx
 msgid "Start the tournament?"
 msgstr "Start the tournament?"
+
+#: modules/tournament/app/print.ts
+msgid "Round"
+msgstr "Round"
 
 #: worker/routes/club.ts
 msgid "Please choose one of the periods."
@@ -9963,6 +10071,7 @@ msgid "Leads"
 msgstr "Leads"
 
 #: modules/gameday/app/pages.tsx
+#: modules/tournament/app/print.ts
 msgid "Time"
 msgstr "Time"
 
@@ -10032,6 +10141,10 @@ msgstr "Something went wrong. Please try again later."
 #: src/duty-blocks.tsx
 msgid "Duration"
 msgstr "Duration"
+
+#: modules/tournament/app/checkin.tsx
+msgid "Choose the coach of {name}"
+msgstr "Choose the coach of {name}"
 
 #: src/pages/profile.tsx
 msgid "This child is not linked to your access."
@@ -10659,6 +10772,10 @@ msgstr "excused"
 msgid "No location"
 msgstr "No location"
 
+#: modules/tournament/app/checkin.tsx
+msgid "Coaches a team"
+msgstr "Coaches a team"
+
 #: modules/duties/worker/notify.ts
 msgid "{duty} is still needed for the game {game}."
 msgstr "{duty} is still needed for the game {game}."
@@ -10729,6 +10846,10 @@ msgstr "without access"
 #: src/pages/home.tsx
 msgid "{names} and you"
 msgstr "{names} and you"
+
+#: modules/tournament/app/checkin.tsx
+msgid "Choose"
+msgstr "Choose"
 
 #: src/list-import.tsx
 msgid "Or paste a table"
@@ -10830,6 +10951,10 @@ msgstr "The core squad may only contain players of this team."
 #: worker/routes/auth.ts
 msgid "This passkey is not (or no longer) registered here. Please ask your coach for a new invitation link."
 msgstr "This passkey is not (or no longer) registered here. Please ask your coach for a new invitation link."
+
+#: modules/tournament/app/checkin.tsx
+msgid "Swaps, now coaches {now}"
+msgstr "Swaps, now coaches {now}"
 
 #: src/pages/event.tsx
 #: src/pages/event.tsx
@@ -11010,6 +11135,10 @@ msgstr "Something does not work, is unclear or you have an idea? Write your feed
 msgid "The tournament has already started."
 msgstr "The tournament has already started."
 
+#: modules/tournament/app/pages.tsx
+msgid "The PDF could not be made. Please try again with a connection."
+msgstr "The PDF could not be made. Please try again with a connection."
+
 #: worker/routes/mail.ts
 msgid "Please enter the server name only, e.g. smtp.example.org."
 msgstr "Please enter the server name only, e.g. smtp.example.org."
@@ -11161,6 +11290,7 @@ msgstr "After an event coaches record attendance: present, excused or unexcused.
 msgid "Leave the end empty if there is no hurry. Teams, format and length of the games are suggested once everyone has checked in."
 msgstr "Leave the end empty if there is no hurry. Teams, format and length of the games are suggested once everyone has checked in."
 
+#: modules/tournament/worker/routes.ts
 #: modules/tournament/worker/routes.ts
 msgid "The teams are drawn already."
 msgstr "The teams are drawn already."
@@ -11515,6 +11645,7 @@ msgstr "Name or address of the place"
 #: modules/carpools/app/card.tsx
 #: modules/carpools/app/card.tsx
 #: modules/polls/app/pages.tsx
+#: modules/tournament/app/checkin.tsx
 #: modules/tournament/app/parts.tsx
 #: src/duty-blocks.tsx
 #: src/pages/profile.tsx
@@ -12124,6 +12255,10 @@ msgstr "Every player of the team takes part in every game and declines if they c
 msgid "active {days} days ago"
 msgstr "active {days} days ago"
 
+#: modules/tournament/app/checkin.tsx
+msgid "{coaches, plural, one {# coach for a team} other {# coaches for the teams}}"
+msgstr "{coaches, plural, one {# coach for a team} other {# coaches for the teams}}"
+
 #: modules/tournament/app/words.ts
 msgid "For place {place}"
 msgstr "For place {place}"
@@ -12477,6 +12612,11 @@ msgstr "Year of birth"
 #: modules/duties/app/approvals.tsx
 msgid "{name} is now approved for {duty}. The Helpers tab lists where help is needed."
 msgstr "{name} is now approved for {duty}. The Helpers tab lists where help is needed."
+
+#: modules/tournament/app/print.ts
+msgctxt "tournament"
+msgid "Game"
+msgstr "Game"
 
 #: src/pages/team.tsx
 msgid "Invitations ({waitingCount})"
@@ -13261,6 +13401,7 @@ msgstr "Delete poll?"
 #: modules/polls/app/pages.tsx
 #: modules/tournament/app/games.tsx
 #: modules/tournament/app/games.tsx
+#: modules/tournament/app/print.ts
 #: src/restore.tsx
 msgid "Result"
 msgstr "Result"
@@ -14825,6 +14966,10 @@ msgstr "Stand-ins · {helperCount}"
 msgid "{name} declined training on {when} at short notice."
 msgstr "{name} declined training on {when} at short notice."
 
+#: modules/tournament/app/checkin.tsx
+msgid "There is no other coach here. Check in somebody else as a coach first."
+msgstr "There is no other coach here. Check in somebody else as a coach first."
+
 #: modules/duties/worker/routes.ts
 msgid "Please choose at least one team that helps."
 msgstr "Please choose at least one team that helps."
@@ -14873,6 +15018,10 @@ msgstr "Equal points: what decides first?"
 #: src/pages/join.tsx
 msgid "has access already"
 msgstr "has access already"
+
+#: modules/tournament/app/checkin.tsx
+msgid "{people, plural, one {# player} other {# players}}"
+msgstr "{people, plural, one {# player} other {# players}}"
 
 #: src/pages/stats.tsx
 msgid "Sort by appearances"
@@ -15430,6 +15579,10 @@ msgstr "Taking part"
 #: src/pages/admin.tsx
 msgid "Coaches of {teamName}"
 msgstr "Coaches of {teamName}"
+
+#: modules/tournament/app/checkin.tsx
+msgid "{who} coaches {name}?"
+msgstr "{who} coaches {name}?"
 
 #: src/pages/games.tsx
 msgid "{count, plural, one {# upcoming game from {old} stays in the app, but it is no longer synced.} other {# upcoming games from {old} stay in the app, but they are no longer synced.}}"
@@ -16446,6 +16599,10 @@ msgstr "Meeting point {teams} · {what}"
 msgid "Sort by participation"
 msgstr "Sort by participation"
 
+#: modules/tournament/worker/routes.ts
+msgid "The teams of this tournament have no coaches."
+msgstr "The teams of this tournament have no coaches."
+
 #: src/pages/team.tsx
 msgid "Leaving recorded."
 msgstr "Leaving recorded."
@@ -17060,6 +17217,10 @@ msgstr "With this link you set up your access. Your login is a passkey: Face ID,
 msgid "Confirm an e-mail address in your profile first; the test mail goes there."
 msgstr "Confirm an e-mail address in your profile first; the test mail goes there."
 
+#: modules/tournament/app/print.ts
+msgid "Page {page} of {pages}"
+msgstr "Page {page} of {pages}"
+
 #: src/howto.tsx
 msgid "In Safari, tap <0>Share</0> at the bottom, then <1>Add to Home Screen</1> and <2>Add</2>. After that you start {club} from the icon on the home screen. Only then do notifications work on the iPhone."
 msgstr "In Safari, tap <0>Share</0> at the bottom, then <1>Add to Home Screen</1> and <2>Add</2>. After that you start {club} from the icon on the home screen. Only then do notifications work on the iPhone."
@@ -17565,6 +17726,10 @@ msgstr "optional"
 #: modules/duties/app/helpers.tsx
 msgid "assigned by the coach"
 msgstr "assigned by the coach"
+
+#: modules/tournament/app/checkin.tsx
+msgid "{without, plural, one {# team would have no coach.} other {# teams would have no coach.}}"
+msgstr "{without, plural, one {# team would have no coach.} other {# teams would have no coach.}}"
 
 #: src/pages/updates.tsx
 msgid "Merge it at a quiet time. With database changes the app pauses for about a minute."
@@ -18227,6 +18392,10 @@ msgstr "Unknown location."
 #: modules/polls/app/pages.tsx
 msgid "For your family"
 msgstr "For your family"
+
+#: modules/tournament/app/checkin.tsx
+msgid "Coaches a team instead of playing"
+msgstr "Coaches a team instead of playing"
 
 #: src/game-ball.tsx
 #: src/pages/event.tsx

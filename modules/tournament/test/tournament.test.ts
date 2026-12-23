@@ -150,6 +150,104 @@ describe("Trial run", () => {
   });
 });
 
+describe("Coaches", () => {
+  const withCoaches = { ...setup, coaches: true };
+  let tara: number;
+  let jo: number;
+  let joCookie: string;
+
+  beforeEach(async () => {
+    tara = (await one<{ id: number }>("SELECT id FROM persons WHERE first_name = 'Tara'")).id;
+    jo = await person("Jo", { lastName: "Pfeif" });
+    await member(jo, wd, "coach");
+    joCookie = await loginAs(jo);
+    pushes = [];
+  });
+
+  it("off: coaches of the club are not part of it", async () => {
+    await start();
+    expect((await call("/entries", { personId: jo }, joCookie)).status).toBe(404);
+    expect((await call("/guests", { firstName: "Gast", coach: true })).body.error?.code).toBe("no_coaches");
+    expect((await call("")).body.missing!.some((m) => m.coach)).toBe(false);
+  });
+
+  it("on: they check in as coaches, get a team by lot and never play; they hear whom they coach", async () => {
+    await call("/setup", withCoaches, coachCookie, "PUT");
+    await call("/start", {});
+    await checkInAll();
+    expect((await call("", undefined, joCookie)).body.mine).toMatchObject([{ self: true, coach: true, entryId: null }]);
+    const view = (await call("/entries", { personId: jo }, joCookie)).body;
+    const entry = view.entries.find((e) => e.name.startsWith("Jo"))!;
+    expect(entry).toMatchObject({ coach: true, onlyCoach: true, mine: true });
+    expect((await call(`/entries/${entry.id}`, { coach: false }, coachCookie, "PUT")).body.error?.code).toBe("only_coach");
+    await call("/guests", { firstName: "Papa", coach: true });
+    // Eight players in two teams of four, a coach each
+    const drawn = (await call("/draw", { format: "double", teams: 2, minutes: 10 })).body;
+    const of = (team: number, coach: boolean) => drawn.entries.filter((e) => e.team === team && e.coach === coach);
+    expect([of(0, false).length, of(1, false).length, of(0, true).length, of(1, true).length]).toEqual([4, 4, 1, 1]);
+    // A swap of players leaves the coaches alone
+    const after = (await call("/swap", { entryId: of(0, false)[0]!.id })).body;
+    expect(after.entries.filter((e) => e.coach).map((e) => e.team)).toEqual(drawn.entries.filter((e) => e.coach).map((e) => e.team));
+    // The coaches change places
+    const team = after.entries.find((e) => e.id === entry.id)!.team!;
+    const swapped = (await call("/coach", { team: 1 - team, entryId: entry.id })).body;
+    expect(swapped.entries.filter((e) => e.coach).map((e) => e.team).sort()).toEqual([0, 1]);
+    expect(swapped.entries.find((e) => e.id === entry.id)!.team).toBe(1 - team);
+    const player = swapped.entries.find((e) => !e.coach && e.team === 0)!;
+    expect((await call("/coach", { team: 0, entryId: player.id })).body.error?.code).toBe("has_coach");
+    expect((await call("/coach", { team: 0, entryId: player.id }, monaCookie)).status).toBe(403);
+    pushes = [];
+    await exec("INSERT INTO push_subscriptions (account_id, endpoint, p256dh, auth) SELECT id, 'https://push.example/jo', 'k', 'a' FROM accounts WHERE person_id = ?", jo);
+    await call("/confirm", {});
+    await vi.waitFor(() => expect(pushes.length).toBeGreaterThan(1));
+    expect(pushes.map((p) => p.payload.body).find((b) => b.startsWith("Du coachst"))).toMatch(new RegExp(`^Du coachst Team ${2 - team}\\. Erstes Spiel um`));
+  });
+
+  it("too few: a team without one takes one of its players or the next coach who comes", async () => {
+    await call("/setup", withCoaches, coachCookie, "PUT");
+    await call("/start", {});
+    await checkInAll();
+    const { entries } = (await call("/draw", { format: "double", teams: 2, minutes: 10 })).body;
+    const player = entries.find((e) => e.team === 1)!;
+    expect((await call("/coach", { team: 0, entryId: player.id })).body.error?.code).toBe("has_coach");
+    const taken = (await call("/coach", { team: 1, entryId: player.id })).body.entries.find((e) => e.id === player.id)!;
+    expect(taken).toMatchObject({ team: 1, coach: true, onlyCoach: false });
+    // Jo comes late: to the team that has none
+    expect((await call("/entries", { personId: jo })).body.entries.find((e) => e.name.startsWith("Jo"))).toMatchObject({ team: 0, coach: true });
+  });
+
+  it("who plays in one team and coaches another coaches, unless an organiser says otherwise; switched off everyone plays", async () => {
+    const other = await team("wE", "wE");
+    await member(kids[0]!, other, "coach");
+    await exec("INSERT INTO event_teams (event_id, team_id) VALUES (?, ?)", id, other);
+    await call("/setup", withCoaches, coachCookie, "PUT");
+    await call("/start", {});
+    const kim = (await call("/entries", { personId: kids[0] })).body.entries[0]!;
+    expect(kim).toMatchObject({ coach: true, onlyCoach: false });
+    expect((await call(`/entries/${kim.id}`, { coach: false }, coachCookie, "PUT")).body.entries[0]).toMatchObject({ coach: false });
+    await call(`/entries/${kim.id}`, { coach: true }, coachCookie, "PUT");
+    expect((await call(`/entries/${kim.id}`, { coach: false }, monaCookie, "PUT")).status).toBe(403);
+    await call("/entries", { personId: tara });
+    for (const personId of kids.slice(1)) await call("/entries", { personId });
+    await call("/draw", { format: "double", teams: 2, minutes: 10 });
+    const off = (await call("/setup", setup, coachCookie, "PUT")).body;
+    expect(off.plan).toBeNull();
+    expect(off.entries).toHaveLength(8);
+    expect(off.entries.every((e) => !e.coach && e.team == null)).toBe(true);
+    // And on again: whoever coaches in the club coaches here
+    expect((await call("/setup", withCoaches, coachCookie, "PUT")).body.entries.filter((e) => e.coach).map((e) => e.id)).toEqual([kim.id]);
+  });
+
+  it("a trial run with everyone at once has the coaches too", async () => {
+    id = await special(3);
+    await call("/setup", withCoaches, coachCookie, "PUT");
+    await call("/rehearse", {});
+    const { entries } = (await call("/entries/all", {})).body;
+    expect(entries.filter((e) => e.coach)).toHaveLength(2);
+    expect(entries).toHaveLength(10);
+  });
+});
+
 describe("Set up and start", () => {
   it("off: nothing answers; on: organisers set it up, others see nothing before", async () => {
     await saveClub(env.DB, { modules: { ...DEFAULT_MODULES, tournament: false } });
@@ -409,5 +507,14 @@ describe("Upgrade", () => {
     await exec("INSERT INTO tournaments (event_id, phase, setup) SELECT id, 'games', '{}' FROM events");
     await migrateRest();
     expect(await one("SELECT phase, rehearsal FROM tournaments")).toEqual({ phase: "games", rehearsal: 0 });
+  });
+
+  it("whoever was there before the coaches plays", async () => {
+    await upgradeFrom("202612261200_tournament_coaches.sql");
+    await exec("INSERT INTO events (kind, title, starts_at) VALUES ('special', 'Sommerfest', '2026-07-01T15:00')");
+    await exec("INSERT INTO tournaments (event_id, phase, setup) SELECT id, 'games', '{}' FROM events");
+    await exec("INSERT INTO tournament_entries (event_id, guest_first, team) SELECT id, 'Gustav', 1 FROM events");
+    await migrateRest();
+    expect(await one("SELECT guest_first, team, coach FROM tournament_entries")).toEqual({ guest_first: "Gustav", team: 1, coach: 0 });
   });
 });

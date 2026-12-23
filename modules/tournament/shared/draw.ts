@@ -57,6 +57,19 @@ export function drawTeams(people: readonly Entrant[], teams: number, random: Ran
   }
 }
 
+/** Coaches by lot: one per team, further ones again in turn. With too few some teams have none. */
+export function drawCoaches(ids: readonly number[], teams: number, random: Random): Map<number, number> {
+  const seats = shuffled(Array.from({ length: teams }, (_, i) => i), random);
+  return new Map(shuffled(ids, random).map((id, i) => [id, seats[i % teams]!]));
+}
+
+/** A coach who comes later: to a team with the fewest coaches. */
+export function teamForCoach(taken: readonly number[], teams: number, random: Random): number {
+  const counts = Array.from({ length: teams }, (_, i) => taken.filter((x) => x === i).length);
+  const least = Math.min(...counts);
+  return pick(counts.flatMap((n, i) => (n === least ? [i] : [])), random);
+}
+
 /** Someone who comes later: into a smallest team, of those where the age class, then girls or boys are fewest. Nobody else moves. */
 export function teamForLatecomer(who: Entrant, people: readonly (Entrant & { team: number })[], teams: number, random: Random): number {
   const count = (team: number, fits: (p: Entrant) => boolean) => people.filter((p) => p.team === team && fits(p)).length;

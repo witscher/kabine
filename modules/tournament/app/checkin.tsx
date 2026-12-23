@@ -4,8 +4,8 @@ import { Trans } from "@lingui/react/macro";
 import { useState } from "preact/hooks";
 import { api } from "../../../src/api";
 import { Icon } from "../../../src/icons";
-import { nowLocal, time } from "../../../src/format";
-import { Button, Field, Notice, Sheet, TextField, toast } from "../../../src/ui";
+import { joinNames, nowLocal, time } from "../../../src/format";
+import { Button, confirmDialog, Field, Notice, Sheet, SwitchRow, TextField, toast } from "../../../src/ui";
 import { type FormatId, MAX_TEAMS } from "../shared/plan";
 import { tournamentSport } from "../shared/sports";
 import { type Frame, firstGame, suggest, type Variant, variant, variantsFor } from "../shared/suggest";
@@ -30,7 +30,9 @@ export function OwnCheckIn({ view, act }: { view: TournamentView; act: Act }) {
         ) : (
           <div key={m.personId} class="tour-here">
             <Icon name="check" size={22} stroke={3} />
-            <strong>{m.self ? t`You are checked in` : t`${name} is checked in`}</strong>
+            <strong>
+              {m.coach ? (m.self ? t`You are checked in as a coach` : t`${name} is checked in as a coach`) : m.self ? t`You are checked in` : t`${name} is checked in`}
+            </strong>
             <Button size="sm" variant="ghost" onClick={() => act(api.del(`${path}/entries/${m.entryId}`))}>
               <Trans>Undo</Trans>
             </Button>
@@ -50,7 +52,8 @@ export function OwnCheckIn({ view, act }: { view: TournamentView; act: Act }) {
 export function WhoIsThere({ view, act }: { view: TournamentView; act: Act }) {
   const [out, setOut] = useState<Entry | null>(null);
   const groups = new Map<string, Entry[]>();
-  for (const e of view.entries) {
+  const coaches = view.entries.filter((e) => e.coach);
+  for (const e of view.entries.filter((x) => !x.coach)) {
     const key = e.from ?? t`Guests`;
     groups.set(key, [...(groups.get(key) ?? []), e]);
   }
@@ -66,7 +69,7 @@ export function WhoIsThere({ view, act }: { view: TournamentView; act: Act }) {
           <Trans>Nobody yet.</Trans>
         </p>
       )}
-      {[...groups].sort(([a], [b]) => a.localeCompare(b)).map(([from, list]) => (
+      {[...(coaches.length ? [[t({ message: "Coaches", context: "tournament" }), coaches] as const] : []), ...[...groups].sort(([a], [b]) => a.localeCompare(b))].map(([from, list]) => (
         <div key={from} class="tour-group">
           <span class="small muted">
             {from} · {list.length}
@@ -88,6 +91,17 @@ export function WhoIsThere({ view, act }: { view: TournamentView; act: Act }) {
       ))}
       {out ? (
         <Sheet open onClose={() => setOut(null)} title={name}>
+          {view.setup.coaches && !out.onlyCoach ? (
+            <Button
+              block
+              onClick={async () => {
+                await act(api.put(`${pathOf(view.eventId)}/entries/${out.id}`, { coach: !out.coach }));
+                setOut(null);
+              }}
+            >
+              {out.coach ? t`Plays instead of coaching` : t`Coaches a team instead of playing`}
+            </Button>
+          ) : null}
           <Button
             block
             variant="danger"
@@ -107,7 +121,7 @@ export function WhoIsThere({ view, act }: { view: TournamentView; act: Act }) {
 /** Organisers: check in someone without a phone, or a guest. Stays open, because one rarely comes alone. */
 export function AddPeopleSheet({ view, act, onClose }: { view: TournamentView; act: Act; onClose: () => void }) {
   const [search, setSearch] = useState("");
-  const [guest, setGuest] = useState<{ firstName: string; lastName: string; ageClass: string } | null>(null);
+  const [guest, setGuest] = useState<{ firstName: string; lastName: string; ageClass: string; coach: boolean } | null>(null);
   const path = pathOf(view.eventId);
   const words = search.trim().toLocaleLowerCase();
   const list = (view.missing ?? []).filter((m) => !words || m.name.toLocaleLowerCase().includes(words) || m.from?.toLocaleLowerCase() === words);
@@ -120,7 +134,7 @@ export function AddPeopleSheet({ view, act, onClose }: { view: TournamentView; a
           onSubmit={(e) => {
             e.preventDefault();
             if (!name) return;
-            void act(api.post(`${path}/guests`, { firstName: name, lastName: guest.lastName.trim() || null, ageClass: guest.ageClass || null })).then(() => {
+            void act(api.post(`${path}/guests`, { firstName: name, lastName: guest.lastName.trim() || null, ageClass: guest.ageClass || null, coach: guest.coach })).then(() => {
               toast(t`${name} is in.`);
               setGuest(null);
             });
@@ -128,18 +142,23 @@ export function AddPeopleSheet({ view, act, onClose }: { view: TournamentView; a
         >
           <TextField label={t`First name`} value={guest.firstName} maxLength={40} required onInput={(firstName) => setGuest({ ...guest, firstName })} />
           <TextField label={t`Last name (optional)`} value={guest.lastName} maxLength={40} onInput={(lastName) => setGuest({ ...guest, lastName })} />
-          <Field label={t`Age class (optional)`} hint={t`So the ages are spread evenly over the teams.`}>
-            {(id) => (
-              <select id={id} class="input" value={guest.ageClass} onChange={(e) => setGuest({ ...guest, ageClass: (e.target as HTMLSelectElement).value })}>
-                <option value="">{t`Not known`}</option>
-                {(view.ageClasses ?? []).map((a) => (
-                  <option key={a.code} value={a.code}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
+          {view.setup.coaches ? (
+            <SwitchRow label={t`Coaches a team`} sub={t`For example a parent. Does not play.`} checked={guest.coach} onChange={(coach) => setGuest({ ...guest, coach })} />
+          ) : null}
+          {guest.coach ? null : (
+            <Field label={t`Age class (optional)`} hint={t`So the ages are spread evenly over the teams.`}>
+              {(id) => (
+                <select id={id} class="input" value={guest.ageClass} onChange={(e) => setGuest({ ...guest, ageClass: (e.target as HTMLSelectElement).value })}>
+                  <option value="">{t`Not known`}</option>
+                  {(view.ageClasses ?? []).map((a) => (
+                    <option key={a.code} value={a.code}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          )}
           <Button type="submit" variant="primary" block disabled={!name}>
             <Trans>Add</Trans>
           </Button>
@@ -151,7 +170,7 @@ export function AddPeopleSheet({ view, act, onClose }: { view: TournamentView; a
     <Sheet open onClose={onClose} title={t`Check in others`}>
       <div class="stack">
         <TextField label={t`Search by name`} value={search} onInput={setSearch} autoComplete="off" />
-        <Button icon="plus" onClick={() => setGuest({ firstName: search.trim(), lastName: "", ageClass: "" })}>
+        <Button icon="plus" onClick={() => setGuest({ firstName: search.trim(), lastName: "", ageClass: "", coach: false })}>
           <Trans>Guest who is not in the app</Trans>
         </Button>
         {list.length ? (
@@ -162,7 +181,7 @@ export function AddPeopleSheet({ view, act, onClose }: { view: TournamentView; a
                 <li key={m.personId} class="list-row">
                   <span class="main">
                     <span class="title">{name}</span>
-                    <span class="sub">{[m.from, m.declined ? t`has declined` : null].filter(Boolean).join(" · ")}</span>
+                    <span class="sub">{[m.from, m.coach ? t({ message: "Coach", context: "tournament" }) : null, m.declined ? t`has declined` : null].filter(Boolean).join(" · ")}</span>
                   </span>
                   <Button size="sm" aria-label={t`Check in ${name}`} onClick={() => act(api.post(`${path}/entries`, { personId: m.personId }))}>
                     <Trans>Is here</Trans>
@@ -183,7 +202,8 @@ export function AddPeopleSheet({ view, act, onClose }: { view: TournamentView; a
 export function DrawSheet({ view, act, onClose }: { view: TournamentView; act: Act; onClose: () => void }) {
   const { setup, plan } = view;
   const sport = tournamentSport(view.sport);
-  const people = view.entries.length;
+  const people = view.entries.filter((e) => !e.coach).length;
+  const coaches = view.entries.length - people;
   const date = view.startsAt.slice(0, 10);
   const frame: Frame = { people, fields: setup.fields, start: firstGame(date, setup.start, nowLocal()), finishBy: setup.finishBy && `${date}T${setup.finishBy}` };
   const first = suggest(frame, sport);
@@ -196,10 +216,13 @@ export function DrawSheet({ view, act, onClose }: { view: TournamentView; act: A
   const shown = (v: Variant) => (v === chosen && minutes != null ? variant(frame, sport, v.format, v.teams, minutes) : v);
   const picked = shown(chosen);
   const finishBy = setup.finishBy ?? "";
+  const without = setup.coaches ? Math.max(0, picked.teams - coaches) : 0;
   return (
     <Sheet open onClose={onClose} title={plan ? t`Draw again` : t`Draw the teams`}>
       <div class="stack">
-        <p class="small muted">{plural(people, { one: "# person is there.", other: "# people are there." })} {teams == null ? t`This fits:` : t`This is possible with this number of teams:`}</p>
+        <p class="small muted">{setup.coaches
+            ? `${plural(people, { one: "# player", other: "# players" })}, ${plural(coaches, { one: "# coach for a team", other: "# coaches for the teams" })}.`
+            : plural(people, { one: "# person is there.", other: "# people are there." })} {teams == null ? t`This fits:` : t`This is possible with this number of teams:`}</p>
         <div class="stack-sm" role="radiogroup" aria-label={t`Format`}>
           {list.map((item) => {
             const v = shown(item);
@@ -248,6 +271,11 @@ export function DrawSheet({ view, act, onClose }: { view: TournamentView; act: A
             <Stepper label={t`Length of a game`} value={picked.minutes} min={3} max={60} unit={t`min`} onChange={setMinutes} />
           </div>
         </details>
+        {without ? (
+          <Notice>
+            {plural(without, { one: "# team would have no coach.", other: "# teams would have no coach." })} <Trans>Check in more coaches, or choose somebody after the draw.</Trans>
+          </Notice>
+        ) : null}
         <Button
           variant="primary"
           block
@@ -298,14 +326,68 @@ export function Draft({ view, act, onRedraw }: { view: TournamentView; act: Act;
   );
 }
 
+/** Another coach for a team: one of another team, who swaps, or without one here a player of the team. */
+function CoachSheet({ view, act, team, onClose }: { view: TournamentView; act: Act; team: number; onClose: () => void }) {
+  const names = view.plan!.names;
+  const name = names[team]!;
+  const has = view.entries.some((e) => e.coach && e.team === team);
+  const choose = async (e: Entry) => {
+    const who = e.name;
+    if (!e.coach) {
+      const ok = await confirmDialog({ title: t`${who} coaches ${name}?`, message: t`${who} then does not play.`, confirmLabel: t`Coaches the team` });
+      if (!ok) return;
+    }
+    await act(api.post(`${pathOf(view.eventId)}/coach`, { team, entryId: e.id }));
+    onClose();
+  };
+  const list = (title: string, people: Entry[], sub: (e: Entry) => string) =>
+    people.length ? (
+      <div class="stack-sm">
+        <span class="field-label">{title}</span>
+        <ul class="list tour-list">
+          {people.map((e) => (
+            <li key={e.id}>
+              <button type="button" class="list-row" onClick={() => void choose(e)}>
+                <span class="main">
+                  <span class="title">{e.name}</span>
+                  <span class="sub">{sub(e)}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ) : null;
+  const others = view.entries.filter((e) => e.coach && e.team !== team);
+  return (
+    <Sheet open onClose={onClose} title={t`Coach of ${name}`}>
+      <div class="stack">
+        {list(t({ message: "Coaches", context: "tournament" }), others, (e) => {
+          const now = e.team != null ? names[e.team]! : "";
+          return has ? t`Swaps, now coaches ${now}` : t`Now coaches ${now}`;
+        })}
+        {has ? null : list(t`Players of the team`, view.entries.filter((e) => !e.coach && e.team === team), (e) => e.from ?? "")}
+        {has && !others.length ? (
+          <p class="small muted">
+            <Trans>There is no other coach here. Check in somebody else as a coach first.</Trans>
+          </p>
+        ) : null}
+      </div>
+    </Sheet>
+  );
+}
+
 /** All teams with their people; own ones marked. Organisers rename a team with a tap on its name. */
 export function TeamCards({ view, act, onTap }: { view: TournamentView; act: Act; onTap?: (e: Entry) => unknown }) {
   const [rename, setRename] = useState<{ no: number; name: string } | null>(null);
+  const [coachOf, setCoachOf] = useState<number | null>(null);
   const names = view.plan!.names;
+  const mayChoose = view.canManage && view.phase !== "ended";
   return (
     <>
       {names.map((name, no) => {
-        const list = view.entries.filter((e) => e.team === no);
+        const list = view.entries.filter((e) => e.team === no && !e.coach);
+        const coaches = view.entries.filter((e) => e.team === no && e.coach);
         return (
           <section key={no} class="card card-pad stack-sm" aria-label={name}>
             <div class="tour-team-head">
@@ -317,6 +399,24 @@ export function TeamCards({ view, act, onTap }: { view: TournamentView; act: Act
                 </button>
               ) : null}
             </div>
+            {view.setup.coaches ? (
+              <div class="tour-coach">
+                <span class={`small ${coaches.length ? "" : "tour-late"}`}>
+                  {coaches.length ? (
+                    <>
+                      {t({ message: "Coach", context: "tournament" })}: <strong>{joinNames(coaches.map((e) => e.name))}</strong>
+                    </>
+                  ) : (
+                    <Trans>No coach yet</Trans>
+                  )}
+                </span>
+                {mayChoose ? (
+                  <Button size="sm" variant="ghost" aria-label={t`Choose the coach of ${name}`} onClick={() => setCoachOf(no)}>
+                    {coaches.length ? t`Change` : t`Choose`}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
             <div class="chips">
               {list.map((e) => {
                 const text = (
@@ -339,6 +439,7 @@ export function TeamCards({ view, act, onTap }: { view: TournamentView; act: Act
           </section>
         );
       })}
+      {coachOf != null ? <CoachSheet view={view} act={act} team={coachOf} onClose={() => setCoachOf(null)} /> : null}
       {rename ? (
         <Sheet open onClose={() => setRename(null)} title={t`Name of the team`}>
           <form

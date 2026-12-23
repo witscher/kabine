@@ -2,6 +2,7 @@
 // Independent of the other files: its own invented people, team and sessions, written straight into the local database.
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
 
 test.describe.configure({ mode: "serial" });
@@ -12,7 +13,7 @@ const MOTHER = 903;
 const FIRST_KID = 910;
 const TEAM = 91;
 const EVENT = 9101;
-const KIDS = ["Alma", "Bela", "Carlo", "Dana", "Emil", "Fina", "Gero", "Hedi", "Ilja", "Jule", "Kira", "Levi", "Mats", "Nora", "Ole", "Paula", "Quirin", "Ronja", "Sina", "Till", "Uma", "Vito", "Wanda", "Yara"];
+const KIDS = ["Alma", "Bela", "Carlo", "Dana", "Emil", "Fina", "Gero", "Hedi", "Ilja", "Jule", "Kira", "Levi", "Mats", "Yağmur", "Ole", "Paula", "Quirin", "Ronja", "Sina", "Till", "Uma", "Vito", "Wanda", "Yara"];
 
 function sql(command: string) {
   execFileSync("npx", ["wrangler", "d1", "execute", "DB", "--local", "--persist-to", ".wrangler/e2e-state", "--command", command], {
@@ -128,14 +129,42 @@ test("Probelauf vor dem Termin: Trainer spielt alles durch, die Mutter merkt nic
   await page.getByRole("button", { name: /^Einstellungen ändern/ }).click();
   const setup = page.getByRole("dialog", { name: "Turnier einrichten" });
   await setup.getByRole("group", { name: "Spielfelder" }).getByRole("button", { name: "Mehr" }).click();
+  await setup.getByRole("switch", { name: /Jedes Team bekommt einen Coach/ }).click();
+  await shot(page, "0-trial-setup");
   await setup.getByRole("button", { name: "Speichern" }).click();
   await expect(setup).toHaveCount(0);
+  // Now the coach takes part as well
+  await page.getByRole("button", { name: "Alle Eingeladenen einchecken" }).click();
+  await expect(page.getByText("Du bist als Coach eingecheckt")).toBeVisible();
+  await page.getByRole("button", { name: /^Yara/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Coacht ein Team, statt mitzuspielen" }).click();
+  await expect(page.getByText("Coaches · 2")).toBeVisible();
+  await shot(page, "0-trial-coaches");
   await page.getByRole("button", { name: "Teams auslosen" }).click();
-  await page.getByRole("dialog", { name: "Teams auslosen" }).getByRole("button", { name: "Teams auslosen" }).click();
+  const draw = page.getByRole("dialog", { name: "Teams auslosen" });
+  await expect(draw.getByText(/hätten? keinen Coach/)).toBeVisible();
+  await shot(page, "0-trial-draw");
+  await draw.getByRole("button", { name: "Teams auslosen" }).click();
+  // A team without a coach gets one of its players
+  const without = page.locator("section.card", { hasText: "Noch kein Coach" });
+  await expect(without.first()).toBeVisible();
+  const open = await without.count();
+  await shot(page, "0-trial-draft");
+  await without.first().getByRole("button", { name: /^Coach von .* bestimmen$/ }).click();
+  await shot(page, "0-trial-choose");
+  await page.getByRole("dialog", { name: /^Coach von / }).getByRole("list").last().getByRole("button").first().click();
+  await page.getByRole("dialog", { name: /coacht/ }).getByRole("button", { name: "Coacht das Team" }).click();
+  await expect(without).toHaveCount(open - 1);
   await page.getByRole("button", { name: "Spielplan erstellen" }).click();
   await expect(page.getByRole("group", { name: "Ansicht" })).toBeVisible();
   await expect(banner).toBeVisible();
   await shot(page, "0-trial-games");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Spielplan und Teams als PDF (A4)" }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^Osterturnier-\d{4}-\d\d-\d\d\.pdf$/);
+  const pdf = readFileSync(await download.path());
+  if (process.env.E2E_SHOTS) await download.saveAs(`${process.env.E2E_SHOTS}/tournament.pdf`);
+  expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(pdf.toString("latin1")).toContain("/Type /Pages /Count 2");
 
   // For the mother it has not started, and home shows her the events
   await mother.page.goto("/");

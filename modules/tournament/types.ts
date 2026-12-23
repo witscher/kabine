@@ -9,6 +9,8 @@ export interface Setup {
   start: string;
   /** HH:MM, the field must be free by then; null: open end */
   finishBy: string | null;
+  /** Every team gets a coach: coaches of the club who check in are given a team instead of playing. Missing: no */
+  coaches?: boolean;
   rules: Rules;
 }
 
@@ -33,6 +35,10 @@ export interface Entry {
   guest: boolean;
   /** The person themselves or a child of theirs */
   mine: boolean;
+  /** Coaches a team, does not play */
+  coach: boolean;
+  /** A coach of the club who is no player: cannot be made one */
+  onlyCoach: boolean;
   /** Number of the tournament team; null: none yet (before the confirmation only organisers see it) */
   team: number | null;
 }
@@ -57,9 +63,9 @@ export interface TournamentView {
   games: Game[] | null;
   entries: Entry[];
   /** Oneself and the children who may play, checked in or not */
-  mine: { personId: number; name: string; self: boolean; entryId: number | null }[];
+  mine: { personId: number; name: string; self: boolean; coach: boolean; entryId: number | null }[];
   /** Organisers: who could still be checked in */
-  missing: { personId: number; name: string; from: string | null; declined: boolean }[] | null;
+  missing: { personId: number; name: string; from: string | null; coach: boolean; declined: boolean }[] | null;
   /** Organisers: age classes for guests */
   ageClasses: { code: string; name: string }[] | null;
 }

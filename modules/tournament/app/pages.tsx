@@ -11,7 +11,7 @@ import { invalidate, useQuery } from "../../../src/store";
 import { Button, confirmDialog, Empty, ErrorBox, Segmented, Sheet, Spinner, toast, useDocumentTitle } from "../../../src/ui";
 import type { RunningTournament, TournamentView } from "../types";
 import { type Act, AddPeopleSheet, Draft, DrawSheet, OwnCheckIn, TeamCards, WhoIsThere } from "./checkin";
-import { OwnTeam, Schedule, standing, Tables, Winner } from "./games";
+import { OwnTeam, Schedule, type Standing, standing, Tables, Winner } from "./games";
 import { pathOf, SetupSheet, Stepper } from "./parts";
 import { formatName, rulesLine } from "./words";
 
@@ -24,6 +24,16 @@ export function TournamentPage({ id }: { id: string }) {
 
 export function TournamentHome({ data, toEvents }: { data: unknown; toEvents: () => void }) {
   return <Tournament eventId={(data as RunningTournament).eventId} toEvents={toEvents} />;
+}
+
+/** The code and the fonts for it load only now. */
+async function printOut(view: TournamentView, s: Standing): Promise<void> {
+  try {
+    const { printTournament } = await import("./print");
+    await printTournament(view, s, document.documentElement.lang || "de");
+  } catch {
+    toast(t`The PDF could not be made. Please try again with a connection.`, "error");
+  }
 }
 
 type Tab = "games" | "table" | "teams";
@@ -54,6 +64,7 @@ function Tournament({ eventId, toEvents }: { eventId: number; toEvents?: () => v
   const quiet: Act = (request) => act(request).catch(() => undefined);
 
   const count = view?.entries.length ?? 0;
+  const players = view?.entries.filter((e) => !e.coach).length ?? 0;
   const here = plural(count, { one: "# person is there", other: "# people are there" });
   const sub = !view
     ? ""
@@ -121,7 +132,7 @@ function Tournament({ eventId, toEvents }: { eventId: number; toEvents?: () => v
                 <Button icon="plus" onClick={() => setOpen("people")}>
                   <Trans>Check in others</Trans>
                 </Button>
-                <Button variant="primary" disabled={count < 2} onClick={() => setOpen("draw")}>
+                <Button variant="primary" disabled={players < 2} onClick={() => setOpen("draw")}>
                   <Trans>Draw the teams</Trans>
                 </Button>
               </div>
@@ -146,6 +157,11 @@ function Tournament({ eventId, toEvents }: { eventId: number; toEvents?: () => v
                 { value: "teams", label: t({ message: "Teams", context: "tournament" }) },
               ]}
             />
+            {canManage ? (
+              <Button size="sm" onClick={() => printOut(view, s)}>
+                {view.entries.length ? t`Schedule and teams as PDF (A4)` : t`Schedule as PDF (A4)`}
+              </Button>
+            ) : null}
             {tab === "games" ? (
               <Schedule view={{ ...view, canManage: canManage && view.phase === "games" }} s={s} act={quiet} />
             ) : tab === "table" ? (

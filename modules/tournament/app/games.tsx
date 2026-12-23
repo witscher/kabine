@@ -27,7 +27,7 @@ export function standing(view: TournamentView): Standing {
 
 const ownTeams = (view: TournamentView) => [...new Set(view.entries.filter((e) => e.mine && e.team != null).map((e) => e.team!))];
 
-function sideName(view: TournamentView, s: Standing, g: Game, side: "home" | "guest"): string {
+export function sideName(view: TournamentView, s: Standing, g: Game, side: "home" | "guest"): string {
   const team = s.who.get(g.no)?.[side];
   return team != null ? view.plan!.names[team]! : slotName(g[side], view.games!, view.plan!.format);
 }
@@ -54,15 +54,16 @@ export function OwnTeam({ view, s }: { view: TournamentView; s: Standing }) {
       {ownTeams(view).map((team) => {
         const name = view.plan!.names[team]!;
         const mine = view.entries.filter((e) => e.mine && e.team === team);
-        const self = mine.some((e) => e.id === view.mine.find((m) => m.self)?.entryId);
-        const others = joinNames(mine.filter((e) => e.id !== view.mine.find((m) => m.self)?.entryId).map((e) => e.name));
+        const own = view.mine.find((m) => m.self)?.entryId;
+        const self = mine.find((e) => e.id === own);
+        const others = joinNames(mine.filter((e) => e.id !== own).map((e) => e.name));
         const next = view.games!.find((g) => !g.score && [s.who.get(g.no)?.home, s.who.get(g.no)?.guest].includes(team));
         const opponent = next ? sideName(view, s, next, s.who.get(next.no)?.home === team ? "guest" : "home") : "";
         const at = next ? time(next.startsAt) : "";
         const field = next?.field ?? 1;
         return (
           <section key={team} class="card dark card-pad stack-sm tour-own" aria-label={name}>
-            <span class="kicker">{self ? (others ? t`You and ${others}` : t`Your team`) : others}</span>
+            <span class="kicker">{self?.coach ? [t`You coach`, others].filter(Boolean).join(" · ") : self ? (others ? t`You and ${others}` : t`Your team`) : others}</span>
             <strong class="tour-own-name">{name}</strong>
             {view.phase === "games" && (next || !s.first.length) ? (
               <span>{next ? (several ? t`Next game at ${at} on field ${field} against ${opponent}` : t`Next game at ${at} against ${opponent}`) : t`No further game is certain at the moment.`}</span>

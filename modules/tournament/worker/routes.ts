@@ -10,7 +10,7 @@ import { liveHubStub } from "../../../worker/duties/hub";
 import { all, list, run } from "../../../worker/lib/db";
 import { badRequest, conflict, forbidden, lineText, notFound, parse, readJson, upgradeHeaders } from "../../../worker/lib/http";
 import { isTime, nowLocal } from "../../../worker/lib/time";
-import { drawTeams, shuffled, swapPartner, teamForLatecomer } from "../shared/draw";
+import { drawCoaches, drawTeams, shuffled, swapPartner, teamForCoach, teamForLatecomer } from "../shared/draw";
 import { FORMAT, FORMATS, MAX_FIELDS, MAX_TEAMS, planGames, plusMinutes } from "../shared/plan";
 import { allTables, type Game, laterGameChanged, resolveGames, type Rules } from "../shared/rules";
 import { firstGame, PAUSE_MINUTES } from "../shared/suggest";
@@ -25,11 +25,13 @@ import {
   loadTournament,
   mayRehearse,
   ownPlayers,
+  participants,
   phaseNow,
   random,
   requireManage,
   requireScope,
   seenBy,
+  type EntryRow,
   type Scope,
   tellAll,
   tellTeams,
@@ -42,6 +44,7 @@ type Ctx = Context<AppEnv>;
 
 const NOT_RUNNING = () => conflict(t`The tournament is not running.`, "not_running");
 const LATER_GAME = () => conflict(t`Then other teams would play in a later game that already has a result. Delete that result first.`, "later_game");
+const NO_COACHES = () => conflict(t`The teams of this tournament have no coaches.`, "no_coaches");
 const NO_TEAMS = () => conflict(t`No teams have been drawn yet.`, "no_teams");
 
 const declinedAt = async (db: D1Database, eventId: number) =>
@@ -84,6 +87,7 @@ const setupSchema = z.object({
   fields: z.number().int().min(1).max(MAX_FIELDS),
   start: z.string().refine(isTime),
   finishBy: z.string().refine(isTime).nullable(),
+  coaches: z.boolean().default(false),
   rules: z.object({ win: points, draw: points, loss: points, tiebreak: z.enum(["difference", "direct"]), cap: z.number().int().min(1).max(99).nullable() }),
 });
 
@@ -96,15 +100,25 @@ routes.put("/tournament/:id/setup", async (c) => {
   const created = await run(c.env.DB, "INSERT OR IGNORE INTO tournaments (event_id, setup) VALUES (?, ?)", scope.event.id, JSON.stringify(setup));
   // Once there is a schedule only the scoring still changes; fields and times are in it
   if (!created.meta.changes) {
+    let alone: number[] = [];
     await change(c.env, scope.event.id, (tour) => {
       const { setup: before, plan, games } = tour;
+      alone = [];
       // A rehearsal that is over has no say any more
       if (tour.rehearsal && phaseNow(scope.event, tour) === "setup") return { ...FRESH, phase: "setup", setup };
-      if (!plan || !games) return { setup };
+      if (!plan || !games) {
+        if (setup.coaches === !!before.coaches || tour.phase === "setup") return { setup };
+        // Who plays and who coaches is another question now: roles anew, and a draft of the teams no longer fits
+        const people = [...participants(scope, setup).values()];
+        if (!setup.coaches) alone = [...participants(scope, before).values()].filter((p) => p.onlyCoach).map((p) => p.id);
+        return { setup, plan: null, coaching: people.filter((p) => p.coach).map((p) => p.id) };
+      }
       const tables = (rules: Rules) => allTables(plan.format, plan.names.length, games, rules, plan.lots);
       if (laterGameChanged(games, games, tables(before.rules), tables(setup.rules))) throw LATER_GAME();
       return { setup: { ...before, rules: setup.rules } };
     });
+    // Without coaches those who do not play are not part of it
+    if (alone.length) await run(c.env.DB, "DELETE FROM tournament_entries WHERE event_id = ? AND person_id IN (SELECT value FROM json_each(?))", scope.event.id, list(alone));
   }
   return done(c, scope);
 });
@@ -114,7 +128,7 @@ routes.post("/tournament/:id/start", async (c) => {
   if (scope.event.cancelled_at) throw conflict(t`The event is cancelled.`, "cancelled");
   if (!isToday(scope.event)) throw conflict(t`The tournament can be started on the day of the event.`, "not_today");
   let first = false;
-  await change(c.env, scope.event.id, (tour) => {
+  const started = await change(c.env, scope.event.id, (tour) => {
     first = tour.phase === "setup" || tour.rehearsal;
     if (tour.rehearsal) return { ...FRESH, phase: "checkin" };
     return tour.phase === "ended" ? { phase: tour.games ? "games" : "checkin" } : first ? { phase: "checkin" } : {};
@@ -126,7 +140,7 @@ routes.post("/tournament/:id/start", async (c) => {
     c.executionCtx.waitUntil(
       notifyPersons(
         c.env,
-        [...scope.players.keys()].filter((id) => !declined.has(id)),
+        [...participants(scope, started.setup).keys()].filter((id) => !declined.has(id)),
         "tournament",
         () => ({ title: t`${title}: check-in is open`, body: t`Are you there? Tap “I'm here”, then the teams are drawn.`, url: "/", tag: `tournament-${event.id}` }),
         { teamIds, exclude: [actor.accountId] },
@@ -174,16 +188,19 @@ routes.post("/tournament/:id/reset", async (c) => {
 
 // Who is there ------------------------------------------------------------------------------------
 
+const coachTeams = (entries: readonly EntryRow[]): number[] => entries.flatMap((e) => (e.coach && e.team != null ? [e.team] : []));
+
 /** After the draw whoever comes joins one of the smallest teams at once. */
 async function joinTeam(c: Ctx, scope: Scope, entryId: number): Promise<void> {
   const tour = await loadTournament(c.env.DB, scope.event.id);
   if (!tour?.plan) return;
   const [entries, classes] = await Promise.all([loadEntries(c.env.DB, scope.event.id), ageClasses(c.env.DB, requireActor(c).versions)]);
+  const teams = tour.plan.names.length;
   const people = entrants(entries, scope, classes);
   const who = people.find((p) => p.id === entryId);
-  if (!who || who.team != null) return;
   const placed = people.filter((p): p is typeof p & { team: number } => p.team != null);
-  await run(c.env.DB, "UPDATE tournament_entries SET team = ? WHERE id = ? AND team IS NULL", teamForLatecomer(who, placed, tour.plan.names.length, random), entryId);
+  const team = who ? teamForLatecomer(who, placed, teams, random) : teamForCoach(coachTeams(entries), teams, random);
+  await run(c.env.DB, "UPDATE tournament_entries SET team = ? WHERE id = ? AND team IS NULL", team, entryId);
 }
 
 async function requireRunning(c: Ctx, scope: Scope): Promise<Tournament> {
@@ -195,14 +212,18 @@ async function requireRunning(c: Ctx, scope: Scope): Promise<Tournament> {
 routes.post("/tournament/:id/entries", async (c) => {
   const { actor, scope } = await open(c);
   const { personId } = parse(z.object({ personId: z.number().int() }), await readJson(c.req.raw));
-  if (!scope.canManage && !ownPlayers(actor, scope).includes(personId)) throw forbidden(t`You can only act for yourself or your children.`);
-  if (!scope.players.has(personId)) throw notFound(t`This person is not invited.`);
+  // With coaches or without decides who may take part, so the tournament first
+  const people = participants(scope, (await loadTournament(c.env.DB, scope.event.id))?.setup);
+  if (!scope.canManage && !ownPlayers(actor, scope, people).includes(personId)) throw forbidden(t`You can only act for yourself or your children.`);
+  const who = people.get(personId);
+  if (!who) throw notFound(t`This person is not invited.`);
   await requireRunning(c, scope);
   const res = await run(
     c.env.DB,
-    "INSERT OR IGNORE INTO tournament_entries (event_id, person_id, added_by) VALUES (?, ?, ?)",
+    "INSERT OR IGNORE INTO tournament_entries (event_id, person_id, coach, added_by) VALUES (?, ?, ?, ?)",
     scope.event.id,
     personId,
+    who.coach ? 1 : 0,
     actor.personId,
   );
   if (res.meta.changes) await joinTeam(c, scope, res.meta.last_row_id);
@@ -219,30 +240,32 @@ routes.post("/tournament/:id/entries/all", async (c) => {
   // Asked again in the statement: the tournament may really start at this moment
   await run(
     c.env.DB,
-    `INSERT OR IGNORE INTO tournament_entries (event_id, person_id, added_by)
-     SELECT t.event_id, j.value, ?1 FROM tournaments t, json_each(?2) j WHERE t.event_id = ?3 AND t.rehearsal = 1`,
+    `INSERT OR IGNORE INTO tournament_entries (event_id, person_id, coach, added_by)
+     SELECT t.event_id, json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), ?1 FROM tournaments t, json_each(?2) j WHERE t.event_id = ?3 AND t.rehearsal = 1`,
     actor.personId,
-    list([...scope.players.keys()].filter((p) => !declined.has(p))),
+    JSON.stringify([...participants(scope, tour.setup).values()].filter((p) => !declined.has(p.id)).map((p) => [p.id, p.coach ? 1 : 0])),
     scope.event.id,
   );
   return done(c, scope);
 });
 
-const guestSchema = z.object({ firstName: lineText().pipe(z.string().min(1).max(40)), lastName: lineText().pipe(z.string().max(40)).nullish(), ageClass: z.string().max(20).nullish() });
+const guestSchema = z.object({ firstName: lineText().pipe(z.string().min(1).max(40)), lastName: lineText().pipe(z.string().max(40)).nullish(), ageClass: z.string().max(20).nullish(), coach: z.boolean().default(false) });
 
 routes.post("/tournament/:id/guests", async (c) => {
   const { actor, scope } = await openAsManager(c);
   const guest = parse(guestSchema, await readJson(c.req.raw));
-  await requireRunning(c, scope);
+  const { setup } = await requireRunning(c, scope);
+  if (guest.coach && !setup.coaches) throw NO_COACHES();
   const classes = await ageClasses(c.env.DB, actor.versions);
   if (guest.ageClass && !classes.some((a) => a.code === guest.ageClass)) throw badRequest(t`This age class does not exist.`);
   const res = await run(
     c.env.DB,
-    "INSERT INTO tournament_entries (event_id, guest_first, guest_last, age_class, added_by) VALUES (?, ?, ?, ?, ?)",
+    "INSERT INTO tournament_entries (event_id, guest_first, guest_last, age_class, coach, added_by) VALUES (?, ?, ?, ?, ?, ?)",
     scope.event.id,
     guest.firstName,
     guest.lastName || null,
     guest.ageClass || null,
+    guest.coach ? 1 : 0,
     actor.personId,
   );
   await joinTeam(c, scope, res.meta.last_row_id);
@@ -256,11 +279,26 @@ routes.delete("/tournament/:id/entries/:entryId", async (c) => {
   const entry = (await loadEntries(c.env.DB, scope.event.id)).find((e) => e.id === intParam(c, "entryId"));
   if (!entry) return done(c, scope);
   if (running) {
-    if (entry.person_id == null || !ownPlayers(actor, scope).includes(entry.person_id)) throw forbidden(t`You can only act for yourself or your children.`);
+    if (entry.person_id == null || !ownPlayers(actor, scope, participants(scope, running.setup)).includes(entry.person_id)) throw forbidden(t`You can only act for yourself or your children.`);
     // A drawn team would lose somebody without the organisers knowing
     if (running.plan) throw conflict(t`The teams are being drawn. Please tell an organiser.`, "teams_drawn");
   }
   await run(c.env.DB, "DELETE FROM tournament_entries WHERE id = ?", entry.id);
+  return done(c, scope);
+});
+
+/** Organisers, before the draw: somebody coaches instead of playing, or the other way round. */
+routes.put("/tournament/:id/entries/:entryId", async (c) => {
+  const { scope } = await openAsManager(c);
+  const id = intParam(c, "entryId");
+  const { coach } = parse(z.object({ coach: z.boolean() }), await readJson(c.req.raw));
+  const tour = await requireRunning(c, scope);
+  if (!tour.setup.coaches) throw NO_COACHES();
+  if (tour.plan) throw conflict(t`The teams are drawn already.`, "teams_drawn");
+  const entry = (await loadEntries(c.env.DB, scope.event.id)).find((e) => e.id === id);
+  if (!entry) throw notFound();
+  if (!coach && entry.person_id != null && participants(scope, tour.setup).get(entry.person_id)?.onlyCoach) throw conflict(t`Coaches do not play in this tournament.`, "only_coach");
+  await run(c.env.DB, "UPDATE tournament_entries SET coach = ? WHERE id = ? AND team IS NULL", coach ? 1 : 0, id);
   return done(c, scope);
 });
 
@@ -278,7 +316,8 @@ routes.post("/tournament/:id/draw", async (c) => {
     if (!isRunning(scope, tour)) throw NOT_RUNNING();
     if (tour.games) throw conflict(t`The teams are confirmed already.`, "confirmed");
     const entries = await loadEntries(c.env.DB, scope.event.id);
-    if (entries.length < input.teams) throw conflict(t`There are fewer people than teams.`, "too_few");
+    const people = entrants(entries, scope, classes);
+    if (people.length < input.teams) throw conflict(t`There are fewer people than teams.`, "too_few");
     const known = tour.plan?.names ?? [];
     return {
       plan: {
@@ -290,7 +329,7 @@ routes.post("/tournament/:id/draw", async (c) => {
         }),
         lots: shuffled(Array.from({ length: input.teams }, (_, i) => i), random),
       },
-      teams: drawTeams(entrants(entries, scope, classes), input.teams, random),
+      teams: new Map([...drawTeams(people, input.teams, random), ...drawCoaches(entries.filter((e) => e.coach).map((e) => e.id), input.teams, random)]),
     };
   });
   return done(c, scope);
@@ -309,6 +348,35 @@ routes.post("/tournament/:id/swap", async (c) => {
     if (!partner) throw conflict(t`There is nobody to swap with.`, "nobody");
     return { teams: new Map([[who.id, partner.team], [partner.id, who.team]]) };
   });
+  return done(c, scope);
+});
+
+/**
+ * The coach of a team is chosen, unlike the players: a parent should not have to coach against the own child. A coach of
+ * another team swaps with the one here; without one here a player of the team can take over.
+ */
+routes.post("/tournament/:id/coach", async (c) => {
+  const { scope } = await openAsManager(c);
+  const { team, entryId } = parse(z.object({ team: z.number().int().min(0), entryId: z.number().int() }), await readJson(c.req.raw));
+  let takesOver: number | null = null;
+  await change(c.env, scope.event.id, async (tour) => {
+    takesOver = null;
+    if (!tour.setup.coaches) throw NO_COACHES();
+    if (!tour.plan || team >= tour.plan.names.length) throw NO_TEAMS();
+    if (!isRunning(scope, tour)) throw NOT_RUNNING();
+    const entries = await loadEntries(c.env.DB, scope.event.id);
+    const who = entries.find((e) => e.id === entryId);
+    if (!who) throw notFound();
+    const here = entries.find((e) => e.coach && e.team === team);
+    if (who.coach) {
+      if (who.team === team) return {};
+      return { teams: new Map([[who.id, team], ...(here ? [[here.id, who.team] as const] : [])]) };
+    }
+    if (here || who.team !== team) throw conflict(t`Only a team without a coach can be coached by one of its players.`, "has_coach");
+    takesOver = who.id;
+    return {};
+  });
+  if (takesOver != null) await run(c.env.DB, "UPDATE tournament_entries SET coach = 1 WHERE id = ?", takesOver);
   return done(c, scope);
 });
 
@@ -334,13 +402,20 @@ routes.post("/tournament/:id/confirm", async (c) => {
     first = !tour.games;
     if (!first) return {};
     // Whoever checked in just while the teams were drawn has none yet
-    const people = entrants(await loadEntries(c.env.DB, scope.event.id), scope, classes);
+    const entries = await loadEntries(c.env.DB, scope.event.id);
+    const people = entrants(entries, scope, classes);
     const placed = people.filter((p): p is typeof p & { team: number } => p.team != null);
     const teams = new Map<number, number>();
     for (const p of people.filter((x) => x.team == null)) {
       const team = teamForLatecomer(p, placed, tour.plan.names.length, random);
       placed.push({ ...p, team });
       teams.set(p.id, team);
+    }
+    const taken = coachTeams(entries);
+    for (const e of entries.filter((x) => x.coach && x.team == null)) {
+      const team = teamForCoach(taken, tour.plan.names.length, random);
+      taken.push(team);
+      teams.set(e.id, team);
     }
     const start = firstGame(scope.event.starts_at.slice(0, 10), tour.setup.start, nowLocal());
     const length = tour.plan.minutes + PAUSE_MINUTES;

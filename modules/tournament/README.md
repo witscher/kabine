@@ -7,8 +7,10 @@ An in-house tournament at a special event, such as the Christmas tournament of a
 - **Trial run:** until the event begins the organisers can play the whole tournament through: check people in (also everyone at once), draw teams, enter results. Nobody else sees any of it and nobody gets a message. Once the event begins none of it counts any more; it is deleted when the trial run ends or the tournament starts. Only the settings stay.
 - **Scoring:** points for win, draw and loss, goal difference or direct comparison first, and an optional limit for high wins. Set per tournament, also changeable while it runs.
 - **Teams:** drawn at random, with ages and (from girls' and boys' teams) girls and boys spread evenly. Organisers see the draft first, can swap people and name the teams. Whoever comes late joins one of the smallest teams.
+- **Coaches:** if switched on for the tournament, every team gets a coach. Coaches of the invited teams who check in are coaches by themselves, are given a team by lot and do not play. Before the draw organisers can also let somebody else coach (a guest too), after it choose the coach of a team.
+- **On paper:** once the teams are confirmed organisers make an A4 PDF of the schedule, with boxes for the results, and of the teams with their people, to print or send. It is made on their device.
 - **Guests:** organisers add people who are not in the app, by first name.
-- **Stores:** who checked in, in which tournament team, and who checked them in; for guests first and last name and age class. Tables `tournaments` (settings, teams' names, schedule, results; no names of people) and `tournament_entries`.
+- **Stores:** who checked in, in which tournament team, whether they play or coach, and who checked them in; for guests first and last name and age class. Tables `tournaments` (settings, teams' names, schedule, results; no names of people) and `tournament_entries`.
 - **Who sees it:** everyone who sees the event, with names as the club shows them (*Administration → Club*). Drafts of the teams only the organisers.
 - **Deleted:** names, check-ins and teams seven days after the event; the rest with the event, at the latest at the season change.
 - **Notifications:** topic *Tournament: check-in is open, your team*: at the start to everyone invited who has not declined, and once the teams are confirmed to everyone who checked in (and their parents), with their team and first game.
@@ -26,6 +28,7 @@ The tournament ends when an organiser ends it, at the latest at 4 am the next mo
 | `shared/draw.ts` | drawing and swapping |
 | `worker/domain.ts` | who may do what, the view, changes guarded by a version, home, clean-up |
 | `worker/routes.ts` | `/api/tournament/:id/...`; live updates over the channel `tournament:<event>` (`worker/duties/hub.ts`) |
+| `app/print.ts` | the PDF, with the writer in `src/pdf.ts` |
 | `app/parts.tsx` | the few questions, also in the form for a new special event (hook `newSpecialEvent`) |
 | `app/card.tsx` | the card on the event page |
 | `app/pages.tsx` | the tournament, as page `/turnier/:id` and on home (hook `homeTakeover`) |
