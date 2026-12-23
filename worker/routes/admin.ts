@@ -3,8 +3,9 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { type AppEnv, intParam, requireActor } from "../app";
 import { requireAdmin } from "../auth/actor";
+import { listAllEvents } from "../domain/all-events";
 import { listExtraEvents } from "../domain/extra-events";
-import { generateTrainings } from "../domain/generate";
+import { ensureGenerated, generateTrainings } from "../domain/generate";
 import { completeLimits, FULL_LIMITS, type LimitRow, toLimits } from "../domain/child-limits";
 import { holidayPeriods, holidaySourceLabel, importRegionHolidays, MAX_HOLIDAY_DAYS } from "../domain/holidays";
 import { all, first, run, stmt } from "../lib/db";
@@ -14,6 +15,7 @@ import { eachDay, isDate, todayLocal, utcIso } from "../lib/time";
 import { loadClub, ownVenue } from "../domain/club";
 import { birthYears, SPORTS, type SportId } from "../../shared/sports";
 import type { Locale } from "../../shared/i18n";
+import type { AdminOverview } from "../../shared/types";
 
 export const adminRoutes = new Hono<AppEnv>();
 
@@ -421,10 +423,48 @@ adminRoutes.get("/age-classes/from-profile", async (c) => {
   return c.json({ sport: club.sport, ageClasses: ageClassesFromProfile(club.sport, season.starts_on, club.defaultLocale, await dutyCodes(c.env.DB)) });
 });
 
-/**
- * Administration → special events and games: all upcoming, manually created events of all teams (special events and
- * games without a fixture connector), also those the admin sees under Events anyway (otherwise one seemed missing here).
- */
+/** "2026-11-05T18:00_123": the last event of the page before (listAllEvents) */
+const cursorField = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}_\d{1,15}$/)
+  .transform((v) => ({ startsAt: v.slice(0, 16), id: Number(v.slice(17)) }));
+
+const allEventsSchema = z.object({
+  teamId: z.coerce.number().int().positive().optional(),
+  locationId: z.coerce.number().int().positive().optional(),
+  show: z.enum(["all", "training", "game", "other"]).default("all"),
+  past: z.enum(["1"]).optional(),
+  after: cursorField.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(30),
+});
+
+/** Administration → Events: trainings, games and special events of all teams, page by page. */
+adminRoutes.get("/admin/events", async (c) => {
+  const actor = requireActor(c);
+  requireAdmin(actor);
+  const { past, ...filter } = parse(allEventsSchema, c.req.query());
+  await ensureGenerated(c.env.DB);
+  return c.json(await listAllEvents(c.env.DB, actor, { ...filter, past: !!past }));
+});
+
+/** Figures for the start page of the administration, in one small query. */
+adminRoutes.get("/admin/overview", async (c) => {
+  requireAdmin(requireActor(c));
+  const row = await first<{ people: number; holidays_missing: number; open_main_teams: number }>(
+    c.env.DB,
+    `SELECT (SELECT count(*) FROM persons WHERE is_former = 0) AS people,
+            EXISTS (SELECT 1 FROM seasons s WHERE s.is_current = 1
+                       AND EXISTS (SELECT 1 FROM teams t JOIN age_classes ac ON ac.code = t.age_class_code AND ac.season_id = s.id WHERE t.kind = 'team' AND ac.is_youth = 1)
+                       AND NOT EXISTS (SELECT 1 FROM holiday_periods h WHERE h.starts_on <= s.ends_on AND h.ends_on >= s.starts_on)) AS holidays_missing,
+            (SELECT count(DISTINCT tm.person_id) FROM team_memberships tm JOIN teams te ON te.id = tm.team_id AND te.kind = 'team' JOIN persons p ON p.id = tm.person_id
+              WHERE tm.role = 'player' AND p.is_former = 0
+                AND NOT EXISTS (SELECT 1 FROM team_memberships o WHERE o.person_id = tm.person_id AND o.is_main = 1)) AS open_main_teams`,
+  );
+  const overview: AdminOverview = { people: row!.people, holidaysMissing: row!.holidays_missing === 1, openMainTeams: row!.open_main_teams };
+  return c.json(overview);
+});
+
+/** Upcoming events created by hand of all teams: only app versions before the page "Events" still ask for it. */
 adminRoutes.get("/admin/extra-events", async (c) => {
   const actor = requireActor(c);
   requireAdmin(actor);

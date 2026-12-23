@@ -5,24 +5,20 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ChildLimits, LocationRef, PersonRef, SentMessage } from "../../shared/types";
 import { ChildLimitControls, FULL_LIMITS } from "../child-limits";
 import { api, errorMessage } from "../api";
-import { legalLinksMissing, moduleOn } from "../../shared/club";
-import { clubName, setClub, useClub, useModule, useVenue } from "../club";
-import type { ClubProfile } from "../../shared/club";
-import { useActiveModules } from "../modules";
+import { clubName, useModule, useVenue } from "../club";
 import { MessageForm, SentMessages } from "../messages";
 import { daysBetween, fullDate, isoToLocalDate, personName, todayLocal } from "../format";
-import { downloadExport } from "../export";
-import { ExtraEventList } from "../extra-events";
+import { AllEvents } from "../all-events";
+import { TeamGroupTabs } from "../team-group-tabs";
 import { AdminAvatar, PersonAvatar } from "../avatar";
-import { Icon, type IconName } from "../icons";
+import { Icon } from "../icons";
+import { matches, plain, SearchField } from "../search";
 import { useMe, useSession } from "../session";
-import { UpdateHint } from "../update-hint";
 import { invalidate, useQuery } from "../store";
 import { Button, confirmDialog, copyText, Empty, ErrorBox, Field, InfoButton, Notice, Segmented, shareLink, Sheet, Spinner, SwitchRow, TextField, toast, TopBar, useDocumentTitle } from "../ui";
 import { childParentMessage, QrLink } from "./team";
 import { roleLabel } from "./group";
 import { loadRegionHolidays } from "../holidays";
-import { fixtureSyncTitle, useFixtureSources } from "./fixture-sync";
 
 export function AdminOnly({ children }: { children: preact.ComponentChildren }) {
   const me = useMe();
@@ -41,185 +37,7 @@ export function AdminOnly({ children }: { children: preact.ComponentChildren }) 
   return <>{children}</>;
 }
 
-export function AdminPage() {
-  useDocumentTitle(t`Administration`);
-  const me = useMe();
-  const club = useClub();
-  const venue = useVenue();
-  const modules = useActiveModules();
-  const fixtureSources = useFixtureSources();
-  const teamsQuery = useQuery<{ teams: { id: number; name: string; kind: "team" | "group"; players: number; coaches: number }[] }>("/teams");
-  const teams = { ...teamsQuery, data: teamsQuery.data && { teams: teamsQuery.data.teams.filter((x) => x.kind === "team") } };
-  const groupCount = (teamsQuery.data?.teams ?? []).filter((x) => x.kind === "group").length;
-  const coaching = new Set(me.memberships.filter((m) => m.role === "coach").map((m) => m.id));
-  const own = (teamsQuery.data?.teams ?? []).filter((x) => coaching.has(x.id));
-  const teamCount = teams.data?.teams.length ?? 0;
-  const firstName = me.person.firstName;
-  type Item = { href: string; icon: IconName; title: string; sub: string; download?: boolean; dot?: boolean };
-  // Grouped, the everyday tasks first
-  const groups: { title: string; items: Item[] }[] = [
-    {
-      title: t`Teams and people`,
-      items: [
-        {
-          href: "/verwaltung/mannschaften",
-          icon: "users",
-          title: t`Teams`,
-          sub: teams.data
-            ? `${plural(teamCount, { one: "# team", other: "# teams" })} · ${t`Open squads, create, assign coaches`}`
-            : t`Open squads, create, assign coaches`,
-        },
-        {
-          href: "/verwaltung/gruppen",
-          icon: "chat",
-          title: t`Groups`,
-          sub: `${groupCount ? `${plural(groupCount, { one: "# group", other: "# groups" })} · ` : ""}${t`Only chat and special events, e.g. coaching team`}`,
-        },
-        { href: "/verwaltung/personen", icon: "user", title: t`People`, sub: t`All members, admins, access links` },
-        { href: "/verwaltung/mitteilungen", icon: "mail", title: t({ message: "Messages", context: "one-way notices" }), sub: t`To the whole club or to teams, under Profile → Messages with a push` },
-        { href: "/chat?alle", icon: "chat", title: t`All chats`, sub: t`Team chats in which you are not a coach or parent` },
-        { href: "/verwaltung/sondertermine", icon: "calendar", title: t`Special events and games`, sub: t`Upcoming events of other teams, create a special event` },
-      ],
-    },
-    {
-      title: t`Season`,
-      items: [
-        { href: "/verwaltung/altersklassen", icon: "calendar", title: t`Age groups`, sub: t`Birth years of the current season` },
-        { href: "/verwaltung/ferien", icon: "sun", title: t`Holidays`, sub: t`Edit periods (e.g. carnival)` },
-        { href: "/verwaltung/orte", icon: "pin", title: t`Training venues`, sub: select(venue, { hall: "Club halls and other locations", pitch: "Club pitches and other locations", other: "Club venues and other locations" }) },
-        ...(fixtureSources.length
-          ? [{ href: "/verwaltung/spielplan", icon: "refresh" as IconName, title: fixtureSyncTitle(fixtureSources), sub: t`Game schedule sync and reminder` }]
-          : []),
-        { href: "/verwaltung/saisonwechsel", icon: "refresh", title: t`Season change`, sub: t`Once a year, with preview` },
-        { href: "/verwaltung/import", icon: "users", title: t`Import / restore`, sub: t`Teams, coaches and players from Excel or CSV lists, or a Kabine backup` },
-      ],
-    },
-    {
-      title: t`Modules`,
-      items: [
-        { href: "/verwaltung/module", icon: "settings", title: t`Switch modules on and off`, sub: t`What each module does and stores`, dot: !!me?.news?.newModules.length },
-        // Pages of the switched-on modules (modules/<id>/app, adminMenu)
-        ...modules.flatMap((m) => m.adminMenu?.() ?? []),
-      ],
-    },
-    {
-      title: t`Club and technology`,
-      items: [
-        { href: "/verwaltung/verein", icon: "settings", title: t`Club`, sub: t`Name, colours, logo, region, legal notice and privacy` },
-        { href: "/verwaltung/mail", icon: "mail", title: t`E-mail`, sub: t`How the app sends e-mails` },
-        { href: "/verwaltung/updates", icon: "refresh", title: t`Updates and maintenance`, sub: t`Installed version, new versions, maintenance mode`, dot: !!me.update },
-        { href: "/verwaltung/protokoll", icon: "shield", title: t`Protocol`, sub: t`Who did what: access, leaving, admin rights, members, schedules, cancellations` },
-        { href: "/api/admin/export", icon: "download", title: t`Export`, sub: t`All data as a JSON file, for backup`, download: true },
-        { href: "/verwaltung/einrichtung", icon: "check", title: t`Setup wizard`, sub: t`Go through the setup step by step again` },
-      ],
-    },
-  ];
-  return (
-    <AdminOnly>
-      <main class="page">
-        <header class="hero">
-          <div class="kicker">
-            <Trans>Administration</Trans>
-          </div>
-          <h1>{club.name}</h1>
-          <div class="hero-sub">
-            <Trans>Signed in as admin {firstName}</Trans>
-          </div>
-        </header>
-        <div class="content">
-          {/* Only own teams as a shortcut, all others under Administration → Teams */}
-          {own.length ? (
-            <section class="stack-sm" aria-label={t`My teams`}>
-              <h2 class="section-title">
-                <Trans>My teams</Trans>
-              </h2>
-              <ul class="list">
-                {own.map((team) => (
-                  <li>
-                    <a class="list-row" href={`/team/${team.id}`}>
-                      <span class="team-badge" style={{ minWidth: "48px", textAlign: "center" }}>
-                        {team.name}
-                      </span>
-                      <span class="main">
-                        <span class="sub">{memberCounts(team.players, team.coaches)}</span>
-                      </span>
-                      <Icon name="chevron" size={18} />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-          {!club.setupDone ? (
-            <a class="card card-pad row-gap" href="/verwaltung/einrichtung" style={{ textDecoration: "none", color: "inherit" }}>
-              <Icon name="info" size={22} />
-              <span class="main">
-                <strong>
-                  <Trans>Setup not finished</Trans>
-                </strong>
-                <span class="small muted" style={{ display: "block" }}>
-                  <Trans>Continue the setup wizard</Trans>
-                </span>
-              </span>
-            </a>
-          ) : null}
-          {/* A newer Kabine release (src/update-hint.tsx), above the groups like the warning below */}
-          <UpdateHint update={me.update} />
-          {legalLinksMissing(club) ? (
-            <div role="alert">
-              <Notice kind="warn">
-                <Trans>
-                  The legal notice or privacy policy of your club is missing. Your club is the provider of this app and must link both:{" "}
-                  <a href="/verwaltung/verein">enter the links</a>.
-                </Trans>
-              </Notice>
-            </div>
-          ) : null}
-          {teams.error ? <ErrorBox error={teams.error} /> : null}
-          {groups.map((group) => (
-            <section class="stack-sm" aria-label={group.title}>
-              <h2 class="section-title">{group.title}</h2>
-              <ul class="list">
-                {group.items.map((i) => (
-                  <li>
-                    {i.download ? (
-                      // Button instead of link: the router would intercept the link, the privacy notice comes first
-                      <button type="button" class="list-row" onClick={() => void downloadExport()}>
-                        <Icon name={i.icon} size={22} />
-                        <span class="main">
-                          <span class="title">{i.title}</span>
-                          <span class="sub">{i.sub}</span>
-                        </span>
-                        <Icon name="chevron" size={18} />
-                      </button>
-                    ) : (
-                      <a class="list-row" href={i.href}>
-                        <Icon name={i.icon} size={22} />
-                        <span class="main">
-                          <span class="title">{i.title}</span>
-                          <span class="sub">{i.sub}</span>
-                        </span>
-                        {i.dot ? (
-                          <>
-                            <span class="dot" aria-hidden="true" />
-                            <span class="sr-only">
-                              <Trans>(new)</Trans>
-                            </span>
-                          </>
-                        ) : null}
-                        <Icon name="chevron" size={18} />
-                      </a>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
-      </main>
-    </AdminOnly>
-  );
-}
+const teamNumber = (level: number) => t`Team ${level}`;
 
 /** "12 players · 2 coaches" */
 function memberCounts(players: number, coaches: number): string {
@@ -346,7 +164,7 @@ interface AdminPerson {
 }
 
 type RoleFilter = "all" | "player" | "coach" | "parent" | "none";
-type ActivityFilter = "" | "stale" | "never" | "noaccount";
+type ActivityFilter = "" | "stale" | "never";
 type SortOrder = "name" | "activity";
 
 /** After this many days without activity an account counts as abandoned in the filter. */
@@ -393,12 +211,25 @@ function withoutRole(p: AdminPerson): boolean {
 }
 const NONE = "__none__";
 
+interface TeamListItem {
+  id: number;
+  name: string;
+  kind: "team" | "group";
+  ageClassCode: string;
+  gender: TeamGender;
+  level: number;
+  parentsEnabled: boolean;
+  players: number;
+  coaches: number;
+  /** Full names, for admins */
+  coachNames: string[] | null;
+}
+
 export function AdminTeamsPage() {
   useDocumentTitle(t`Teams`);
   const { refresh } = useSession();
-  const teams = useQuery<{
-    teams: { id: number; name: string; kind: "team" | "group"; ageClassCode: string; gender: TeamGender; level: number; parentsEnabled: boolean; players: number; coaches: number }[];
-  }>("/teams");
+  const { query } = useLocation();
+  const teams = useQuery<{ teams: TeamListItem[] }>("/teams");
   const ages = useQuery<{ ageClasses: AgeClass[] }>("/age-classes");
   const [edit, setEdit] = useState<{
     id?: number;
@@ -410,79 +241,171 @@ export function AdminTeamsPage() {
     wasEnabled?: boolean;
   } | null>(null);
   const genderLabel = (g: TeamGender) => (g === "f" ? t`female` : g === "m" ? t`male` : t`mixed`);
-  const isYouth = (code: string) => ages.data?.ageClasses.find((a) => a.code === code)?.isYouth ?? true;
+  const ageOf = (code: string) => ages.data?.ageClasses.find((a) => a.code === code);
+  const isYouth = (code: string) => ageOf(code)?.isYouth ?? true;
+  const [menuFor, setMenuFor] = useState<TeamListItem | null>(null);
   const [coachesFor, setCoachesFor] = useState<{ id: number; name: string } | null>(null);
+  // "To do" on the start page of the administration links here
+  const [onlyMissing, setOnlyMissing] = useState(query.ohne === "trainer");
+  const list = (teams.data?.teams ?? []).filter((x) => x.kind === "team");
+  const missing = list.filter((x) => !x.coaches).length;
+  // Oldest classes first, within a class by name
+  const shown = list
+    .filter((x) => !onlyMissing || !missing || !x.coaches)
+    .sort((x, y) => (ageOf(y.ageClassCode)?.rank ?? 0) - (ageOf(x.ageClassCode)?.rank ?? 0) || x.name.localeCompare(y.name));
+  const sections = [
+    { title: t({ message: "Adults", context: "teams" }), teams: shown.filter((x) => !isYouth(x.ageClassCode)) },
+    { title: t({ message: "Youth", context: "teams" }), teams: shown.filter((x) => isYouth(x.ageClassCode)) },
+  ].filter((x) => x.teams.length);
+  const openEdit = (team: TeamListItem) =>
+    setEdit({
+      id: team.id,
+      name: team.name,
+      ageClassCode: team.ageClassCode,
+      gender: team.gender,
+      level: team.level,
+      parentsEnabled: team.parentsEnabled,
+      wasEnabled: team.parentsEnabled,
+    });
+
+  const teamRow = (team: TeamListItem) => {
+    const name = team.name;
+    const players = team.players;
+    const coaches = team.coachNames?.join(", ");
+    return (
+      <li key={team.id} class="row-menu">
+        <a class="list-row" href={`/team/${team.id}`}>
+          <span class="team-badge row-badge">{team.name}</span>
+          <span class="main">
+            <span class="title">{plural(players, { one: "# player", other: "# players" })}</span>
+            <span class="sub">
+              {[ageOf(team.ageClassCode)?.name ?? team.ageClassCode, team.parentsEnabled || !isYouth(team.ageClassCode) ? "" : t`without parents`].filter(Boolean).join(" · ")}
+            </span>
+            {coaches ? <span class="sub">{t`Coaches: ${coaches}`}</span> : null}
+          </span>
+        </a>
+        {team.coaches ? null : (
+          <button type="button" class="badge-btn" aria-label={t`${name} has no coach: add one`} onClick={() => setCoachesFor({ id: team.id, name: team.name })}>
+            <span class="badge warn">
+              <Trans>No coach</Trans>
+            </span>
+          </button>
+        )}
+        <button type="button" class="icon-btn" aria-label={t`Coaches and details of ${name}`} onClick={() => setMenuFor(team)}>
+          <Icon name="more" size={22} />
+        </button>
+      </li>
+    );
+  };
 
   return (
     <AdminOnly>
       <main class="page">
-        <TopBar title={t`Teams`} kicker={t`Administration`} back="/verwaltung" />
+        <TopBar
+          title={t`Teams`}
+          kicker={t`Administration`}
+          back="/verwaltung"
+          actions={
+            <button
+              type="button"
+              class="icon-btn"
+              aria-label={t`Create team`}
+              onClick={() => {
+                const code = ages.data?.ageClasses[0]?.code ?? "";
+                setEdit({ name: "", ageClassCode: code, gender: "x", level: 1, parentsEnabled: isYouth(code) });
+              }}
+            >
+              <Icon name="plus" size={24} stroke={2.2} />
+            </button>
+          }
+        />
         <div class="content">
-          <Button
-            variant="primary"
-            icon="plus"
-            onClick={() => {
-              const code = ages.data?.ageClasses[0]?.code ?? "";
-              setEdit({ name: "", ageClassCode: code, gender: "x", level: 1, parentsEnabled: isYouth(code) });
-            }}
-          >
-            <Trans>Create team</Trans>
-          </Button>
+          <TeamGroupTabs active="teams" />
           {teams.error ? <ErrorBox error={teams.error} /> : null}
-          <p class="small muted">
-            <Trans>
-              For circles without training and games, such as the coaching team, there are <a href="/verwaltung/gruppen">groups</a>.
-            </Trans>
-          </p>
-          <ul class="list">
-            {(teams.data?.teams ?? []).filter((x) => x.kind === "team").map((team) => {
-              const level = team.level;
-              return (
-                <li>
-                  <div class="list-row">
-                    <span class="team-badge" style={{ minWidth: "48px", textAlign: "center" }}>
-                      {team.name}
-                    </span>
-                    <span class="main">
-                      <span class="title">
-                        {ages.data?.ageClasses.find((a) => a.code === team.ageClassCode)?.name ?? team.ageClassCode} · {genderLabel(team.gender)}
-                      </span>
-                      <span class="sub">
-                        {t`Team ${level}`} · {memberCounts(team.players, team.coaches)}
-                        {team.parentsEnabled ? "" : ` · ${t`without parents`}`}
-                      </span>
-                    </span>
-                  </div>
-                  <div class="btn-row" style={{ padding: "0 14px 12px" }}>
-                    <a class="btn btn-sm" href={`/team/${team.id}`}>
-                      <Trans>Open</Trans>
-                    </a>
-                    <Button size="sm" onClick={() => setCoachesFor({ id: team.id, name: team.name })}>
-                      <Trans context="short">Coaches</Trans>
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() =>
-                        setEdit({
-                          id: team.id,
-                          name: team.name,
-                          ageClassCode: team.ageClassCode,
-                          gender: team.gender,
-                          level: team.level,
-                          parentsEnabled: team.parentsEnabled,
-                          wasEnabled: team.parentsEnabled,
-                        })
-                      }
-                    >
-                      <Trans>Edit</Trans>
-                    </Button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          {!teams.data && !teams.error ? <Spinner /> : null}
+          {missing ? (
+            <div class="filter-row">
+              <button type="button" aria-pressed={onlyMissing ? "true" : "false"} onClick={() => setOnlyMissing(!onlyMissing)}>
+                {t`Without a coach (${missing})`}
+              </button>
+            </div>
+          ) : null}
+          {teams.data && !list.length ? (
+            <Empty title={t`No teams yet`} icon="users">
+              <Trans>Create the first one with the plus sign at the top.</Trans>
+            </Empty>
+          ) : null}
+          {sections.map((x) => (
+            <section class="stack-sm" aria-label={x.title} key={x.title}>
+              <h2 class="section-title">{x.title}</h2>
+              <ul class="list">{x.teams.map(teamRow)}</ul>
+            </section>
+          ))}
         </div>
+        {menuFor ? (
+          <Sheet open onClose={() => setMenuFor(null)} title={menuFor.name}>
+            <p class="muted">
+              {ageOf(menuFor.ageClassCode)?.name ?? menuFor.ageClassCode} · {genderLabel(menuFor.gender)} · {teamNumber(menuFor.level)} ·{" "}
+              {memberCounts(menuFor.players, menuFor.coaches)}
+            </p>
+            <ul class="list outlined">
+              <li>
+                <button
+                  type="button"
+                  class="list-row"
+                  onClick={() => {
+                    setCoachesFor({ id: menuFor.id, name: menuFor.name });
+                    setMenuFor(null);
+                  }}
+                >
+                  <Icon name="whistle" size={22} />
+                  <span class="main">
+                    <span class="title">
+                      <Trans context="short">Coaches</Trans>
+                    </span>
+                    <span class="sub">{menuFor.coachNames?.join(", ") || t`No coach assigned yet.`}</span>
+                  </span>
+                  <Icon name="chevron" size={18} />
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  class="list-row"
+                  onClick={() => {
+                    openEdit(menuFor);
+                    setMenuFor(null);
+                  }}
+                >
+                  <Icon name="edit" size={22} />
+                  <span class="main">
+                    <span class="title">
+                      <Trans>Edit team</Trans>
+                    </span>
+                    <span class="sub">
+                      <Trans>Name, age group, gender, parents; delete the team</Trans>
+                    </span>
+                  </span>
+                  <Icon name="chevron" size={18} />
+                </button>
+              </li>
+              <li>
+                <a class="list-row" href={`/team/${menuFor.id}`}>
+                  <Icon name="users" size={22} />
+                  <span class="main">
+                    <span class="title">
+                      <Trans>Open team</Trans>
+                    </span>
+                    <span class="sub">
+                      <Trans>Squad, training plans, invitations, settings</Trans>
+                    </span>
+                  </span>
+                  <Icon name="chevron" size={18} />
+                </a>
+              </li>
+            </ul>
+          </Sheet>
+        ) : null}
         {edit ? (
           <Sheet open onClose={() => setEdit(null)} title={edit.id ? t`Edit team` : t`New team`}>
             <TextField label={t`Name`} value={edit.name} onInput={(v) => setEdit({ ...edit, name: v })} maxLength={30} hint={t`e.g. wC1, wC2, Damen 2`} />
@@ -519,7 +442,7 @@ export function AdminTeamsPage() {
               {(id) => (
                 <select id={id} class="select" value={edit.level} onChange={(e) => setEdit({ ...edit, level: Number((e.target as HTMLSelectElement).value) })}>
                   {[1, 2, 3, 4].map((level) => (
-                    <option value={level}>{t`Team ${level}`}</option>
+                    <option value={level}>{teamNumber(level)}</option>
                   ))}
                 </select>
               )}
@@ -579,119 +502,225 @@ export function AdminTeamsPage() {
   );
 }
 
+/** How far inviting a new coach got; after an error it goes on from there instead of creating the person twice. */
+interface CoachInvite {
+  personId: number;
+  name: string;
+  isCoach: boolean;
+  link: AccessLink | null;
+  /** What went wrong with the step that comes next */
+  error: string | null;
+}
+
+/** Coaches of a team: invite somebody new in one step, or make somebody of the club a coach. */
 function CoachesSheet({ team, onClose }: { team: { id: number; name: string }; onClose: () => void }) {
   const { refresh } = useSession();
   const persons = useQuery<{ persons: AdminPerson[] }>("/admin/persons");
-  const [filter, setFilter] = useState("");
-  const coaches = (persons.data?.persons ?? []).filter((p) => p.teams.some((m) => m.name === team.name && m.role === "coach"));
-  const candidates = (persons.data?.persons ?? []).filter(
-    (p) => !coaches.includes(p) && (!filter || personName(p.person).toLowerCase().includes(filter.toLowerCase())),
-  );
+  const [first, setFirst] = useState("");
+  const [last, setLast] = useState("");
+  const [invite, setInvite] = useState<CoachInvite | null>(null);
+  const all = persons.data?.persons ?? [];
+  const isCoach = (p: AdminPerson) => p.teams.some((m) => m.id === team.id && m.role === "coach");
+  const coaches = all.filter(isCoach);
+  const typed = `${first} ${last}`.trim();
+  // The two fields are the search as well: whoever is in the club already should not be created again
+  const found = plain(typed).length > 1 ? all.filter((p) => !isCoach(p) && matches(p.person.firstName, first) && matches(p.person.lastName ?? "", last)) : [];
+  const same = all.filter((p) => plain(personName(p.person)) === plain(typed));
   const update = async () => {
-    invalidate("/admin/persons", "/teams");
+    invalidate("/admin/persons", "/admin/overview", "/teams");
     await persons.reload();
     await refresh();
   };
   const teamName = team.name;
+
+  /** Creates the person, makes them coach and creates the link, each with its own route; goes on where it stopped. */
+  const run = async (from: CoachInvite | null) => {
+    let state = from;
+    const name = state?.name ?? typed;
+    try {
+      if (!state) {
+        const { id } = await api.post<{ id: number }>("/admin/persons", { firstName: first.trim(), lastName: last.trim() || null });
+        state = { personId: id, name, isCoach: false, link: null, error: null };
+      }
+      if (!state.isCoach) {
+        await api.post(`/teams/${team.id}/members`, { personId: state.personId, role: "coach" });
+        state = { ...state, isCoach: true, error: null };
+      }
+      const link = await api.post<AccessLink>(`/persons/${state.personId}/personal-link`, {});
+      state = { ...state, link, error: null };
+    } catch (err) {
+      // Nothing created yet: the fields stay as they are, the button shows the error
+      if (!state) throw err;
+      state = { ...state, error: errorMessage(err) };
+    } finally {
+      if (state) setInvite(state);
+      await update();
+    }
+    setFirst("");
+    setLast("");
+  };
+
+  if (invite) {
+    const name = invite.name;
+    const error = invite.error ?? "";
+    return (
+      <Sheet open onClose={onClose} title={t`Coaches of ${teamName}`}>
+        {invite.link ? (
+          <>
+            <p>
+              <Trans>
+                <strong>{name}</strong> is a coach of {teamName}. Send this link to {name} personally; it sets up the access to the app.
+              </Trans>
+            </p>
+            <AccessLinkBox link={invite.link} />
+          </>
+        ) : (
+          <>
+            <Notice kind="warn">
+              {invite.isCoach
+                ? t`${name} is a coach of ${teamName}. Only the access link is missing: ${error}`
+                : t`${name} is created, but not a coach of ${teamName} yet: ${error}`}
+            </Notice>
+            <Button variant="primary" size="lg" block onClick={() => run(invite)}>
+              {invite.isCoach ? t`Create access link again` : t`Continue`}
+            </Button>
+          </>
+        )}
+        <Button onClick={() => setInvite(null)}>
+          <Trans>Back to the coaches</Trans>
+        </Button>
+      </Sheet>
+    );
+  }
+
   return (
     <Sheet open onClose={onClose} title={t`Coaches of ${teamName}`}>
-      {!persons.data ? <Spinner /> : null}
-      <ul class="list">
-        {coaches.map((c) => (
-          <li class="list-row">
-            <span class="main">
-              <span class="title">{personName(c.person)}</span>
-              <span class="sub">{c.hasAccount ? t`has access` : t`no access yet – create a link under People`}</span>
-            </span>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={async () => {
-                await api.del(`/teams/${team.id}/members/${c.person.id}?role=coach`);
-                await update();
-              }}
-            >
-              <Trans>Remove</Trans>
-            </Button>
-          </li>
-        ))}
-      </ul>
-      {!coaches.length && persons.data ? (
+      {persons.error ? <ErrorBox error={persons.error} onRetry={persons.reload} /> : !persons.data ? <Spinner /> : null}
+      {coaches.length ? (
+        <ul class="list outlined">
+          {coaches.map((c) => {
+            const name = personName(c.person);
+            return (
+              <li key={c.person.id} class="list-row">
+                <span class="main">
+                  <span class="title">{name}</span>
+                  <span class="sub">{c.hasAccount ? t`has access` : t`no access yet`}</span>
+                </span>
+                {c.hasAccount ? null : (
+                  <Button size="sm" icon="link" onClick={() => run({ personId: c.person.id, name, isCoach: true, link: null, error: null })}>
+                    <Trans>Access link</Trans>
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={async () => {
+                    await api.del(`/teams/${team.id}/members/${c.person.id}?role=coach`);
+                    await update();
+                  }}
+                >
+                  <Trans>Remove</Trans>
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : persons.data ? (
         <p class="muted">
           <Trans>No coach assigned yet.</Trans>
         </p>
       ) : null}
-      <TextField label={t`Search person`} value={filter} onInput={setFilter} placeholder={t`Name`} />
-      <ul class="list" style={{ maxHeight: "40vh", overflowY: "auto" }}>
-        {candidates.slice(0, 30).map((p) => {
-          const children = p.children;
-          return (
-            <li class="list-row">
-              <span class="main">
-                <span class="title">{personName(p.person)}</span>
-                <span class="sub">
-                  {p.teams.map((m) => `${m.name} (${roleLabel(m.role, m.isGroup)})`).join(", ") || (children ? t`Parent of ${children}` : t`no team`)}
-                </span>
-              </span>
-              <Button
-                size="sm"
-                onClick={async () => {
-                  await api.post(`/teams/${team.id}/members`, { personId: p.person.id, role: "coach" });
-                  const firstName = p.person.firstName;
-                  toast(t`${firstName} is now a coach of ${teamName}.`);
-                  await update();
-                }}
-              >
-                <Trans>Make coach</Trans>
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
-      <p class="small muted">
-        <Trans>Create new coaches under People first.</Trans>
-      </p>
+      <section class="stack-sm" aria-label={t`Add coach`}>
+        <strong>
+          <Trans>Add coach</Trans>
+        </strong>
+        <div class="grid-2">
+          <TextField label={t`First name`} value={first} onInput={setFirst} maxLength={50} />
+          <TextField label={t`Last name`} value={last} onInput={setLast} maxLength={50} />
+        </div>
+        {same.length ? (
+          <Notice kind="yellow" icon="alert">
+            {same.every(isCoach)
+              ? t`${typed} is already a coach of ${teamName}.`
+              : t`${typed} is already in the club. Make this person a coach instead of creating a second one.`}
+          </Notice>
+        ) : null}
+        {found.length ? (
+          <ul class="list outlined" aria-label={t`Already in the club`} style={{ maxHeight: "32vh", overflowY: "auto" }}>
+            {found.slice(0, 30).map((p) => {
+              const children = p.children;
+              return (
+                <li key={p.person.id} class="list-row">
+                  <span class="main">
+                    <span class="title">{personName(p.person)}</span>
+                    <span class="sub">
+                      {p.teams.map((m) => `${m.name} (${roleLabel(m.role, m.isGroup)})`).join(", ") || (children ? t`Parent of ${children}` : t`no team`)}
+                    </span>
+                  </span>
+                  <Button
+                    size="sm"
+                    onClick={async () => {
+                      await api.post(`/teams/${team.id}/members`, { personId: p.person.id, role: "coach" });
+                      const firstName = p.person.firstName;
+                      toast(t`${firstName} is now a coach of ${teamName}.`);
+                      setFirst("");
+                      setLast("");
+                      await update();
+                    }}
+                  >
+                    <Trans>Make coach</Trans>
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+        <Button variant={same.length ? "secondary" : "primary"} size="lg" block disabled={!first.trim() || !persons.data} onClick={() => run(null)}>
+          {same.length ? t`Someone else: invite as a new coach` : t`Invite as a new coach`}
+        </Button>
+        <p class="small muted">
+          <Trans>Creates the person, makes them a coach of {teamName} and shows the access link to share.</Trans>
+        </p>
+      </section>
     </Sheet>
   );
 }
 
-// People ------------------------------------------------------------------------------
+interface AccessLink {
+  url: string;
+  expiresAt: string;
+}
 
-/**
- * Group invitation links (a team's shared player and parent link) for the whole club: practical while teams start,
- * switched off once most people are in the app (shared/invites.ts, docs/operation.md).
- */
-function GroupLinksSwitch() {
-  const club = useClub();
-  const change = async (on: boolean) => {
-    if (
-      !on &&
-      !(await confirmDialog({
-        title: t`Switch off group invitation links?`,
-        message: t`The open player and parent links of all teams stop working right away. Personal links and parent links for one child keep working.`,
-        confirmLabel: t`Switch off`,
-      }))
-    ) {
-      return;
-    }
-    setClub(await api.put<ClubProfile>("/admin/club", { groupLinks: on }));
-    invalidate("/teams");
-  };
+/** A personal access link to show and share (POST /persons/:id/personal-link). */
+function AccessLinkBox({ link }: { link: AccessLink }) {
+  const validUntil = fullDate(isoToLocalDate(link.expiresAt));
   return (
-    <section class="card card-body stack-sm" aria-label={t`Group invitation links`}>
-      <SwitchRow
-        label={t`Group invitation links`}
-        sub={club.groupLinks ? t`Coaches can share a player link and a parent link for their team.` : t`Off: only personal links and parent links for one child.`}
-        checked={club.groupLinks}
-        onChange={change}
-        info={{
-          title: t`Group invitation links`,
-          text: t`Group links are practical while a team starts with the app: one link for all players, one for all parents. Once most people are in the app, no more group links should be created: use personal links instead, which work only for one person. The parent link for one child stays available.`,
-        }}
-      />
-    </section>
+    <div class="stack-sm">
+      <QrLink url={link.url} />
+      <div class="url-box">{link.url}</div>
+      <div class="btn-row">
+        <Button
+          variant="primary"
+          icon="share"
+          onClick={() => {
+            const club = clubName();
+            return shareLink(club, t`Your personal access to the ${club} app`, link.url);
+          }}
+        >
+          <Trans>Share</Trans>
+        </Button>
+        <Button icon="copy" onClick={() => copyText(link.url)}>
+          <Trans>Copy</Trans>
+        </Button>
+      </div>
+      <p class="small muted">
+        <Trans>Valid until {validUntil}, can only be used once.</Trans>
+      </p>
+    </div>
   );
 }
+
+// People ------------------------------------------------------------------------------
 
 export function AdminPersonsPage() {
   useDocumentTitle(t`People`);
@@ -701,9 +730,13 @@ export function AdminPersonsPage() {
   const [team, setTeam] = useState("");
   const [year, setYear] = useState("");
   const [role, setRole] = useState<RoleFilter>("all");
+  const [noAccess, setNoAccess] = useState(false);
   const [activity, setActivity] = useState<ActivityFilter>("");
   const [sort, setSort] = useState<SortOrder>("name");
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  // From the search on the start page of the administration
+  const { query } = useLocation();
+  const [selectedId, setSelectedId] = useState<number | null>(Number(query.person) || null);
   const [createOpen, setCreateOpen] = useState(false);
   const persons = data?.persons ?? [];
   const selected = persons.find((p) => p.person.id === selectedId) ?? null;
@@ -712,7 +745,7 @@ export function AdminPersonsPage() {
   const list = useMemo(
     () =>
       persons.filter((p) => {
-        if (filter && !personName(p.person).toLowerCase().includes(filter.toLowerCase())) return false;
+        if (filter && !matches(personName(p.person), filter)) return false;
         if (year && (year === NONE ? p.birthYear != null : String(p.birthYear) !== year)) return false;
         // With team: members and parents of members
         const inTeam = (m: { name: string; role: string }) => !team || m.name === team;
@@ -725,117 +758,128 @@ export function AdminPersonsPage() {
         if (role === "none" && !withoutRole(p)) return false;
         if (activity === "stale" && !(p.hasAccount && (daysSinceSeen(p) ?? Infinity) > STALE_DAYS)) return false;
         if (activity === "never" && !(p.hasAccount && !p.lastSeenOn)) return false;
-        if (activity === "noaccount" && p.hasAccount) return false;
+        if (noAccess && p.hasAccount) return false;
         return true;
       }).sort((a, b) => (sort === "activity" ? activityRank(b) - activityRank(a) : 0)),
-    [data, filter, team, year, role, activity, sort],
+    [data, filter, team, year, role, noAccess, activity, sort],
   );
   const noRoleCount = persons.filter(withoutRole).length;
   const staleDays = STALE_DAYS;
   const shown = list.length;
   const total = persons.length;
+  const moreCount = [team, year, activity, role === "none", sort !== "name"].filter(Boolean).length;
+  const filtered = !!(filter || team || year || activity || noAccess || role !== "all");
+  const reset = () => {
+    setFilter("");
+    setTeam("");
+    setYear("");
+    setRole("all");
+    setNoAccess(false);
+    setActivity("");
+  };
+  const chip = (label: string, on: boolean, toggle: () => void) => (
+    <button type="button" aria-pressed={on ? "true" : "false"} onClick={toggle}>
+      {label}
+    </button>
+  );
   return (
     <AdminOnly>
       <main class="page">
-        <TopBar title={t`People`} kicker={t`Administration`} back="/verwaltung" />
+        <TopBar
+          title={t`People`}
+          kicker={t`Administration`}
+          back="/verwaltung"
+          actions={
+            <button type="button" class="icon-btn" aria-label={t`Add person`} onClick={() => setCreateOpen(true)}>
+              <Icon name="plus" size={24} stroke={2.2} />
+            </button>
+          }
+        />
         <div class="content">
-          <GroupLinksSwitch />
           <OpenMainTeams onChanged={reload} />
-          <div class="row-gap">
-            <div style={{ flex: 1 }}>
-              <TextField label={t`Search`} value={filter} onInput={setFilter} placeholder={t`Name`} />
+          <div class="list-controls">
+            <SearchField label={t`Search`} placeholder={data ? plural(total, { one: "Search name (# person)", other: "Search name (# people)" }) : t`Name`} value={filter} onInput={setFilter} />
+            <div class="filter-row" role="group" aria-label={t`Filter people`}>
+              {chip(t`All`, role === "all" && !noAccess, () => {
+                setRole("all");
+                setNoAccess(false);
+              })}
+              {chip(t({ message: "Players", context: "short" }), role === "player", () => setRole(role === "player" ? "all" : "player"))}
+              {chip(t({ message: "Coaches", context: "short" }), role === "coach", () => setRole(role === "coach" ? "all" : "coach"))}
+              {chip(t`Parents`, role === "parent", () => setRole(role === "parent" ? "all" : "parent"))}
+              {/* Goes with the others: players without access */}
+              {chip(t`Without access`, noAccess, () => setNoAccess(!noAccess))}
             </div>
-          </div>
-          <div class="row-gap" style={{ alignItems: "flex-end" }}>
-            <div style={{ flex: 1 }}>
-              <Field label={t({ message: "Team", context: "filter" })}>
-                {(id) => (
-                  <select id={id} class="select" value={team} onChange={(e) => setTeam((e.target as HTMLSelectElement).value)}>
-                    <option value="">{t`All`}</option>
-                    {teamNames.map((n) => (
-                      <option value={n}>{n}</option>
-                    ))}
-                    <option value={NONE}>{t`Without team`}</option>
-                  </select>
-                )}
-              </Field>
+            <div class="row-gap" style={{ justifyContent: "space-between" }}>
+              <span class="small muted">
+                {!data ? "" : shown === total ? plural(total, { one: "# person", other: "# people" }) : t`${shown} of ${total} people`}
+                {filtered ? (
+                  <>
+                    {" · "}
+                    <button type="button" class="link-button" onClick={reset}>
+                      <Trans>Reset filters</Trans>
+                    </button>
+                  </>
+                ) : null}
+              </span>
+              <button type="button" class="link-btn small" aria-expanded={moreOpen ? "true" : "false"} onClick={() => setMoreOpen(!moreOpen)}>
+                {moreCount ? t`More filters (${moreCount})` : t`More filters`}
+              </button>
             </div>
-            <div style={{ flex: 1 }}>
-              <Field label={t`Year of birth`}>
-                {(id) => (
-                  <select id={id} class="select" value={year} onChange={(e) => setYear((e.target as HTMLSelectElement).value)}>
-                    <option value="">{t`All`}</option>
-                    {years.map((y) => (
-                      <option value={String(y)}>{y}</option>
-                    ))}
-                    <option value={NONE}>{t`Not specified`}</option>
-                  </select>
-                )}
-              </Field>
-            </div>
-          </div>
-          <Segmented
-            label={t`Role`}
-            value={role}
-            onChange={setRole}
-            options={[
-              { value: "all", label: t`All` },
-              { value: "player", label: t({ message: "Players", context: "short" }) },
-              { value: "coach", label: t({ message: "Coaches", context: "short" }) },
-              { value: "parent", label: t`Parents` },
-              { value: "none", label: data ? t`No role (${noRoleCount})` : t`No role` },
-            ]}
-          />
-          <div class="row-gap" style={{ alignItems: "flex-end" }}>
-            <div style={{ flex: 1 }}>
-              <Field label={t`Activity`}>
-                {(id) => (
-                  <select id={id} class="select" value={activity} onChange={(e) => setActivity((e.target as HTMLSelectElement).value as ActivityFilter)}>
-                    <option value="">{t`All`}</option>
-                    <option value="stale">{t`Not active for over ${staleDays} days`}</option>
-                    <option value="never">{t`Access never used`}</option>
-                    <option value="noaccount">{t`No access`}</option>
-                  </select>
-                )}
-              </Field>
-            </div>
-            <div style={{ flex: 1 }}>
-              <Field label={t`Sort by`}>
-                {(id) => (
-                  <select id={id} class="select" value={sort} onChange={(e) => setSort((e.target as HTMLSelectElement).value as SortOrder)}>
-                    <option value="name">{t`Name`}</option>
-                    <option value="activity">{t`Last active`}</option>
-                  </select>
-                )}
-              </Field>
-            </div>
-          </div>
-          <Button icon="plus" onClick={() => setCreateOpen(true)}>
-            <Trans>Add person</Trans>
-          </Button>
-          {error ? <ErrorBox error={error} onRetry={reload} /> : null}
-          {!data ? <Spinner /> : null}
-          <p class="small muted">
-            {shown === total ? plural(total, { one: "# person", other: "# people" }) : t`${shown} of ${total} people`}
-            {team || year || role !== "all" || filter || activity ? (
-              <>
-                {" · "}
-                <button
-                  type="button"
-                  class="link-button"
-                  onClick={() => {
-                    setFilter("");
-                    setTeam("");
-                    setYear("");
-                    setRole("all");
-                    setActivity("");
-                  }}
-                >
-                  <Trans>Reset filters</Trans>
-                </button>
-              </>
+            {moreOpen ? (
+              <div class="card card-body">
+                <div class="grid-2">
+                  <Field label={t({ message: "Team", context: "filter" })}>
+                    {(id) => (
+                      <select id={id} class="select" value={team} onChange={(e) => setTeam((e.target as HTMLSelectElement).value)}>
+                        <option value="">{t`All`}</option>
+                        {teamNames.map((n) => (
+                          <option value={n}>{n}</option>
+                        ))}
+                        <option value={NONE}>{t`Without team`}</option>
+                      </select>
+                    )}
+                  </Field>
+                  <Field label={t`Year of birth`}>
+                    {(id) => (
+                      <select id={id} class="select" value={year} onChange={(e) => setYear((e.target as HTMLSelectElement).value)}>
+                        <option value="">{t`All`}</option>
+                        {years.map((y) => (
+                          <option value={String(y)}>{y}</option>
+                        ))}
+                        <option value={NONE}>{t`Not specified`}</option>
+                      </select>
+                    )}
+                  </Field>
+                  <Field label={t`Activity`}>
+                    {(id) => (
+                      <select id={id} class="select" value={activity} onChange={(e) => setActivity((e.target as HTMLSelectElement).value as ActivityFilter)}>
+                        <option value="">{t`All`}</option>
+                        <option value="stale">{t`Not active for over ${staleDays} days`}</option>
+                        <option value="never">{t`Access never used`}</option>
+                      </select>
+                    )}
+                  </Field>
+                  <Field label={t`Sort by`}>
+                    {(id) => (
+                      <select id={id} class="select" value={sort} onChange={(e) => setSort((e.target as HTMLSelectElement).value as SortOrder)}>
+                        <option value="name">{t`Name`}</option>
+                        <option value="activity">{t`Last active`}</option>
+                      </select>
+                    )}
+                  </Field>
+                </div>
+                <SwitchRow
+                  label={data ? t`No role (${noRoleCount})` : t`No role`}
+                  sub={t`Neither team nor child, admin or approval: candidates for tidying up`}
+                  checked={role === "none"}
+                  onChange={(on) => setRole(on ? "none" : "all")}
+                />
+              </div>
             ) : null}
-          </p>
+          </div>
+          {error ? <ErrorBox error={error} onRetry={reload} /> : null}
+          {!data && !error ? <Spinner /> : null}
           <ul class="list">
             {list.map((p) => {
               const birthYear = p.birthYear;
@@ -892,7 +936,9 @@ function CreatePersonSheet({ onClose, onDone }: { onClose: () => void; onDone: (
   return (
     <Sheet open onClose={onClose} title={t`Add person`}>
       <p class="muted">
-        <Trans>For example new coaches. Coaches add players in the squad.</Trans>
+        <Trans>
+          For example new admins. You invite new coaches directly in <a href="/verwaltung/mannschaften">their team</a>, coaches add players in the squad.
+        </Trans>
       </p>
       <TextField label={t`First name`} value={first} onInput={setFirst} maxLength={50} />
       <TextField label={t`Last name`} value={last} onInput={setLast} maxLength={50} />
@@ -903,7 +949,8 @@ function CreatePersonSheet({ onClose, onDone }: { onClose: () => void; onDone: (
         disabled={!first.trim()}
         onClick={async () => {
           await api.post("/admin/persons", { firstName: first.trim(), lastName: last.trim() || null });
-          toast(t`Created. Assign the person as a coach under Teams.`);
+          toast(t`Person created.`);
+          invalidate("/admin/overview");
           onClose();
           onDone();
         }}
@@ -1394,12 +1441,11 @@ function DeletePersonSection({ p, all, onDeleted }: { p: AdminPerson; all: Admin
 
 function PersonAdminSheet({ p, all, selfId, onClose, onChanged }: { p: AdminPerson; all: AdminPerson[]; selfId: number; onClose: () => void; onChanged: () => void }) {
   const [email, setEmail] = useState(p.adminEmail ?? "");
-  const [link, setLink] = useState<{ url: string; expiresAt: string } | null>(null);
+  const [link, setLink] = useState<AccessLink | null>(null);
   const [clearEmail, setClearEmail] = useState(false);
   const children = p.children;
   const firstName = p.person.firstName;
   const fullName = personName(p.person);
-  const validUntil = link ? fullDate(isoToLocalDate(link.expiresAt)) : "";
   let lastSeen = activityLabel(p);
   if (p.lastSeenOn && p.hasAccount) {
     const date = fullDate(p.lastSeenOn);
@@ -1438,35 +1484,12 @@ function PersonAdminSheet({ p, all, selfId, onClose, onChanged }: { p: AdminPers
         <Button
           icon="link"
           onClick={async () => {
-            setLink(await api.post<{ url: string; expiresAt: string }>(`/persons/${p.person.id}/personal-link`, p.hasEmail && clearEmail ? { clearEmail: true } : {}));
+            setLink(await api.post<AccessLink>(`/persons/${p.person.id}/personal-link`, p.hasEmail && clearEmail ? { clearEmail: true } : {}));
           }}
         >
           <Trans>Create personal link</Trans>
         </Button>
-        {link ? (
-          <div class="stack-sm">
-            <QrLink url={link.url} />
-            <div class="url-box">{link.url}</div>
-            <div class="btn-row">
-              <Button
-                variant="primary"
-                icon="share"
-                onClick={() => {
-                  const club = clubName();
-                  shareLink(club, t`Your personal access to the ${club} app`, link.url);
-                }}
-              >
-                <Trans>Share</Trans>
-              </Button>
-              <Button icon="copy" onClick={() => copyText(link.url)}>
-                <Trans>Copy</Trans>
-              </Button>
-            </div>
-            <p class="small muted">
-              <Trans>Valid until {validUntil}, can only be used once.</Trans>
-            </p>
-          </div>
-        ) : null}
+        {link ? <AccessLinkBox link={link} /> : null}
       </section>
       <ChildParentLinkSection p={p} />
       <AdminAvatar personId={p.person.id} name={personName(p.person)} />
@@ -1626,7 +1649,9 @@ export function AdminAgeClassesPage() {
   const path = seasonId ? `/seasons/${seasonId}/age-classes` : "/age-classes";
   const { data, error, reload } = useQuery<{ season?: { name: string } | null; ageClasses: AgeClass[] }>(path);
   const [rows, setRows] = useState<AgeClass[] | null>(null);
-  // Duties taken by approved people from all teams (e.g. youth referee): a column each, ticked per class
+  // The rows as taken from the server: anything else is not saved yet
+  const [saved, setSaved] = useState("");
+  // Duties taken by approved people from all teams (e.g. youth referee): a switch each in the sheet of a class
   const dutiesOn = useModule("duties");
   const dutyTypes = useQuery<{ types: { id: number; name: string; whoQualified: boolean; archived: boolean }[] }>(dutiesOn ? "/duty-types" : null);
   const requiredChoices = (dutyTypes.data?.types ?? []).filter((dt) => dt.whoQualified && !dt.archived);
@@ -1636,11 +1661,14 @@ export function AdminAgeClassesPage() {
     if (!data || seededFor.current === path) return;
     seededFor.current = path;
     // The code as saved: renaming it takes the teams of the class along
-    setRows(data.ageClasses.map((a) => ({ ...a, was: a.code })));
+    const seeded = data.ageClasses.map((a) => ({ ...a, was: a.code }));
+    setRows(seeded);
+    setSaved(JSON.stringify(seeded));
   }, [data, path]);
 
   const update = (i: number, patch: Partial<AgeClass>) => setRows((r) => r!.map((x, j) => (j === i ? { ...x, ...patch } : x)));
-  const num = (v: string) => (v.trim() === "" ? null : Number(v));
+  const [openRow, setOpenRow] = useState<number | null>(null);
+  const changed = !!rows && JSON.stringify(rows) !== saved;
 
   return (
     <AdminOnly>
@@ -1660,121 +1688,51 @@ export function AdminAgeClassesPage() {
           {error ? <ErrorBox error={error} onRetry={reload} /> : null}
           {!rows ? <Spinner /> : null}
           {rows ? (
-            <div class="card scroll-x">
-              <table class="table">
-                <thead>
-                  <tr>
-                    <th>
-                      <Trans context="age group">Code</Trans>
-                    </th>
-                    <th>
-                      <Trans>Name</Trans>
-                    </th>
-                    <th>
-                      <Trans>Rank</Trans>
-                    </th>
-                    <th>
-                      <Trans>Youth</Trans>
-                    </th>
-                    <th>
-                      <Trans>Born from</Trans>
-                    </th>
-                    <th>
-                      <Trans>Born to</Trans>
-                    </th>
-                    <th>
-                      <Trans>Game (min.)</Trans>
-                    </th>
-                    {requiredChoices.map((dt) => (
-                      <th>{dt.name}</th>
-                    ))}
-                    <th>
-                      <span class="sr-only">
-                        <Trans>Remove</Trans>
+            <ul class="list" aria-label={t`Age groups`}>
+              {rows.map((r, i) => {
+                const minutes = r.gameMinutes;
+                return (
+                  <li key={i}>
+                    <button type="button" class="list-row" onClick={() => setOpenRow(i)}>
+                      <span class="team-badge row-badge">{r.code || "?"}</span>
+                      <span class="main">
+                        <span class="title">{r.name || t`New class`}</span>
+                        <span class="sub">{[bornLabel(r), t`${minutes} min. game`].filter(Boolean).join(" · ")}</span>
+                        {r.isYouth && !(r.childLimits ?? FULL_LIMITS).account ? (
+                          <span class="sub">
+                            <Trans>Children without own access</Trans>
+                          </span>
+                        ) : null}
                       </span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r, i) => {
-                    const name = r.name;
-                    return (
-                      <tr>
-                        <td>
-                          <input class="input" style={{ width: "64px" }} value={r.code} aria-label={t({ message: "Code", context: "age group" })} onInput={(e) => update(i, { code: (e.target as HTMLInputElement).value })} />
-                        </td>
-                        <td>
-                          <input class="input" style={{ minWidth: "160px" }} value={r.name} aria-label={t`Name`} onInput={(e) => update(i, { name: (e.target as HTMLInputElement).value })} />
-                        </td>
-                        <td>
-                          <input class="input" style={{ width: "52px" }} inputMode="numeric" value={r.rank} aria-label={t`Rank`} onInput={(e) => update(i, { rank: Number((e.target as HTMLInputElement).value) || 0 })} />
-                        </td>
-                        <td>
-                          <input type="checkbox" checked={r.isYouth} aria-label={t`Youth`} onChange={(e) => update(i, { isYouth: (e.target as HTMLInputElement).checked })} style={{ width: "22px", height: "22px" }} />
-                        </td>
-                        <td>
-                          <input class="input" style={{ width: "72px" }} inputMode="numeric" value={r.birthYearMin ?? ""} aria-label={t`Oldest year of birth`} onInput={(e) => update(i, { birthYearMin: num((e.target as HTMLInputElement).value) })} />
-                        </td>
-                        <td>
-                          <input class="input" style={{ width: "72px" }} inputMode="numeric" value={r.birthYearMax ?? ""} aria-label={t`Youngest year of birth`} onInput={(e) => update(i, { birthYearMax: num((e.target as HTMLInputElement).value) })} />
-                        </td>
-                        <td>
-                          <input class="input" style={{ width: "64px" }} inputMode="numeric" value={r.gameMinutes} aria-label={t`Game duration in minutes`} onChange={(e) => update(i, { gameMinutes: Number((e.target as HTMLInputElement).value) || 90 })} />
-                        </td>
-                        {requiredChoices.map((dt) => {
-                          const duty = dt.name;
-                          return (
-                            <td>
-                              <input
-                                type="checkbox"
-                                checked={r.requiredDuties.includes(dt.id)}
-                                aria-label={t`${duty} at home games of ${name}`}
-                                onChange={(e) => {
-                                  const on = (e.target as HTMLInputElement).checked;
-                                  update(i, { requiredDuties: on ? [...r.requiredDuties, dt.id] : r.requiredDuties.filter((id) => id !== dt.id) });
-                                }}
-                                style={{ width: "22px", height: "22px" }}
-                              />
-                            </td>
-                          );
-                        })}
-                        <td>
-                          <button type="button" class="icon-btn" aria-label={t`Remove ${name}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}>
-                            <Icon name="trash" size={18} />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                      <Icon name="chevron" size={18} />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           ) : null}
-          {rows?.some((r) => r.isYouth) ? (
-            <section class="card card-body stack-sm" aria-label={t`Children in the app`}>
-              <h2 class="section-title" style={{ margin: 0 }}>
-                <Trans>Children in the app</Trans>
-                <InfoButton topic="childLimits" />
-              </h2>
-              <ul class="list">
-                {rows.map((r, i) =>
-                  r.isYouth ? (
-                    <li class="list-row" style={{ flexWrap: "wrap", gap: "8px 16px" }}>
-                      <strong style={{ minWidth: "100%" }}>{r.name || r.code || t`New class`}</strong>
-                      <ChildLimitControls name={r.name || r.code} value={r.childLimits ?? FULL_LIMITS} onChange={(childLimits) => update(i, { childLimits })} />
-                    </li>
-                  ) : null,
-                )}
-              </ul>
-              <p class="small muted">
-                <Trans>Respond: accept and decline themselves. Stand-in requests: answer requests of other teams themselves.</Trans>
-              </p>
-            </section>
+          {rows && openRow != null && rows[openRow] ? (
+            <AgeClassSheet
+              value={rows[openRow]}
+              duties={requiredChoices}
+              onChange={(patch) => update(openRow, patch)}
+              onRemove={() => {
+                setRows(rows.filter((_, j) => j !== openRow));
+                setOpenRow(null);
+              }}
+              onClose={() => setOpenRow(null)}
+            />
           ) : null}
           {rows ? (
             <>
-              <Button icon="plus" onClick={() => setRows([...rows, { code: "", name: "", rank: 1, isYouth: true, birthYearMin: null, birthYearMax: null, gameMinutes: 90, requiredDuties: [], childLimits: FULL_LIMITS }])}>
-                <Trans>Add row</Trans>
+              <Button
+                icon="plus"
+                onClick={() => {
+                  setRows([...rows, { code: "", name: "", rank: 1, isYouth: true, birthYearMin: null, birthYearMax: null, gameMinutes: 90, requiredDuties: [], childLimits: FULL_LIMITS }]);
+                  setOpenRow(rows.length);
+                }}
+              >
+                <Trans>Add age group</Trans>
               </Button>
               {!seasonId ? (
                 <Button
@@ -1793,25 +1751,109 @@ export function AdminAgeClassesPage() {
                   <Trans>Age groups of the sport</Trans>
                 </Button>
               ) : null}
-              <Button
-                variant="primary"
-                size="lg"
-                onClick={async () => {
-                  const res = await api.put<{ teamsWithoutParents?: string[] }>(path, { ageClasses: rows.map((r) => ({ ...r, code: r.code.trim(), name: r.name.trim() })) });
-                  toast(t`Age groups saved.`);
-                  const teams = res?.teamsWithoutParents?.join(", ");
-                  if (teams) toast(t`No own access for children, but parents are not involved in: ${teams}. Only coaches can respond there.`, "error");
-                  seededFor.current = null;
-                  invalidate(path, "/teams");
-                }}
-              >
-                <Trans>Save</Trans>
-              </Button>
+              {/* The sheets only change the list; it is saved as a whole */}
+              <div class={`save-bar ${changed ? "open" : ""}`}>
+                {changed ? (
+                  <span class="small">
+                    <Trans>Changes are not saved yet.</Trans>
+                  </span>
+                ) : null}
+                <Button
+                  variant="primary"
+                  size="lg"
+                  block
+                  onClick={async () => {
+                    const res = await api.put<{ teamsWithoutParents?: string[] }>(path, { ageClasses: rows.map((r) => ({ ...r, code: r.code.trim(), name: r.name.trim() })) });
+                    toast(t`Age groups saved.`);
+                    const teams = res?.teamsWithoutParents?.join(", ");
+                    if (teams) toast(t`No own access for children, but parents are not involved in: ${teams}. Only coaches can respond there.`, "error");
+                    seededFor.current = null;
+                    invalidate(path, "/teams");
+                  }}
+                >
+                  <Trans>Save</Trans>
+                </Button>
+              </div>
             </>
           ) : null}
         </div>
       </main>
     </AdminOnly>
+  );
+}
+
+/** "born 2014 to 2015", "born 2007 or earlier" */
+function bornLabel(r: AgeClass): string {
+  const from = r.birthYearMin;
+  const to = r.birthYearMax;
+  if (from != null && to != null) return from === to ? t`born ${from}` : t`born ${from} to ${to}`;
+  if (from != null) return t`born ${from} or later`;
+  return to != null ? t`born ${to} or earlier` : "";
+}
+
+/** All fields of one age group and what its children may do themselves. */
+function AgeClassSheet(props: {
+  value: AgeClass;
+  duties: { id: number; name: string }[];
+  onChange: (patch: Partial<AgeClass>) => void;
+  onRemove: () => void;
+  onClose: () => void;
+}) {
+  const { value: r, onChange } = props;
+  const name = r.name || r.code;
+  const num = (v: string) => (v.trim() === "" ? null : Number(v));
+  return (
+    <Sheet open onClose={props.onClose} title={name || t`New class`}>
+      <TextField label={t`Name`} value={r.name} onInput={(v) => onChange({ name: v })} maxLength={60} />
+      <div class="grid-2">
+        <TextField label={t({ message: "Code", context: "age group" })} value={r.code} onInput={(v) => onChange({ code: v })} maxLength={10} />
+        <TextField label={t`Rank`} value={String(r.rank)} inputMode="numeric" onInput={(v) => onChange({ rank: Number(v) || 0 })} hint={t`From young to old`} />
+        <TextField label={t`Oldest year of birth`} value={String(r.birthYearMin ?? "")} inputMode="numeric" onInput={(v) => onChange({ birthYearMin: num(v) })} />
+        <TextField label={t`Youngest year of birth`} value={String(r.birthYearMax ?? "")} inputMode="numeric" onInput={(v) => onChange({ birthYearMax: num(v) })} />
+      </div>
+      <Field label={t`Game duration in minutes`}>
+        {(id) => (
+          <input
+            id={id}
+            class="input"
+            inputMode="numeric"
+            value={r.gameMinutes}
+            // Only when leaving the field: an empty one while typing would jump back to 90
+            onChange={(e) => onChange({ gameMinutes: Number((e.target as HTMLInputElement).value) || 90 })}
+          />
+        )}
+      </Field>
+      <SwitchRow label={t`Youth`} checked={r.isYouth} onChange={(on) => onChange({ isYouth: on })} />
+      {props.duties.map((dt) => {
+        const duty = dt.name;
+        return (
+          <SwitchRow
+            key={dt.id}
+            label={t`${duty} at home games of ${name}`}
+            checked={r.requiredDuties.includes(dt.id)}
+            onChange={(on) => onChange({ requiredDuties: on ? [...r.requiredDuties, dt.id] : r.requiredDuties.filter((id) => id !== dt.id) })}
+          />
+        );
+      })}
+      {r.isYouth ? (
+        <section class="stack-sm" aria-label={t`Children in the app`}>
+          <strong class="row-gap">
+            <Trans>Children in the app</Trans>
+            <InfoButton topic="childLimits" />
+          </strong>
+          <ChildLimitControls name={name} value={r.childLimits ?? FULL_LIMITS} onChange={(childLimits) => onChange({ childLimits })} />
+          <p class="small muted">
+            <Trans>Respond: accept and decline themselves. Stand-in requests: answer requests of other teams themselves.</Trans>
+          </p>
+        </section>
+      ) : null}
+      <Button variant="primary" size="lg" block onClick={props.onClose}>
+        <Trans>Done</Trans>
+      </Button>
+      <Button variant="ghost" icon="trash" onClick={props.onRemove}>
+        {t`Remove ${name}`}
+      </Button>
+    </Sheet>
   );
 }
 
@@ -2178,27 +2220,27 @@ function LocationSheet({ loc, onClose, onDone }: { loc: LocationRef & { inUse: b
   );
 }
 
-/** Upcoming, manually created events of other teams (own ones are under Events). */
-export function AdminExtraEventsPage() {
-  useDocumentTitle(t`Special events and games`);
+/** Trainings, games and special events of all teams (src/all-events.tsx). */
+export function AdminEventsPage() {
+  useDocumentTitle(t`Events`);
   return (
     <AdminOnly>
       <main class="page">
-        <TopBar title={t`Special events and games`} kicker={t`Administration`} back="/verwaltung" />
+        <TopBar
+          title={t`Events`}
+          kicker={t`Administration`}
+          back="/verwaltung"
+          actions={
+            <a class="icon-btn" href="/verwaltung/termin-neu" aria-label={t`Create special event`}>
+              <Icon name="plus" size={24} stroke={2.2} />
+            </a>
+          }
+        />
         <div class="content">
+          <AllEvents />
           <p class="small muted">
-            <Trans>
-              All upcoming special events and games created by hand of all teams. Tap to open the event, where you can edit, cancel or delete it.
-            </Trans>
+            <Trans>Tap an event to edit, cancel or delete it. You create games by hand in the team (Team → Create event).</Trans>
           </p>
-          <a class="btn btn-primary" href="/verwaltung/termin-neu">
-            <Icon name="plus" size={18} />
-            <Trans>Create special event</Trans>
-          </a>
-          <p class="small muted">
-            <Trans>You create games by hand in the team (Team → Create event).</Trans>
-          </p>
-          <ExtraEventList path="/admin/extra-events" empty={t`No upcoming special events or games created by hand.`} />
         </div>
       </main>
     </AdminOnly>

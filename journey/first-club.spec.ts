@@ -179,7 +179,7 @@ test("Trainer: Spieler aus einer Liste, Einladungslinks", async () => {
   await expect(page.getByText("2 Spieler angelegt")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(roster).toContainText("Mila Meyer");
-  await page.getByRole("button", { name: "Einladungen" }).click();
+  await page.getByRole("link", { name: "Einladungen" }).click();
   await page.getByRole("region", { name: "Spielerlink" }).getByRole("button", { name: /Link erzeugen/ }).click();
   playerLink = await page.getByRole("region", { name: "Spielerlink" }).locator(".url-box").innerText();
   await page.getByRole("region", { name: "Elternlink" }).getByRole("button", { name: /Link erzeugen/ }).click();
@@ -217,7 +217,7 @@ test("Eltern: Zugang über den Elternlink, Absage für das Kind, Trainer sieht d
   await expect(page.getByText(/„Krank“/).first()).toBeVisible();
 
   await coach.page.goto("/");
-  await coach.page.getByRole("link", { name: "Details und Erinnern" }).first().click();
+  await coach.page.getByRole("link", { name: /Zum Termin|Details und Erinnern/ }).first().click();
   await expect(coach.page.getByText("„Krank“")).toBeVisible();
   await expect(coach.page.getByText("Mila M.").first()).toBeVisible();
 });
@@ -225,9 +225,11 @@ test("Eltern: Zugang über den Elternlink, Absage für das Kind, Trainer sieht d
 test("Trainer: Helferplan an, Heimspiel anlegen, Fußball-Dienste, Mutter übernimmt Kuchen", async () => {
   const { page } = coach;
   await page.goto("/team");
-  await page.getByRole("button", { name: "Einstellungen" }).click();
+  await page.getByRole("link", { name: "Einstellungen" }).click();
+  await page.getByRole("group", { name: "Bereich" }).getByRole("button", { name: "Helfer" }).click();
   await page.getByRole("switch", { name: /Helferplan für diese Mannschaft/ }).click();
   await expect(page.getByText("Helferplan eingeschaltet.")).toBeVisible();
+  await page.goto("/team");
   await page.getByRole("link", { name: "Termin anlegen" }).click();
   await page.getByRole("group", { name: "Art des Termins" }).getByRole("button", { name: "Spiel" }).click();
   await page.getByLabel("Gegner oder Turnier").fill("SV Nachbarort");
@@ -318,6 +320,7 @@ test("Jede Seite lädt ohne Fehler: Admin, Trainer, Spieler und Eltern", async (
   const teamId = session.me.manageableTeams[0]!.id;
   const common = ["/", "/chat", "/profil", "/profil/benachrichtigungen", "/profil/geraete", "/hilfe", "/datenschutz", "/helfer"];
   await admin.page.goto("/verwaltung");
+  await admin.page.locator("details.menu-group > summary", { hasText: "Saison" }).click();
   await expect(admin.page.getByText("Vereinsplätze und weitere Orte")).toBeVisible();
   const adminProblems = await visitAll(admin.page, [
     ...common,

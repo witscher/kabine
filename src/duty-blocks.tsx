@@ -1,5 +1,6 @@
-// Time slots of helper duties: time display, the "Add time slot" form and "Helpers from".
-// Used in the Helpers tab (manage duties), on the event page and when creating a special event.
+// Shifts and tasks of helper duties: time display, the forms to add and change them, and "Who helps" (which people,
+// from which teams, do they sign up or does the coach assign them) with the finished sentence.
+// Used in the duty plan, in the Helpers tab (manage duties), on the event page and when creating a special event.
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "preact/hooks";
@@ -8,7 +9,7 @@ import { time } from "./format";
 import { currentLocale } from "./i18n";
 import { useQuery } from "./store";
 import type { HelpText } from "./help-texts";
-import { Button, Field, InfoButton, Segmented, Sheet, TextField } from "./ui";
+import { Button, Field, InfoButton, Segmented, Sheet, SwitchRow, TextField } from "./ui";
 
 export interface DutyTypeInfo {
   id: number;
@@ -46,10 +47,20 @@ export interface TemplateInfo {
     taskWhen: "before" | "after";
     helperMode?: HelperMode;
     helperTeams?: number[];
+    who?: Who;
+    assignOnly?: boolean;
   }[];
 }
 
-/** "Helpers from": as the duty type ("who helps"), certain teams, or taking turns (templates only). */
+/** Which people help. */
+export interface Who {
+  parents: boolean;
+  players: boolean;
+  coaches: boolean;
+  members: boolean;
+}
+
+/** From which teams: the event's own, certain teams, or certain teams taking turns (duty plan only). */
 export type HelperMode = "default" | "teams" | "rotate";
 
 /** "Helpers from" on a block, as the server sends it */
@@ -72,62 +83,156 @@ export function helperFromText(h: HelperFrom | null | undefined): string | null 
   return t`from ${teams}`;
 }
 
-export const helperFromHelp = (): HelpText => ({
-  title: t`Helpers from …`,
-  text: t`“As duty type”: as set under “Who helps” on the duty type, for example the parents of the event's team. “Teams”: only players of the chosen teams; for children the parents sign the child up and the child does the duty. They find the duty in the Helpers tab under “Help out”. “Taking turns” (templates only): each game the next team of the list is in charge and is told in its chat a week before. Coaches and admins can change the team in charge per game and see when it has an event of its own at the same time.`,
-  example: t`Home game of the first team: wipers taking turns from the under-11 and under-13 teams, stewards from the second team.`,
+export const whoHelpsHelp = (): HelpText => ({
+  title: t`Who helps`,
+  text: t`Parents do the duty themselves, players of children's teams are signed up by their parents. In teams without parents the players take the parents' place. With certain teams people find the duty in the Helpers tab under “Help out”. When teams take turns, the team is next whose last duty was longest ago; its chat is told a week before. Coaches and admins can change the team for a single game.`,
+  example: t`Home game of the first team: wipers are players of the under-11s and under-13s, taking turns; the counter is run by parents of the under-13s.`,
 });
 
 export function useTeamOptions() {
   return useQuery<{ teams: { id: number; name: string }[] }>("/duties/team-options").data?.teams ?? [];
 }
 
-/** Choice of "Helpers from". When taking turns, the order is the order of choosing (first chosen, first in charge). */
-export function HelperSourceField(props: { mode: HelperMode; teams: number[]; allowRotate: boolean; onChange: (mode: HelperMode, teams: number[]) => void }) {
+export const EVERYONE: Who = { parents: true, players: true, coaches: true, members: false };
+
+export interface Helpers {
+  who: Who;
+  assignOnly: boolean;
+  mode: HelperMode;
+  teams: number[];
+}
+
+/** Names joined as in a sentence: "A, B and C". */
+function joined(names: string[]): string {
+  return new Intl.ListFormat(intlTag(currentLocale()), { type: "conjunction" }).format(names);
+}
+
+/**
+ * The finished sentence: "Parents of the team", "Players of A, B and C, taking turns", "Coach assigns: …".
+ * invited: at special events the people come from all invited teams.
+ */
+export function whoText(h: { who: Who; assignOnly?: boolean; mode: HelperMode; teamNames: string[]; invited?: boolean }): string {
+  const w = h.who;
+  const all = w.parents && w.players && w.coaches;
+  if (h.mode === "default" && all && h.invited) return h.assignOnly ? t`The coach assigns: everyone invited` : t`Everyone invited`;
+  const people = joined(
+    [
+      w.parents ? t`Parents` : null,
+      w.players ? t({ message: "Players", context: "short" }) : null,
+      w.coaches ? t({ message: "Coaches", context: "short" }) : null,
+      w.members && h.mode === "default" ? t`Members` : null,
+    ].filter((x): x is string => !!x),
+  );
+  if (!people) return t`Nobody chosen yet`;
+  const teams = joined(h.teamNames);
+  const text =
+    h.mode === "default"
+      ? h.invited
+        ? t`${people} of the invited teams`
+        : t`${people} of the team`
+      : !h.teamNames.length
+        ? t`${people}, no team chosen yet`
+        : h.mode === "rotate"
+          ? t`${people} of ${teams}, taking turns`
+          : t`${people} of ${teams}`;
+  return h.assignOnly ? t`The coach assigns: ${text}` : text;
+}
+
+/** The sentence for a block from the server. */
+export function blockWho(b: { who?: Who | null; assignOnly?: boolean; helperFrom?: HelperFrom | null }, invited: boolean): string | null {
+  if (!b.who) return null;
+  const hf = b.helperFrom ?? null;
+  // Taking turns: at the event only the team of this time counts
+  const names = hf ? (hf.mode === "rotate" ? (hf.current ? [hf.current.name] : []) : hf.teams.map((tm) => tm.name)) : [];
+  const text = whoText({ who: b.who, assignOnly: b.assignOnly, mode: hf ? "teams" : "default", teamNames: names, invited });
+  return hf?.mode === "rotate" && hf.current ? t`${text} (this time)` : text;
+}
+
+export const helpersValid = (h: Helpers) => (h.who.parents || h.who.players || h.who.coaches || h.who.members) && (h.mode === "default" || h.teams.length > 0);
+
+/** "Who helps" in three questions, with the finished sentence below. */
+export function WhoHelpsField(props: { value: Helpers; allowRotate: boolean; invited?: boolean; onChange: (h: Helpers) => void }) {
+  const h = props.value;
   const options = useTeamOptions();
   const name = (id: number) => options.find((tm) => tm.id === id)?.name ?? "?";
-  const toggle = (id: number) => props.onChange(props.mode, props.teams.includes(id) ? props.teams.filter((x) => x !== id) : [...props.teams, id]);
-  const order = props.teams.map(name).join(" → ");
+  const set = (patch: Partial<Helpers>) => props.onChange({ ...h, ...patch });
+  const chip = (label: string, on: boolean, toggle: () => void) => (
+    <button type="button" class={`chip ${on ? "selected" : ""}`} aria-pressed={on ? "true" : "false"} onClick={toggle}>
+      {label}
+    </button>
+  );
+  const certain = h.mode !== "default";
   return (
-    <div class="field stack-sm" role="group" aria-label={t`Helpers from`}>
+    <section class="who-helps" aria-label={t`Who helps`}>
       <span class="field-label">
-        <Trans>Helpers from …</Trans> <InfoButton topic={helperFromHelp()} />
+        <Trans>Who helps?</Trans> <InfoButton topic={whoHelpsHelp()} />
       </span>
-      <Segmented<HelperMode>
-        label={t`Where the helpers come from`}
-        value={props.mode}
-        onChange={(m) => props.onChange(m, m === "default" ? [] : props.teams)}
+      <div class="chips" role="group" aria-label={t`People who help`}>
+        {chip(t`Parents`, h.who.parents, () => set({ who: { ...h.who, parents: !h.who.parents } }))}
+        {chip(t({ message: "Players", context: "short" }), h.who.players, () => set({ who: { ...h.who, players: !h.who.players } }))}
+        {chip(t({ message: "Coaches", context: "short" }), h.who.coaches, () => set({ who: { ...h.who, coaches: !h.who.coaches } }))}
+        {!certain ? chip(t`Members`, h.who.members, () => set({ who: { ...h.who, members: !h.who.members } })) : null}
+      </div>
+      <Segmented<"own" | "teams">
+        label={t`From which teams`}
+        value={certain ? "teams" : "own"}
+        onChange={(v) => set(v === "own" ? { mode: "default", teams: [] } : { mode: "teams", who: { ...h.who, members: false } })}
         options={[
-          { value: "default", label: t`As duty type` },
-          { value: "teams", label: t`Teams` },
-          ...(props.allowRotate ? [{ value: "rotate" as const, label: t`Taking turns` }] : []),
+          { value: "own", label: props.invited ? t`Invited teams` : t`Own team` },
+          { value: "teams", label: t`Certain teams` },
         ]}
       />
-      {props.mode !== "default" ? (
-        <>
-          <div class="chips" role="group" aria-label={t`Teams for helpers from`}>
-            {options.map((tm) => {
-              const i = props.teams.indexOf(tm.id);
-              return (
-                <button type="button" class={`chip ${i >= 0 ? "selected" : ""}`} aria-pressed={i >= 0 ? "true" : "false"} onClick={() => toggle(tm.id)}>
-                  {props.mode === "rotate" && i >= 0 ? `${i + 1}. ` : ""}
-                  {tm.name}
-                </button>
-              );
-            })}
-          </div>
-          <span class="small muted">
-            {props.mode === "rotate"
-              ? props.teams.length
-                ? t`Order: ${order}. Each game the next team is in charge.`
-                : t`Choose the teams in the order in which they take their turns.`
-              : t`Only players of these teams sign up, children through their parents.`}
-          </span>
-        </>
+      {certain ? (
+        <div class="chips" role="group" aria-label={t`Teams that help`}>
+          {options.map((tm) => chip(tm.name, h.teams.includes(tm.id), () => set({ teams: h.teams.includes(tm.id) ? h.teams.filter((x) => x !== tm.id) : [...h.teams, tm.id] })))}
+        </div>
       ) : null}
-    </div>
+      <ul class="list">
+        {certain && props.allowRotate ? (
+          <li>
+            <SwitchRow label={t`Teams take turns`} sub={t`One team per game, always the one whose last duty was longest ago`} checked={h.mode === "rotate"} onChange={(on) => set({ mode: on ? "rotate" : "teams" })} />
+          </li>
+        ) : null}
+        <li>
+          <SwitchRow label={t`The coach assigns`} sub={t`Otherwise people sign up themselves`} checked={h.assignOnly} onChange={(assignOnly) => set({ assignOnly })} />
+        </li>
+      </ul>
+      <p class="duty-preview" aria-live="polite">
+        {whoText({ who: h.who, assignOnly: h.assignOnly, mode: h.mode, teamNames: h.teams.map(name), invited: props.invited })}
+      </p>
+    </section>
   );
 }
+
+/** "Who helps" folded to its sentence; opens on a tap. For forms where the default usually fits. */
+export function WhoHelpsFold(props: Parameters<typeof WhoHelpsField>[0]) {
+  const [open, setOpen] = useState(!helpersValid(props.value));
+  const options = useTeamOptions();
+  if (open) return <WhoHelpsField {...props} />;
+  const h = props.value;
+  return (
+    <button type="button" class="who-fold" onClick={() => setOpen(true)}>
+      <span class="main">
+        <span class="small muted">
+          <Trans>Who helps?</Trans>
+        </span>
+        <strong>{whoText({ who: h.who, assignOnly: h.assignOnly, mode: h.mode, teamNames: h.teams.map((id) => options.find((tm) => tm.id === id)?.name ?? "?"), invited: props.invited })}</strong>
+      </span>
+      <span class="small">
+        <Trans>Change</Trans>
+      </span>
+    </button>
+  );
+}
+
+/** "Who helps" as set on the duty type: the suggestion for a new line or block. */
+export function typeHelpers(type: DutyTypeInfo | undefined): Helpers {
+  const who = type ? { parents: type.whoParents, players: type.whoPlayers, coaches: type.whoCoaches, members: type.whoMembers } : { ...EVERYONE, players: false, coaches: false };
+  return { who, assignOnly: type?.assignOnly ?? false, mode: "default", teams: [] };
+}
+
+/** For the server. */
+export const helpersBody = (h: Helpers) => ({ who: h.who, assignOnly: h.assignOnly, helperMode: h.mode, helperTeams: h.mode === "default" ? [] : h.teams });
 
 /** Local time plus minutes (for suggestions in the UI; the server checks). */
 export function addMinutes(local: string, minutes: number): string {
@@ -149,9 +254,11 @@ export function minutesBetween(from: string, to: string): number {
   return Math.round((ms(to) - ms(from)) / 60_000);
 }
 
-/** "13:00–16:00", or for tasks "Task · before/after". */
+export const taskLabel = (when: "start" | "end") => (when === "start" ? t`ready by the start` : t`after the event`);
+
+/** "13:00–16:00", or for tasks when they are due. */
 export function blockTime(b: { mode: "onsite" | "task"; startsAt: string; endsAt: string }, eventStart: string): string {
-  if (b.mode === "task") return b.startsAt <= eventStart ? t`Task · before` : t`Task · after`;
+  if (b.mode === "task") return taskLabel(b.startsAt <= eventStart ? "start" : "end");
   return `${time(b.startsAt)}–${time(b.endsAt)}`;
 }
 
@@ -163,94 +270,176 @@ export function durationLabel(min: number): string {
   return `${new Intl.NumberFormat(intlTag(currentLocale())).format(h)} h`;
 }
 
+export type TaskWhen = "start" | "end";
+
+/** When a task is due: at the start of the event or at its end (without an end two hours after the start). */
+export const taskTime = (when: TaskWhen, eventStart: string, eventEnd: string | null) => (when === "start" ? eventStart : (eventEnd ?? addMinutes(eventStart, 120)));
+
+export function TaskWhenField(props: { value: TaskWhen; onChange: (v: TaskWhen) => void }) {
+  return (
+    <Segmented<TaskWhen>
+      label={t`When`}
+      value={props.value}
+      onChange={props.onChange}
+      options={[
+        { value: "start", label: t`Ready by the start` },
+        { value: "end", label: t`After the event` },
+      ]}
+    />
+  );
+}
+
+export function SlotsStepper({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  return (
+    <div class="duty-stepper">
+      <span>
+        <Trans>Slots</Trans>
+      </span>
+      <button type="button" class="icon-btn icon-btn-sm" aria-label={t`One slot fewer`} onClick={() => onChange(Math.max(1, value - 1))}>
+        −
+      </button>
+      <strong aria-live="polite">{value}</strong>
+      <button type="button" class="icon-btn icon-btn-sm" aria-label={t`One slot more`} onClick={() => onChange(Math.min(20, value + 1))}>
+        +
+      </button>
+    </div>
+  );
+}
+
 export interface NewBlock {
   dutyTypeId?: number;
   newTypeName?: string;
+  mode: "onsite" | "task";
+  /** Tasks only */
+  when?: TaskWhen;
+  /** Of a duty made for this event */
+  noteAllowed?: boolean;
+  adultsOnly?: boolean;
   /** Display name (for the list in the form) */
   label: string;
   startsAt: string;
   endsAt: string;
   slots: number;
-  /** "Helpers from": as the duty type or certain teams */
-  helperMode?: "default" | "teams";
-  helperTeams?: number[];
+  helpers: Helpers;
+}
+
+/** What the server gets for a new block (times of tasks from the event). */
+export function newBlockBody(b: NewBlock) {
+  return {
+    ...(b.newTypeName ? { newTypeName: b.newTypeName, newMode: b.mode, noteAllowed: b.noteAllowed ?? false, adultsOnly: b.adultsOnly ?? false } : { dutyTypeId: b.dutyTypeId }),
+    slots: b.slots,
+    ...helpersBody(b.helpers),
+  };
 }
 
 /**
- * "Add time slot" sheet: duty, start, duration (chips), slots, preview.
- * allowNewType: special duty for this event only (special events).
+ * Add a duty. Special events (kind): a task or a shift, with a name of one's own or a duty of the club, everyone invited
+ * may help unless changed. Games: a duty of the club; whether it is a shift or a task comes from the duty.
  */
 export function BlockSheet(props: {
+  kind?: "onsite" | "task";
   date: string;
   start: string;
+  eventStart: string;
   /** End of the event for "until end of event" */
   eventEnd: string | null;
-  allowNewType: boolean;
-  initial?: Partial<NewBlock>;
   onClose: () => void;
   onSave: (b: NewBlock) => Promise<void> | void;
 }) {
+  const { kind } = props;
   const types = useQuery<{ types: DutyTypeInfo[] }>("/duty-types");
-  const choices = (types.data?.types ?? []).filter((t) => !t.whoQualified && !t.archived);
-  const [typeId, setTypeId] = useState<string>(props.initial?.dutyTypeId ? String(props.initial.dutyTypeId) : props.initial?.newTypeName ? "new" : "");
-  const [newName, setNewName] = useState(props.initial?.newTypeName ?? "");
+  const choices = (types.data?.types ?? []).filter((ty) => !ty.whoQualified && !ty.archived && (!kind || ty.mode === kind));
+  const [typeId, setTypeId] = useState("");
+  const [name, setName] = useState("");
   const [start, setStart] = useState(props.start);
   const [duration, setDuration] = useState<number | "end">(120);
-  const [slots, setSlots] = useState(props.initial?.slots ?? 2);
-  const [helper, setHelper] = useState<{ mode: HelperMode; teams: number[] }>({ mode: props.initial?.helperMode ?? "default", teams: props.initial?.helperTeams ?? [] });
-  const startsAt = `${props.date}T${start}`;
-  const endsAt = duration === "end" && props.eventEnd ? props.eventEnd : addMinutes(startsAt, duration === "end" ? 120 : duration);
-  const selected = choices.find((t) => String(t.id) === typeId);
-  const label = typeId === "new" ? newName.trim() : (selected?.name ?? "");
-  const valid = !!label && !!start && endsAt > startsAt && (helper.mode === "default" || helper.teams.length > 0);
+  const [when, setWhen] = useState<TaskWhen>(kind ? "start" : "end");
+  const [slots, setSlots] = useState(2);
+  const [noteAllowed, setNoteAllowed] = useState(false);
+  const [adultsOnly, setAdultsOnly] = useState(false);
+  const [changed, setChanged] = useState<Helpers | null>(null);
+  // A typed name that the club has as a duty is that duty
+  const selected = kind ? choices.find((ty) => ty.name.toLowerCase() === name.trim().toLowerCase()) : choices.find((ty) => String(ty.id) === typeId);
+  const helpers = changed ?? (kind ? { who: EVERYONE, assignOnly: false, mode: "default" as const, teams: [] } : typeHelpers(selected));
+  const mode = kind ?? selected?.mode ?? "onsite";
+  const label = kind ? (selected?.name ?? name.trim()) : (selected?.name ?? "");
+  const startsAt = mode === "task" ? taskTime(when, props.eventStart, props.eventEnd) : `${props.date}T${start}`;
+  const endsAt = mode === "task" ? startsAt : duration === "end" && props.eventEnd ? props.eventEnd : addMinutes(startsAt, duration === "end" ? 120 : duration);
+  const valid = !!label && (mode === "task" || (!!start && endsAt > startsAt)) && helpersValid(helpers);
   return (
-    <Sheet open onClose={props.onClose} title={t`Add time slot`}>
-      <Field label={t`Duty`}>
-        {(id) => (
-          <select id={id} class="select" value={typeId} onChange={(e) => setTypeId((e.target as HTMLSelectElement).value)}>
-            <option value="">{t`– Choose duty –`}</option>
-            {choices.map((t) => (
-              <option value={String(t.id)}>{t.name}</option>
-            ))}
-            {props.allowNewType ? <option value="new">{t`New special duty …`}</option> : null}
-          </select>
-        )}
-      </Field>
-      {typeId === "new" ? <TextField label={t`Name of the special duty`} value={newName} onInput={setNewName} maxLength={40} hint={t`Only for this event, e.g. barbecue`} /> : null}
-      <Field label={t`Start time`}>{(id) => <input id={id} class="input" type="time" value={start} onInput={(e) => setStart((e.target as HTMLInputElement).value)} />}</Field>
-      <div class="field" role="group" aria-label={t`Duration`}>
-        <span class="field-label">
-          <Trans>Duration</Trans>
-        </span>
-        <div class="chips">
-          {DURATIONS.map((d) => (
-            <button type="button" class={`chip ${duration === d ? "selected" : ""}`} aria-pressed={duration === d ? "true" : "false"} onClick={() => setDuration(d)}>
-              {durationLabel(d)}
-            </button>
-          ))}
-          {props.eventEnd ? (
-            <button type="button" class={`chip ${duration === "end" ? "selected" : ""}`} aria-pressed={duration === "end" ? "true" : "false"} onClick={() => setDuration("end")}>
-              <Trans>until end of event</Trans>
-            </button>
+    <Sheet open onClose={props.onClose} title={kind === "task" ? t`New task` : kind === "onsite" ? t`New shift` : t`Add duty`}>
+      {kind ? (
+        <>
+          <TextField label={kind === "task" ? t`What is to be done?` : t`Which duty?`} value={name} onInput={setName} maxLength={40} placeholder={kind === "task" ? t`e.g. bring waffle batter` : t`e.g. counter`} />
+          {choices.length ? (
+            <div class="chips" role="group" aria-label={t`Duties of the club`}>
+              {choices.map((ty) => (
+                <button type="button" class={`chip ${selected?.id === ty.id ? "selected" : ""}`} aria-pressed={selected?.id === ty.id ? "true" : "false"} onClick={() => setName(ty.name)}>
+                  {ty.name}
+                </button>
+              ))}
+            </div>
           ) : null}
-        </div>
-      </div>
-      <div class="duty-stepper">
-        <span>
-          <Trans>Slots</Trans>
-        </span>
-        <button type="button" class="icon-btn icon-btn-sm" aria-label={t`One slot fewer`} onClick={() => setSlots(Math.max(1, slots - 1))}>
-          −
-        </button>
-        <strong aria-live="polite">{slots}</strong>
-        <button type="button" class="icon-btn icon-btn-sm" aria-label={t`One slot more`} onClick={() => setSlots(Math.min(20, slots + 1))}>
-          +
-        </button>
-      </div>
-      <HelperSourceField mode={helper.mode} teams={helper.teams} allowRotate={false} onChange={(mode, teams) => setHelper({ mode, teams })} />
+        </>
+      ) : (
+        <Field label={t`Duty`}>
+          {(id) => (
+            <select
+              id={id}
+              class="select"
+              value={typeId}
+              onChange={(e) => {
+                setTypeId((e.target as HTMLSelectElement).value);
+                setChanged(null);
+              }}
+            >
+              <option value="">{t`– Choose duty –`}</option>
+              {choices.map((ty) => (
+                <option value={String(ty.id)}>{ty.name}</option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
+      {mode === "task" ? (
+        <TaskWhenField value={when} onChange={setWhen} />
+      ) : (
+        <>
+          <Field label={t`Start time`}>{(id) => <input id={id} class="input" type="time" value={start} onInput={(e) => setStart((e.target as HTMLInputElement).value)} />}</Field>
+          <div class="field" role="group" aria-label={t`Duration`}>
+            <span class="field-label">
+              <Trans>Duration</Trans>
+            </span>
+            <div class="chips">
+              {DURATIONS.map((d) => (
+                <button type="button" class={`chip ${duration === d ? "selected" : ""}`} aria-pressed={duration === d ? "true" : "false"} onClick={() => setDuration(d)}>
+                  {durationLabel(d)}
+                </button>
+              ))}
+              {props.eventEnd ? (
+                <button type="button" class={`chip ${duration === "end" ? "selected" : ""}`} aria-pressed={duration === "end" ? "true" : "false"} onClick={() => setDuration("end")}>
+                  <Trans>until end of event</Trans>
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </>
+      )}
+      <SlotsStepper value={slots} onChange={setSlots} />
+      {kind && !selected ? (
+        <ul class="list">
+          <li>
+            <SwitchRow label={t`Note allowed`} sub={t`Whoever signs up can add something, e.g. which cake.`} checked={noteAllowed} onChange={setNoteAllowed} />
+          </li>
+          <li>
+            <SwitchRow label={t`Adults only`} checked={adultsOnly} onChange={setAdultsOnly} />
+          </li>
+        </ul>
+      ) : null}
+      {label ? <WhoHelpsFold key={kind ?? typeId} value={helpers} allowRotate={false} invited={!!kind} onChange={setChanged} /> : null}
       {valid ? (
         <p class="duty-preview">
-          {label} · {time(startsAt)}–{time(endsAt)} · {plural(slots, { one: "# slot", other: "# slots" })}
+          {label} · {blockTime({ mode, startsAt, endsAt }, props.eventStart)} · {plural(slots, { one: "# slot", other: "# slots" })}
         </p>
       ) : null}
       <Button
@@ -260,12 +449,14 @@ export function BlockSheet(props: {
         disabled={!valid}
         onClick={async () => {
           await props.onSave({
-            ...(typeId === "new" ? { newTypeName: newName.trim() } : { dutyTypeId: Number(typeId) }),
+            ...(selected ? { dutyTypeId: selected.id } : { newTypeName: name.trim(), noteAllowed, adultsOnly }),
+            mode,
+            ...(mode === "task" ? { when } : {}),
             label,
             startsAt,
             endsAt,
             slots,
-            ...(helper.mode === "teams" ? { helperMode: "teams" as const, helperTeams: helper.teams } : {}),
+            helpers,
           });
           props.onClose();
         }}
@@ -282,9 +473,11 @@ export interface BlockEdit {
   rotateTeamId?: number;
   helperMode?: "default" | "teams";
   helperTeams?: number[];
+  who?: Who;
+  assignOnly?: boolean;
 }
 
-/** Change the time, "helpers from" or, when teams take turns, the team in charge of an existing block. */
+/** Change the time, who helps or, when teams take turns, the team in charge of an existing block. */
 export function BlockEditSheet(props: {
   block: {
     label: string;
@@ -293,30 +486,37 @@ export function BlockEditSheet(props: {
     endsAt: string;
     total: number;
     helperFrom?: HelperFrom | null;
+    who?: Who | null;
+    assignOnly?: boolean;
   };
-  /** Start and end of the event: a task is done at one of them ("before" or "after") */
+  /** Special event: people of the invited teams */
+  invited: boolean;
+  /** Start and end of the event: a task is due at one of them */
   eventStart: string;
   eventEnd: string | null;
   onClose: () => void;
   onSave: (v: BlockEdit) => Promise<void> | void;
 }) {
   const hf = props.block.helperFrom ?? null;
+  const turns = hf?.mode === "rotate";
   const [rotateTeam, setRotateTeam] = useState(hf?.current?.id ?? hf?.teams[0]?.id ?? 0);
-  const [helper, setHelper] = useState<{ mode: HelperMode; teams: number[] }>({
-    mode: hf?.mode === "teams" ? "teams" : "default",
+  const [helpers, setHelpers] = useState<Helpers>({
+    who: props.block.who ?? EVERYONE,
+    assignOnly: props.block.assignOnly ?? false,
+    mode: hf ? "teams" : "default",
     teams: hf?.mode === "teams" ? hf.teams.map((tm) => tm.id) : [],
   });
   const extra = (): Partial<BlockEdit> =>
-    hf?.mode === "rotate"
-      ? rotateTeam && rotateTeam !== hf.current?.id
+    turns
+      ? rotateTeam && rotateTeam !== hf?.current?.id
         ? { rotateTeamId: rotateTeam }
         : {}
-      : { helperMode: helper.mode === "teams" ? "teams" : "default", helperTeams: helper.mode === "teams" ? helper.teams : [] };
-  const order = hf ? hf.teams.map((tm) => tm.name).join(" → ") : "";
+      : { ...helpersBody(helpers), helperMode: helpers.mode === "default" ? "default" : "teams" };
+  const order = hf ? hf.teams.map((tm) => tm.name).join(", ") : "";
   const date = props.block.startsAt.slice(0, 10);
   const [start, setStart] = useState(props.block.startsAt.slice(11, 16));
   const [end, setEnd] = useState(props.block.endsAt.slice(11, 16));
-  const [when, setWhen] = useState<"start" | "end">(props.block.startsAt <= props.eventStart ? "start" : "end");
+  const [when, setWhen] = useState<TaskWhen>(props.block.startsAt <= props.eventStart ? "start" : "end");
   const task = props.block.mode === "task";
   return (
     <Sheet open onClose={props.onClose} title={props.block.label}>
@@ -324,49 +524,40 @@ export function BlockEditSheet(props: {
         <Trans>Only applies to this event.</Trans>
       </p>
       {task ? (
-        <Segmented
-          label={t`When`}
-          value={when}
-          onChange={setWhen}
-          options={[
-            { value: "start", label: t`Before` },
-            { value: "end", label: t`After` },
-          ]}
-        />
+        <TaskWhenField value={when} onChange={setWhen} />
       ) : (
         <div class="grid-2">
           <Field label={t`Start time`}>{(id) => <input id={id} class="input" type="time" value={start} onInput={(e) => setStart((e.target as HTMLInputElement).value)} />}</Field>
           <Field label={t`End time`}>{(id) => <input id={id} class="input" type="time" value={end} onInput={(e) => setEnd((e.target as HTMLInputElement).value)} />}</Field>
         </div>
       )}
-      {hf?.mode === "rotate" ? (
+      {turns ? (
         <div class="field stack-sm">
           <Field label={t`In charge this time`}>
             {(id) => (
               <select id={id} class="select" value={String(rotateTeam)} onChange={(e) => setRotateTeam(Number((e.target as HTMLSelectElement).value))}>
-                {hf.teams.map((tm) => (
+                {hf!.teams.map((tm) => (
                   <option value={String(tm.id)}>{tm.name}</option>
                 ))}
               </select>
             )}
           </Field>
-          {hf.conflict ? <p class="small duty-conflict">{hf.conflict}</p> : null}
+          {hf!.conflict ? <p class="small duty-conflict">{hf!.conflict}</p> : null}
           <span class="small muted">
-            <Trans>Taking turns: {order}. The new team is told in its chat in good time.</Trans>
+            <Trans>These teams take turns: {order}. The new team is told in its chat in good time.</Trans>
           </span>
         </div>
       ) : (
-        <HelperSourceField mode={helper.mode} teams={helper.teams} allowRotate={false} onChange={(mode, teams) => setHelper({ mode, teams })} />
+        <WhoHelpsFold value={helpers} allowRotate={false} invited={props.invited} onChange={setHelpers} />
       )}
       <Button
         variant="primary"
         size="lg"
         block
-        disabled={(!task && (!start || !end || end < start)) || (helper.mode === "teams" && !helper.teams.length)}
+        disabled={(!task && (!start || !end || end < start)) || (!turns && !helpersValid(helpers))}
         onClick={async () => {
           if (task) {
-            // As from a template: at the start or at the end of the event
-            const at = when === "start" ? props.eventStart : (props.eventEnd ?? addMinutes(props.eventStart, 120));
+            const at = taskTime(when, props.eventStart, props.eventEnd);
             await props.onSave({ startsAt: at, endsAt: at, ...extra() });
           } else
             await props.onSave({

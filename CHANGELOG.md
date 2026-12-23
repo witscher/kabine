@@ -4,6 +4,14 @@ Release notes per version. The update workflow of a club's copy (`.github/workfl
 
 Changes that are merged but not released yet go under *Unreleased*, one line each, written for the people who run a club's installation. On a release the section becomes `## vX.Y.Z`, with an entry in `shared/changelog.ts` for the app (`test/changelog.test.ts`); items players and parents notice go in `everyone(…)` so that they also appear under *Help → What's new*.
 
+## Unreleased
+
+- Helper duties are simpler. *Administration → Helper duties* has three tabs: the duty plan (which duties a game gets, and who helps), the duties, and the approvals. "Who helps" is one sentence per duty, such as "Players of mE and wE, taking turns", and parents or coaches of other teams can help too. Special events have tasks (ready by the start or after the event) and shifts, open to everyone invited. Duties with prior knowledge ask "Can you do this?" at the first sign-up. What was set up before stays as it is. New columns (migration).
+- The administration is tidier. The start page has a search over people, teams and settings, shows what is still missing (for example teams without a coach) and folds the rest into four groups. New: *Events* lists the trainings, games and special events of all teams, with filters by team and venue. Invite a new coach in one step under *Teams → ⋯ → Coaches*. People have one row of filters, age groups open one by one on the phone, and the switch for group invitation links is now under *Administration → Club*.
+- Events for coaches: the page starts with who is in and who is missing, with the reason. Moving, editing, cancelling and deleting are in one menu at the top right, and before a game a short list says what is still to do. Players and parents see the page as before.
+- Games created by hand can be edited (opponent, home or away, day, time, venue), cancelled and deleted, also in teams without a helper plan. The team is told about changes, and helper duties move along.
+- The team page shows the roster right away, with four shortcuts above it. Settings are behind the gear, in sections. For special events, one question replaces the three switches for responses.
+
 ## v1.0.4
 
 **Security release:** fixes ways around the rules for personal links, notifications that went on after signing out, chat rights and votes in polls. Install it soon.

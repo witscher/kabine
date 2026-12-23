@@ -533,3 +533,16 @@ Researched in the associations' rules (handball DHB via BWHV and handball-world,
 - **Set by itself where it is clear**, with triggers, so no way of adding or removing a member can forget it. At the update, players of several teams have none: guessing would hand rights to one coach. *Administration → People* suggests the team of the own age class (otherwise the one they joined first) and an admin confirms them all at once.
 - **In lists and at the season change** the first team named is the main team.
 - **Not covered:** a parent who joins through the *team's* parent link is still approved by the coaches of that team, also for a child whose main team is another one. That is how parents of the second team get in; the protocol records it.
+
+## Who helps, in the duty plan (December 2026)
+
+Clubs found the helper duties too complex: "who helps" sat on the duty type, "helpers from" on the template line, "assigned by the coach" on the duty type again, and approvals on a page of their own. A real week needs all of it (parents at the counter, players of the children's teams wiping in turn, the first team's stewards from all adult teams, a waffle batter for the special event), so nothing was removed; it moved to one place.
+
+- **One sentence per duty** says who helps: people, teams, taking turns, the coach assigns. It is set in the duty plan and can be changed for a single event. The duty itself only says what is to be done.
+- **Any people with any teams.** Certain teams used to mean their players only; parents of another team at the counter needed a second duty type.
+- **Two optional columns** (`who`, `assign_only`) on the plan lines and the duties at events. Empty means as before, so the update changes nobody's rights and the previous release keeps working. The columns on the duty type stay as the fallback.
+- **Tasks and shifts.** A task is ready by the start or done after the event, without a time; a shift has a start and an end. Special events list them separately, because "bring waffle batter" and "counter 10–12" are planned differently.
+- **At special events everyone invited may help** until changed. Before, a new duty was for parents only.
+- **Taking turns by distance** instead of list order after the last block: with several lists or games entered late, the old rule could give one team two turns in a row.
+- **Prior knowledge is asked at the first sign-up** instead of sending people to their profile first.
+- **Left out on purpose:** templates for special events, a preview of the coming turns, "all teams" as a choice, team staff as helpers.

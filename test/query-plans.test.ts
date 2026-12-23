@@ -8,6 +8,7 @@ import type { SessionRow } from "../worker/auth/session";
 import { canHelpOut, ensureEventDuties, hasClubDuties, helperTeams, loadHelpersNeeded, loadMyDuties } from "../worker/domain/duties";
 import { loadCoachHints } from "../worker/domain/coach-hints";
 import { elsewhereFor } from "../worker/domain/elsewhere";
+import { listAllEvents } from "../worker/domain/all-events";
 import { loadEventPage, ownCandidates } from "../worker/domain/event-page";
 import { SYNC_OVERVIEW_SQL } from "../worker/domain/fixtures";
 import { listVisibleEvents } from "../worker/domain/events";
@@ -171,6 +172,28 @@ describe("Abfragepläne ohne Durchsuchen aller Termine", () => {
     await elsewhereFor(db, { personIds: [childId], from: "2000-01-01T00:00", to: "2099-01-01T00:00", excludeTeamIds: [teamId], excludeEventId: eventIds[0] });
     expect(seen.length).toBeGreaterThan(3);
     expect(await fullScans(seen)).toEqual([]);
+  });
+
+  it("Administration → Events: in index order up to the page size, with a team only its events", async () => {
+    const planOf = async (filter: Partial<Parameters<typeof listAllEvents>[2]>) => {
+      const { db, seen } = recording(env.DB);
+      await listAllEvents(db, actor, { show: "all", past: false, limit: 30, ...filter });
+      const q = seen.find((x) => x.sql.includes("ORDER BY e.starts_at"))!;
+      return (await env.DB.prepare(`EXPLAIN QUERY PLAN ${q.sql}`).bind(...q.params).all<{ detail: string }>()).results.map((r) => r.detail).join("\n");
+    };
+    // No sorting step: SQLite reads along the index and stops at LIMIT
+    for (const filter of [{}, { past: true }, { locationId: 1 }, { after: { startsAt: "2026-01-01T00:00", id: 1 } }]) {
+      const plan = await planOf(filter);
+      expect(plan).toMatch(/SEARCH e USING INDEX events_starts/);
+      expect(plan).not.toMatch(/TEMP B-TREE FOR ORDER BY/);
+    }
+    const games = await planOf({ show: "game" });
+    expect(games).toMatch(/SEARCH e USING INDEX events_kind_starts/);
+    expect(games).not.toMatch(/TEMP B-TREE FOR ORDER BY/);
+    const ofTeam = await planOf({ teamId });
+    expect(ofTeam).toMatch(/event_teams USING (COVERING )?INDEX event_teams_team/);
+    expect(ofTeam).toMatch(/INDEX events_club_wide/);
+    expect(ofTeam).not.toMatch(/SCAN e\b|events_starts/);
   });
 
   it("Verwaltung → Spielplan: Spiele je Mannschaft über event_teams", async () => {

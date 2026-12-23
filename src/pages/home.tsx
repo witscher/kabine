@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
+import { AllEvents } from "../all-events";
 import { clubName } from "../club";
 import { HOME_LIST } from "../device-data";
 import { type ComponentChildren, Fragment } from "preact";
@@ -302,7 +303,7 @@ function CoachNextCard({ event, later = false }: { event: EventSummary; later?: 
         </div>
         <a class="btn btn-coach" href={`/termine/${event.id}`}>
           <CoachMark />
-          <Trans>Details and reminders</Trans>
+          {c.open ? <Trans>Details and reminders</Trans> : <Trans>Open event</Trans>}
         </a>
       </div>
     </section>
@@ -838,18 +839,12 @@ export function HomePage() {
         {when === "past" ? moreButton : null}
 
         {shown && when === "upcoming" && !upcoming.length && !moduleRows.length && !moduleCards.length ? (
-          filtered ? (
+          noTeam && me.isAdmin ? (
+            // An admin without a team has no events of their own: those of all teams instead
+            <AllEvents show={show} />
+          ) : filtered ? (
             <Empty title={t`No events`} icon="calendar">
               {t`There are no upcoming events for this selection.`}
-            </Empty>
-          ) : noTeam && me.isAdmin ? (
-            <Empty title={t`No events of your own`} icon="calendar">
-              <p>
-                <Trans>You are not assigned to any team. You can find the teams and their events in the administration.</Trans>
-              </p>
-              <a class="btn btn-primary" href="/verwaltung" style={{ marginTop: "12px" }}>
-                <Trans>Go to administration</Trans>
-              </a>
             </Empty>
           ) : (
             <Empty title={t`No events`} icon="calendar">
@@ -860,6 +855,10 @@ export function HomePage() {
                   : t`As soon as your coach creates events, you will see them here.`}
             </Empty>
           )
+        ) : shown && when === "upcoming" && noTeam && me.isAdmin ? (
+          <a class="btn" href="/verwaltung/sondertermine">
+            <Trans>Events of all teams</Trans>
+          </a>
         ) : null}
 
         {rest.length || breaks.length ? (

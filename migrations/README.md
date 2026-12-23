@@ -36,5 +36,6 @@ Clean-ups that wait for a later release (contract step):
 
 - `DROP TABLE unexcused_absences;` once a release with `202610192200_core_attendance-marks.sql` is out (the marks live in `attendance_marks`). Remove it from `EXPORT_TABLES` in `worker/routes/season.ts` then.
 - Once a release with `202611092330_core_qualifications.sql` is out: `DROP TABLE referees; DROP TABLE referee_links;` and `age_classes.youth_referee` and `teams.auto_members` (both need a table rebuild; `youth_referee` is still written for the previous release by `writeAgeClasses`). Remove `referees` from `EXPORT_EXCLUDED` and `RESTORE_TABLES`, and `adoptLegacyQualifications` only once exports from before 0.8.0 no longer need to be restored.
+- Once a release with `202612240900_duties_who-helps.sql` is out: fill `who` and `assign_only` on `duty_template_items` and `event_duties` from the duty type where they are empty, then stop reading `who_*` and `assign_only` of `duty_types` as the fallback (`typeAt` in `worker/domain/duties.ts`).
 
 Wrangler only reads `.sql` files, so this README is ignored when migrating.

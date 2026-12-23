@@ -9,6 +9,7 @@ import { personName } from "../format";
 import { Icon } from "../icons";
 import { ExtraEventList } from "../extra-events";
 import { useMe, useSession } from "../session";
+import { TeamGroupTabs } from "../team-group-tabs";
 import { invalidate, useQuery } from "../store";
 import { Button, confirmDialog, Empty, ErrorBox, Field, Notice, Sheet, Spinner, SwitchRow, TextField, toast, TopBar, useDocumentTitle } from "../ui";
 import type { TeamDetail } from "./team";
@@ -65,12 +66,19 @@ export function AdminGroupsPage() {
     );
   return (
     <main class="page">
-      <TopBar title={t`Groups`} kicker={t`Administration`} back="/verwaltung" />
+      <TopBar
+        title={t`Groups`}
+        kicker={t`Administration`}
+        back="/verwaltung"
+        actions={
+          <button type="button" class="icon-btn" aria-label={t`Create group`} onClick={() => setCreate({ name: "", auto: null })}>
+            <Icon name="plus" size={24} stroke={2.2} />
+          </button>
+        }
+      />
       <div class="content">
+        <TeamGroupTabs active="groups" />
         <GroupExplainer />
-        <Button variant="primary" icon="plus" onClick={() => setCreate({ name: "", auto: null })}>
-          <Trans>Create group</Trans>
-        </Button>
         {error ? <ErrorBox error={error} onRetry={reload} /> : null}
         {!data ? <Spinner /> : null}
         {data && !groups.length ? (

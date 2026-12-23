@@ -1,5 +1,5 @@
 // How people respond to a special event (docs/dev/decisions.md, Special events: attendance modes): without attendance,
-// optional attendance or registration per family. Switches for the create and edit forms, the notice on the event page,
+// optional attendance or registration per family. The choice for the create and edit forms, the notice on the event page,
 // the family registration and the overviews for coaches, admins and organisers.
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
@@ -8,7 +8,7 @@ import type { EventDetail, EventSummary, FamilyOverview, MyFamily } from "../sha
 import { api } from "./api";
 import { refreshBadge } from "./badge";
 import { invalidate } from "./store";
-import { Button, Notice, SwitchRow, toast } from "./ui";
+import { Button, Notice, toast, useUniqueId } from "./ui";
 
 export interface AttendanceModes {
   noAttendance: boolean;
@@ -18,23 +18,41 @@ export interface AttendanceModes {
 
 export const NO_MODE: AttendanceModes = { noAttendance: false, optionalAttendance: false, familyAttendance: false };
 
-/** The three switches; turning one on turns the others off (the server refuses two). */
-export function AttendanceModeSwitches({ value, onChange }: { value: AttendanceModes; onChange: (v: AttendanceModes) => void }) {
-  const set = (key: keyof AttendanceModes) => (on: boolean) => onChange(on ? { ...NO_MODE, [key]: true } : { ...value, [key]: false });
+/**
+ * How do those invited respond? One question with four answers, as rows for a `<ul class="list">`. Without any mode
+ * everyone counts as coming until they decline; the server refuses two modes at once.
+ */
+export function AttendanceModeChoice({ value, onChange }: { value: AttendanceModes; onChange: (v: AttendanceModes) => void }) {
+  const name = useUniqueId();
+  const current = (Object.keys(NO_MODE) as (keyof AttendanceModes)[]).find((k) => value[k]) ?? null;
+  const answers: { mode: keyof AttendanceModes | null; label: string; sub: string }[] = [
+    { mode: null, label: t`Everyone comes, whoever can't declines`, sub: t`As for training` },
+    { mode: "optionalAttendance", label: t`Only whoever wants to come says yes`, sub: t`Nobody is expected or reminded` },
+    { mode: "familyAttendance", label: t`Families register with a number of people`, sub: t`For example for the summer party` },
+    { mode: "noAttendance", label: t`No answer needed`, sub: t`Whoever wants to just comes along` },
+  ];
   return (
     <>
-      <li>
-        <SwitchRow info="noAttendance" label={t`Without attendance`} checked={value.noAttendance} onChange={set("noAttendance")} />
+      <li class="choice-head">
+        <Trans>How do those invited respond?</Trans>
       </li>
-      <li>
-        <SwitchRow info="optionalAttendance" label={t`Optional attendance`} checked={value.optionalAttendance} onChange={set("optionalAttendance")} />
-      </li>
-      <li>
-        <SwitchRow info="familyAttendance" label={t`Registration per family`} checked={value.familyAttendance} onChange={set("familyAttendance")} />
-      </li>
+      {answers.map((a) => (
+        <li key={a.mode ?? "all"}>
+          <label class="list-row choice-row">
+            <input type="radio" name={name} checked={current === a.mode} onChange={() => onChange(a.mode ? { ...NO_MODE, [a.mode]: true } : NO_MODE)} />
+            <span class="main">
+              <span class="title">{a.label}</span>
+              <span class="sub">{a.sub}</span>
+            </span>
+          </label>
+        </li>
+      ))}
     </>
   );
 }
+
+/** Old name, still used by src/pages/special.tsx. */
+export { AttendanceModeChoice as AttendanceModeSwitches };
 
 /** At the top of the event page: how to respond to this event. */
 export function AttendanceModeNotice({ event }: { event: EventSummary }) {

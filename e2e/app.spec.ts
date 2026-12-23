@@ -27,6 +27,21 @@ async function newUser(browser: import("@playwright/test").Browser): Promise<Use
   return { context, page };
 }
 
+/** An entry of the administration; its group is folded to one line until it is opened (src/pages/admin-home.tsx). */
+async function adminEntry(page: Page, name: RegExp) {
+  const row = (includeHidden: boolean) => page.getByRole("link", { name, includeHidden }).or(page.getByRole("button", { name, includeHidden }));
+  const group = page.locator("details.menu-group", { has: row(true) });
+  await expect(group).toHaveCount(1);
+  if ((await group.getAttribute("open")) === null) await group.locator("summary").click();
+  return group.locator("ul").getByRole("link", { name }).or(group.locator("ul").getByRole("button", { name }));
+}
+
+/** An entry of the menu at the top right of an event (src/pages/event.tsx, EventMenu). */
+async function eventMenu(page: Page, item: RegExp) {
+  await page.getByRole("button", { name: /^(Training|Spiel|Termin) ändern$/ }).click();
+  await page.getByRole("dialog", { name: /^(Training|Spiel|Termin) ändern$/ }).getByRole("button", { name: item }).click();
+}
+
 /**
  * Ein zweiter App-Server für den Offline-Test. Ihn zu beenden ist für den
  * Service Worker ein echtes Funkloch (context.setOffline() wirkt auf ihn nicht).
@@ -140,7 +155,7 @@ test("Trainer bekommt einen persönlichen Link vom Admin", async ({ browser }) =
 test("Spielerin richtet ihren Zugang über den Spielerlink ein", async ({ browser }) => {
   const { page } = coach;
   await page.goto("/team/1");
-  await page.getByRole("button", { name: "Einladungen" }).click();
+  await page.getByRole("link", { name: /^Einladungen/ }).click();
   await page.getByRole("button", { name: "Link erzeugen" }).first().click();
   playerLink = await page.locator(".url-box").first().innerText();
   expect(playerLink).toContain("/einladung#");
@@ -172,7 +187,7 @@ test("Absage mit Begründung erscheint nur beim Trainer", async () => {
   await expect(page.getByText("Dein Grund: „Schule“").first()).toBeVisible();
 
   await coach.page.goto("/");
-  await coach.page.getByRole("link", { name: "Details und Erinnern" }).click();
+  await coach.page.getByRole("link", { name: /Zum Termin|Details und Erinnern/ }).click();
   await expect(coach.page.getByText("„Schule“")).toBeVisible();
   await expect(coach.page.getByText("Ida P.").first()).toBeVisible();
 
@@ -186,7 +201,7 @@ test("Absage mit Begründung erscheint nur beim Trainer", async () => {
 test("Trainer sagt für eine Spielerin ab und wieder zu", async () => {
   const { page } = coach;
   await page.goto("/");
-  await page.getByRole("link", { name: "Details und Erinnern" }).click();
+  await page.getByRole("link", { name: /Zum Termin|Details und Erinnern/ }).click();
   await page.getByRole("button", { name: /Jana P\./ }).first().click();
   const sheet = page.getByRole("dialog", { name: "Jana Probe" });
   await sheet.getByRole("button", { name: "Diesen Termin absagen" }).click();
@@ -204,8 +219,8 @@ test("Trainer sagt für eine Spielerin ab und wieder zu", async () => {
 test("Training absagen fragt nach, ob es für alle ausfällt", async () => {
   const { page } = coach;
   await page.goto("/");
-  await page.getByRole("link", { name: "Details und Erinnern" }).click();
-  await page.getByRole("button", { name: "Absagen", exact: true }).click();
+  await page.getByRole("link", { name: /Zum Termin|Details und Erinnern/ }).click();
+  await eventMenu(page, /absagen/);
   const sheet = page.getByRole("dialog", { name: "Training absagen" });
   await sheet.getByRole("button", { name: "Trainer verhindert" }).click();
   await sheet.getByRole("button", { name: "Absagen und informieren" }).click();
@@ -443,7 +458,7 @@ test("Abgesagter Termin: „Findet nicht statt“ in Übersicht und Detail, Datu
   const { id } = (await res.json()) as { id: number };
   const { page } = coach;
   await page.goto(`/termine/${id}`);
-  await page.getByRole("button", { name: "Absagen", exact: true }).click();
+  await eventMenu(page, /absagen/);
   const sheet = page.getByRole("dialog", { name: "Termin absagen" });
   await sheet.getByLabel("Grund").fill("Raum belegt");
   await sheet.getByRole("button", { name: "Absagen und informieren" }).click();
@@ -496,7 +511,7 @@ test("Admin ordnet eine Person einer Mannschaft zu und entfernt sie wieder", asy
 
   // Protokoll: alles nachvollziehbar, auch über die gelöschte Person
   await page.goto("/verwaltung");
-  await page.getByRole("link", { name: /Protokoll/ }).click();
+  await (await adminEntry(page, /^Protokoll/)).click();
   await expect(page.getByRole("heading", { name: "Protokoll" })).toBeVisible();
   await expect(page.getByText(/hat Lea Neumann gelöscht/)).toBeVisible();
   await expect(page.getByText(/hat Lea Neu aus wT entfernt \(Spieler\)/)).toBeVisible();
@@ -506,11 +521,11 @@ test("Admin ordnet eine Person einer Mannschaft zu und entfernt sie wieder", asy
 test("Verwaltung ohne eigene Mannschaft: keine Mannschaftsliste oben", async () => {
   const { page } = admin;
   await page.goto("/verwaltung");
-  // Ada ist nirgends Trainerin: keine Mannschaftsliste oben, nur der Unterbereich
-  await expect(page.getByRole("link", { name: /^Mannschaften/ })).toContainText("1 Mannschaft ·");
+  // Ada ist nirgends Trainerin: keine Mannschaftsliste oben, nur die Kachel
+  await expect(page.getByRole("link", { name: /^Mannschaften/ })).toContainText(/^Mannschaften\s*1/);
   await expect(page.getByRole("region", { name: "Meine Mannschaften" })).toHaveCount(0);
   // Messages to the club or to teams (e2e/messages.spec.ts) instead of the former broadcast into the chats
-  await expect(page.getByRole("link", { name: /^Mitteilungen/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Mitteilung senden/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Rundnachricht/ })).toHaveCount(0);
 });
 
@@ -543,7 +558,7 @@ test("Ferien: Ferien der Region lassen sich für die laufende Saison laden", asy
 test("Admin schaltet unter Updates und Wartung den Wartungsmodus ein und wieder aus", async () => {
   const { page } = admin;
   await page.goto("/verwaltung");
-  await page.getByRole("link", { name: /Updates und Wartung/ }).click();
+  await (await adminEntry(page, /Updates und Wartung/)).click();
   await expect(page.getByRole("region", { name: "Version", exact: true })).toContainText(/Kabine \d+\.\d+\.\d+/);
   await expect(page.getByText("Noch kein Update aufgezeichnet.", { exact: false })).toBeVisible();
   await page.getByRole("switch", { name: /Wartungsmodus/ }).click();
@@ -585,7 +600,7 @@ test("Update-Hinweis: neue Version oben in der Verwaltung, Schritte und Knopf un
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByText("Kabine 99.0.0 ist da.")).toHaveCount(0);
 
-    await page.getByRole("link", { name: /Updates und Wartung/ }).click();
+    await (await adminEntry(page, /Updates und Wartung/)).click();
     const card = page.getByRole("region", { name: "Neue Versionen" });
     await expect(card).toContainText("Kabine 99.0.0 ist da");
     const install = card.getByRole("link", { name: "Update installieren" });
@@ -631,7 +646,7 @@ test("Trainer meldet sich für ein Training ab: der Termin bleibt, die Spielerin
   await expect(inCharge).toContainText("Sam leitet das Training");
   await expect(page.getByText("Kein Trainer ist da.", { exact: false })).toBeVisible();
   // Absagen verweist auf „Ich bin nicht da“
-  await page.getByRole("button", { name: "Absagen" }).click();
+  await eventMenu(page, /^Training absagen/);
   await expect(page.getByRole("dialog", { name: "Training absagen" })).toHaveCount(1);
   await page.keyboard.press("Escape");
 
@@ -652,11 +667,13 @@ test("Trainer meldet sich für ein Training ab: der Termin bleibt, die Spielerin
 test("Helferplan: einschalten, Spiel unter Team anlegen, Dienst übernehmen, live beim Admin", async () => {
   const { page } = coach;
   await page.goto("/team/1");
-  await page.getByRole("button", { name: "Einstellungen" }).click();
+  await page.getByRole("link", { name: "Einstellungen" }).click();
+  await page.getByRole("group", { name: "Bereich" }).getByRole("button", { name: "Helfer" }).click();
   await page.getByRole("switch", { name: /Helferplan für diese Mannschaft/ }).click();
   await expect(page.getByText("Helferplan eingeschaltet.")).toBeVisible();
 
   // Spiel ohne handball4all legt der Trainer unter Team → Termin anlegen an
+  await page.goto("/team/1");
   await page.getByRole("link", { name: "Termin anlegen" }).click();
   await page.getByRole("group", { name: "Art des Termins" }).getByRole("button", { name: "Spiel" }).click();
   await page.getByLabel("Gegner oder Turnier").fill("Turnier Musterstadt");
@@ -666,7 +683,7 @@ test("Helferplan: einschalten, Spiel unter Team anlegen, Dienst übernehmen, liv
   await expect(page).toHaveURL(/\/termine\/\d+/);
   const gameId = page.url().split("/").pop();
   // The helper plan link on the event leads to the team and to exactly this game
-  await page.locator("a.ext-link", { hasText: "Helferplan" }).first().click();
+  await page.getByRole("region", { name: "Noch zu tun" }).getByRole("link", { name: /Helferplan/ }).click();
   await expect(page).toHaveURL(new RegExp(`/helfer\\?mannschaft=1&spiel=${gameId}$`));
   const card = page.getByRole("article", { name: /Turnier Musterstadt/ });
   await expect(card).toContainText("4 frei");
@@ -704,6 +721,7 @@ test("Helferplan: einschalten, Spiel unter Team anlegen, Dienst übernehmen, liv
   await manage.getByRole("list", { name: "Personen" }).getByRole("button", { name: /Ada A\./ }).click();
   await expect(manage.getByRole("region", { name: "Einträge" })).toContainText("Ada A.");
   // Info for helpers: stored silently, on the card and the event page; whoever is signed up sees "Neue Info"
+  await manage.getByRole("button", { name: "Info für Helfer hinzufügen" }).click();
   await manage.getByLabel("Infos für Helfer (optional)").fill("Kuchen bitte bis 9:30 an die Theke");
   await manage.getByRole("button", { name: "Infos speichern" }).click();
   await expect(page.getByText("Infos für Helfer gespeichert.")).toBeVisible();
@@ -716,41 +734,46 @@ test("Helferplan: einschalten, Spiel unter Team anlegen, Dienst übernehmen, liv
 
   // Zeitblöcke mit Uhrzeit (Anpfiff 10:00, Spieldauer der Altersklasse 90 Minuten)
   await expect(card.locator(".duty-slot", { hasText: "Kuchen & Theke" })).toContainText("09:40–11:50");
-  await expect(card.locator(".duty-slot", { hasText: "Trikots waschen" })).toContainText("Aufgabe · danach");
+  await expect(card.locator(".duty-slot", { hasText: "Trikots waschen" })).toContainText("nach dem Termin");
 
-  // Zeitnehmer braucht Vorkenntnisse: erst nach „Das kann ich“ im Profil
+  // Zeitnehmer braucht Vorkenntnisse: die App fragt einmal beim Eintragen, die Antwort steht danach im Profil
   const timer = card.locator(".duty-slot", { hasText: "Zeitnehmer" });
-  await expect(timer.getByRole("button", { name: "Eintragen" })).toHaveCount(0);
-  await timer.getByRole("link", { name: "Profil" }).click();
-  const skill = page.getByRole("region", { name: "Das kann ich" }).getByRole("switch", { name: "Zeitnehmer und Sekretär" });
-  await skill.click();
-  await expect(skill).toHaveAttribute("aria-checked", "true");
+  await timer.getByRole("button", { name: "Eintragen" }).click();
+  const ask = page.getByRole("dialog", { name: "Zeitnehmer" });
+  await expect(ask).toContainText("Kannst du das?");
+  await ask.getByRole("button", { name: "Ja, eintragen" }).click();
+  await expect(timer).toContainText("Theo T.");
+  await page.goto("/profil");
+  await expect(page.getByRole("region", { name: "Das kann ich" }).getByRole("switch", { name: "Zeitnehmer und Sekretär" })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("link", { name: "Helfer" }).click();
-  await expect(timer.getByRole("button", { name: "Eintragen" })).toBeVisible();
   // Seen once: plain "Info" from now on, the event page shows the text
-  await expect(page.getByRole("region", { name: "Meine Dienste" }).getByRole("link", { name: "Info", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Meine Dienste" }).getByRole("link", { name: "Info", exact: true }).first()).toBeVisible();
   await page.goto(`/termine/${turnier.id}`);
   await expect(page.getByRole("region", { name: "Infos für Helfer" })).toContainText("Kuchen bitte bis 9:30 an die Theke");
 });
 
-test("Helferdienste: Admin pflegt Dienstarten, Trainer legt Sondertermin mit Zeitblöcken an", async () => {
-  // Admin: neue Dienstart unter Verwaltung → Helferdienste
+test("Helferdienste: Admin pflegt Dienste und Dienstplan, Trainer legt Sondertermin mit Aufgabe und Schichten an", async () => {
+  // Admin: neuer Dienst unter Verwaltung → Helferdienste → Dienste
   const a = admin.page;
   await a.goto("/verwaltung");
-  await a.getByRole("link", { name: /Helferdienste/ }).click();
-  await a.getByRole("button", { name: "Dienstart hinzufügen" }).click();
-  const typeSheet = a.getByRole("dialog", { name: "Neue Dienstart" });
+  await (await adminEntry(a, /^Helferdienste/)).click();
+  const area = a.getByRole("group", { name: "Bereich" });
+  await area.getByRole("button", { name: "Dienste", exact: true }).click();
+  await a.getByRole("button", { name: "Dienst hinzufügen" }).click();
+  const typeSheet = a.getByRole("dialog", { name: "Neuer Dienst" });
   await typeSheet.getByLabel("Name").fill("Aufbau");
-  await typeSheet.getByRole("button", { name: "Alle", exact: true }).click();
   await typeSheet.getByRole("button", { name: "Speichern" }).click();
-  await expect(a.getByRole("region", { name: "Dienstarten" })).toContainText("Wer hilft: Alle");
-  // Vorlage Heimspiel öffnen: Zeilen mit Minuten vor Beginn und nach Ende
-  await a.getByRole("button", { name: /Heimspiel/ }).click();
-  const tpl = a.getByRole("dialog", { name: "Heimspiel" });
-  const cakeRow = tpl.getByRole("region", { name: "Kuchen & Theke" });
-  await expect(cakeRow.getByLabel("Minuten vor Beginn")).toHaveValue("20");
-  await expect(cakeRow.getByLabel("Minuten nach Ende")).toHaveValue("20");
-  await tpl.getByRole("button", { name: "Schließen" }).click();
+  await expect(a.getByRole("button", { name: /Aufbau/ })).toContainText("Schicht vor Ort");
+  // Dienstplan Heimspiel: ein Satz je Dienst, Einzelheiten nach dem Antippen
+  await area.getByRole("button", { name: "Dienstplan" }).click();
+  await expect(a.getByRole("region", { name: "Heimspiel", exact: true })).toContainText("Eltern der Mannschaft");
+  await a.getByRole("button", { name: "Heimspiel bearbeiten" }).click();
+  await a.getByRole("dialog", { name: "Heimspiel" }).getByRole("button", { name: /Kuchen & Theke/ }).click();
+  const line = a.getByRole("dialog", { name: "Kuchen & Theke" });
+  await expect(line.getByLabel("Minuten vor Beginn")).toHaveValue("20");
+  await expect(line.getByLabel("Minuten nach Ende")).toHaveValue("20");
+  await line.getByRole("button", { name: "Schließen" }).click();
+  await a.getByRole("dialog", { name: "Heimspiel" }).getByRole("button", { name: "Schließen" }).click();
 
   // Trainer: Sondertermin mit Aufbau und zwei Grill-Schichten
   const { page } = coach;
@@ -761,36 +784,40 @@ test("Helferdienste: Admin pflegt Dienstarten, Trainer legt Sondertermin mit Zei
   await page.getByLabel("Beginn").fill("15:00");
   await page.getByLabel("Ende (optional)").fill("19:00");
   await page.getByRole("switch", { name: /Helfer benötigt/ }).click();
-  await page.getByRole("button", { name: "Zeitblock" }).click();
-  let block = page.getByRole("dialog", { name: "Zeitblock hinzufügen" });
-  await block.getByLabel("Dienst").selectOption({ label: "Neuer Sonderdienst …" });
-  await block.getByLabel("Name des Sonderdienstes").fill("Grill");
+  await page.getByRole("button", { name: "Schicht hinzufügen" }).click();
+  let block = page.getByRole("dialog", { name: "Neue Schicht" });
+  await block.getByLabel("Welcher Dienst?").fill("Grill");
   await expect(block.locator(".duty-preview")).toHaveText("Grill · 15:00–17:00 · 2 Plätze");
   await block.getByRole("button", { name: "Hinzufügen" }).click();
-  await page.getByRole("button", { name: "Anschluss" }).click();
-  await page.getByRole("button", { name: "Zeitblock" }).click();
-  block = page.getByRole("dialog", { name: "Zeitblock hinzufügen" });
-  await block.getByLabel("Dienst").selectOption({ label: "Aufbau" });
+  await page.getByRole("button", { name: "Nächste Schicht" }).click();
+  await page.getByRole("button", { name: "Schicht hinzufügen" }).click();
+  block = page.getByRole("dialog", { name: "Neue Schicht" });
+  await block.getByRole("button", { name: "Aufbau" }).click();
   await block.getByLabel("Beginn").fill("14:00");
   await block.getByRole("button", { name: "1 h" }).click();
   await block.getByRole("button", { name: "Hinzufügen" }).click();
-  const blocks = page.getByRole("list", { name: "Zeitblöcke" });
-  await expect(blocks).toContainText("14:00–15:00 · Aufbau");
-  await expect(blocks).toContainText("15:00–17:00 · Grill");
-  await expect(blocks).toContainText("17:00–19:00 · Grill");
+  // Eine Aufgabe hat keine Uhrzeit: zum Terminstart oder nach dem Termin
+  await page.getByRole("button", { name: "Aufgabe hinzufügen" }).click();
+  block = page.getByRole("dialog", { name: "Neue Aufgabe" });
+  await block.getByLabel("Was ist zu tun?").fill("Waffelteig");
+  await block.getByRole("button", { name: "Hinzufügen" }).click();
+  const shifts = page.getByRole("region", { name: "Schichten vor Ort" });
+  for (const time of ["14:00–15:00", "15:00–17:00", "17:00–19:00"]) await expect(shifts).toContainText(time);
+  await expect(page.getByRole("region", { name: "Aufgaben" })).toContainText("zum Terminstart");
   await page.getByRole("button", { name: "Termin anlegen" }).click();
   await expect(page).toHaveURL(/\/termine\/\d+/);
 
   // Auf der Terminseite öffnet „Helferdienste verwalten“ dasselbe Fenster wie im Reiter Helfer
   await page.getByRole("button", { name: "Helferdienste verwalten" }).click();
   const manageHere = page.getByRole("dialog", { name: "Dienste verwalten" });
-  await expect(manageHere.getByRole("region", { name: "Zeitblöcke" })).toContainText("15:00–17:00");
+  await expect(manageHere.getByRole("region", { name: "Schichten vor Ort" })).toContainText("15:00–17:00");
+  await expect(manageHere.getByRole("region", { name: "Aufgaben" })).toContainText("Waffelteig");
   await manageHere.getByRole("button", { name: "Schließen" }).click();
-  // Im Reiter Helfer die Karte mit drei Blöcken
+  // Im Reiter Helfer die Karte mit der Aufgabe und drei Schichten
   await page.getByRole("link", { name: "Helfer", exact: true }).click();
   const card = page.getByRole("article", { name: /Saisonabschluss/ });
   await expect(card).toContainText("15:00–19:00");
-  await expect(card.locator(".duty-slot")).toHaveCount(3);
+  await expect(card.locator(".duty-slot")).toHaveCount(4);
   await card.locator(".duty-slot", { hasText: "15:00–17:00" }).getByRole("button", { name: "Eintragen" }).click();
   await page.getByRole("dialog", { name: "Grill" }).getByRole("button", { name: "Eintragen" }).click();
   await expect(card.locator(".duty-slot", { hasText: "15:00–17:00" })).toContainText("Theo T.");
@@ -824,43 +851,27 @@ test("Helferdienste: Admin pflegt Dienstarten, Trainer legt Sondertermin mit Zei
   await expect(player.page.getByRole("article", { name: /Saisonabschluss/ }).getByRole("button", { name: "Verwalten" })).toBeVisible();
 });
 
-test("Dienstart, die der Trainer vergibt: Schalter mit Erklärung, in der Liste gekennzeichnet", async () => {
+test("Dienstplan: Wischer abwechselnd aus Mannschaften, Trainer teilt ein", async () => {
   const a = admin.page;
   await a.goto("/verwaltung/helferdienste");
-  await a.getByRole("button", { name: "Dienstart hinzufügen" }).click();
-  const sheet = a.getByRole("dialog", { name: "Neue Dienstart" });
-  await sheet.getByLabel("Name").fill("Hallendienst");
-  await sheet.getByRole("button", { name: "Erklärung: Vergibt der Trainer" }).click();
-  const info = a.getByRole("dialog", { name: "Vergibt der Trainer" });
-  await expect(info).toContainText("Niemand trägt sich selbst ein");
-  await info.getByRole("button", { name: "Verstanden" }).click();
-  await sheet.getByRole("switch", { name: /Vergibt der Trainer/ }).click();
-  // „Helfer gesucht“ gibt es dann nicht, der Schalter verschwindet; „Nur Erwachsene“ bleibt
-  await expect(sheet.getByRole("switch", { name: /Helfer gesucht/ })).toHaveCount(0);
-  await sheet.getByRole("switch", { name: /Nur Erwachsene/ }).click();
-  if (process.env.E2E_SHOTS) await a.screenshot({ path: `${process.env.E2E_SHOTS}/vergibt-der-trainer.png` });
-  await sheet.getByRole("button", { name: "Speichern" }).click();
-  await expect(a.getByRole("region", { name: "Dienstarten" })).toContainText("vergibt der Trainer · nur Erwachsene");
-});
-
-test("Helfer aus: Vorlage mit Wischern abwechselnd aus Mannschaften", async () => {
-  const a = admin.page;
-  await a.goto("/verwaltung/helferdienste");
-  await a.getByRole("button", { name: "Vorlage hinzufügen" }).click();
-  const sheet = a.getByRole("dialog", { name: "Neue Vorlage" });
+  await a.getByRole("button", { name: "Dienstplan hinzufügen" }).click();
+  const sheet = a.getByRole("dialog", { name: "Neuer Dienstplan" });
   await sheet.getByLabel("Name").fill("Erste Heimspiel");
   await sheet.getByRole("button", { name: "Dienst hinzufügen" }).click();
-  const from = sheet.getByRole("group", { name: "Helfer aus", exact: true });
-  await from.getByRole("button", { name: "Abwechselnd" }).click();
-  await from.getByRole("group", { name: "Mannschaften für Helfer aus" }).getByRole("button", { name: "wT" }).click();
-  await expect(from).toContainText("Reihenfolge: wT");
-  if (process.env.E2E_SHOTS) await a.screenshot({ path: `${process.env.E2E_SHOTS}/helfer-aus-vorlage.png`, fullPage: true });
+  const line = a.getByRole("dialog", { name: "Dienst hinzufügen" });
+  await line.getByLabel("Dienst", { exact: true }).selectOption({ label: "Aufbau" });
+  const who = a.getByRole("region", { name: "Wer hilft" });
+  await who.getByRole("group", { name: "Leute, die helfen" }).getByRole("button", { name: "Spieler" }).click();
+  await who.getByRole("group", { name: "Leute, die helfen" }).getByRole("button", { name: "Eltern" }).click();
+  await who.getByRole("button", { name: "Bestimmte" }).click();
+  await who.getByRole("group", { name: "Mannschaften, die helfen" }).getByRole("button", { name: "wT" }).click();
+  await who.getByRole("switch", { name: /Abwechselnd/ }).click();
+  await expect(who).toContainText("Spieler von wT, abwechselnd");
+  await who.getByRole("switch", { name: /Trainer teilt ein/ }).click();
+  if (process.env.E2E_SHOTS) await a.screenshot({ path: `${process.env.E2E_SHOTS}/dienstplan-zeile.png`, fullPage: true });
+  await a.getByRole("button", { name: "Übernehmen" }).click();
   await sheet.getByRole("button", { name: "Speichern" }).click();
-  await a.getByRole("button", { name: /Erste Heimspiel/ }).click();
-  const again = a.getByRole("dialog", { name: "Erste Heimspiel" });
-  await expect(again.getByRole("group", { name: "Helfer aus", exact: true }).getByRole("button", { name: "Abwechselnd" })).toHaveAttribute("aria-pressed", "true");
-  await expect(again.getByRole("group", { name: "Mannschaften für Helfer aus" }).getByRole("button", { name: "1. wT" })).toHaveAttribute("aria-pressed", "true");
-  await again.getByRole("button", { name: "Schließen" }).click();
+  await expect(a.getByRole("region", { name: "Erste Heimspiel" })).toContainText("Trainer teilt ein: Spieler von wT, abwechselnd");
 });
 
 test("Vereinstermin mit Helferdienst: anlegen, in der Gesamtansicht eintragen, auf der Terminseite verwalten", async () => {
@@ -872,16 +883,16 @@ test("Vereinstermin mit Helferdienst: anlegen, in der Gesamtansicht eintragen, a
   await a.getByLabel("Ende (optional)").fill("16:00");
   await a.getByRole("switch", { name: /Für den ganzen Verein/ }).click();
   await a.getByRole("switch", { name: /Helfer benötigt/ }).click();
-  await a.getByRole("button", { name: "Zeitblock" }).click();
-  const block = a.getByRole("dialog", { name: "Zeitblock hinzufügen" });
-  await block.getByLabel("Dienst").selectOption({ label: "Aufbau" });
+  await a.getByRole("button", { name: "Schicht hinzufügen" }).click();
+  const block = a.getByRole("dialog", { name: "Neue Schicht" });
+  await block.getByRole("button", { name: "Aufbau" }).click();
   await block.getByLabel("Beginn").fill("09:00");
   // Neu: 2,5 h zwischen 2 h und 3 h
   await block.getByRole("button", { name: "2,5 h" }).click();
   await expect(block.locator(".duty-preview")).toContainText("09:00–11:30");
   await block.getByRole("button", { name: "1 h" }).click();
   await block.getByRole("button", { name: "Hinzufügen" }).click();
-  await expect(a.getByRole("list", { name: "Zeitblöcke" })).toContainText("09:00–10:00 · Aufbau");
+  await expect(a.getByRole("region", { name: "Schichten vor Ort" })).toContainText("09:00–10:00");
   await a.getByRole("button", { name: "Termin anlegen" }).click();
   await expect(a).toHaveURL(/\/termine\/\d+/);
   const eventUrl = a.url();
@@ -907,14 +918,14 @@ test("Vereinstermin mit Helferdienst: anlegen, in der Gesamtansicht eintragen, a
   await a.getByRole("button", { name: "Helferdienste verwalten" }).click();
   const manage = a.getByRole("dialog", { name: "Dienste verwalten" });
   for (const start of ["16:00", "17:00"]) {
-    await manage.getByRole("button", { name: "Zeitblock hinzufügen" }).click();
-    const more = a.getByRole("dialog", { name: "Zeitblock hinzufügen" });
-    await more.getByLabel("Dienst").selectOption({ label: "Aufbau" });
+    await manage.getByRole("button", { name: "Schicht hinzufügen" }).click();
+    const more = a.getByRole("dialog", { name: "Neue Schicht" });
+    await more.getByRole("button", { name: "Aufbau" }).click();
     await more.getByLabel("Beginn").fill(start);
     await more.getByRole("button", { name: "1 h" }).click();
     await more.getByRole("button", { name: "Hinzufügen" }).click();
   }
-  const slots = manage.getByRole("region", { name: "Zeitblöcke" });
+  const slots = manage.getByRole("region", { name: "Schichten vor Ort" });
   await expect(slots).toContainText("16:00–17:00");
   await expect(slots).toContainText("17:00–18:00");
   await expect(manage.getByRole("region", { name: "Einträge" })).toContainText("Aufbau · 09:00–10:00");
@@ -927,17 +938,15 @@ test("Vereinstermin mit Helferdienst: anlegen, in der Gesamtansicht eintragen, a
   await manage.getByRole("button", { name: "Schließen" }).click();
 });
 
-test("Sondertermin ohne Helferdienste: „Helferdienste verwalten“ beginnt mit dem ersten Zeitblock", async () => {
+test("Sondertermin ohne Helferdienste: „Helferdienste verwalten“ bietet Aufgaben und Schichten an", async () => {
   const { page } = coach;
   const date = new Date(Date.now() + 12 * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
   const created = await (await page.request.post("/api/events", { data: { title: "Elternabend", startsAt: `${date}T19:00`, endsAt: `${date}T20:30`, teamIds: [1] } })).json();
   await page.goto(`/termine/${created.id}`);
   await page.getByRole("button", { name: "Helferdienste verwalten" }).click();
-  const first = page.getByRole("dialog", { name: "Zeitblock hinzufügen" });
-  await expect(first).toBeVisible();
-  await first.getByRole("button", { name: "Schließen" }).click();
   const manage = page.getByRole("dialog", { name: "Dienste verwalten" });
-  await expect(manage).toContainText("Noch keine Dienste.");
+  await expect(manage.getByRole("region", { name: "Aufgaben" }).getByRole("button", { name: "Aufgabe hinzufügen" })).toBeVisible();
+  await expect(manage.getByRole("region", { name: "Schichten vor Ort" }).getByRole("button", { name: "Schicht hinzufügen" })).toBeVisible();
   await manage.getByRole("button", { name: "Schließen" }).click();
   await page.request.delete(`/api/events/${created.id}`);
 });
@@ -948,9 +957,9 @@ test("After the start: the event shows its helpers, the coach adds who helped", 
   const helpers = page.getByRole("region", { name: "Helfer", exact: true });
   await expect(helpers).toContainText("Für diesen Termin waren keine Helferdienste geplant.");
   await helpers.getByRole("button", { name: "Helfer nachtragen" }).click();
-  // Without time slots the sheet starts with the first one
-  const slot = page.getByRole("dialog", { name: "Zeitblock hinzufügen" });
-  await slot.getByLabel("Dienst").selectOption({ label: "Kuchen & Theke" });
+  await page.getByRole("dialog", { name: "Helfer nachtragen" }).getByRole("button", { name: "Schicht hinzufügen" }).click();
+  const slot = page.getByRole("dialog", { name: "Neue Schicht" });
+  await slot.getByRole("button", { name: "Kuchen & Theke" }).click();
   await slot.getByRole("button", { name: "1 h" }).click();
   await slot.getByRole("button", { name: "Hinzufügen" }).click();
   const late = page.getByRole("dialog", { name: "Helfer nachtragen" });
@@ -1036,7 +1045,8 @@ test("Anmeldung per E-Mail: Hinweis auf die interne Vereins-App", async ({ brows
 
 test("Jugendschiedsrichter: Admin erzeugt den Freigabe-Link, Spielerin wird freigegeben und trägt sich ein", async () => {
   await admin.page.goto("/verwaltung");
-  await admin.page.getByRole("link", { name: /Freigaben/ }).click();
+  await (await adminEntry(admin.page, /^Helferdienste/)).click();
+  await admin.page.getByRole("group", { name: "Bereich" }).getByRole("button", { name: "Freigaben" }).click();
   const card = admin.page.getByRole("region", { name: "Jugendschiedsrichter" });
   await card.getByRole("button", { name: "Neuen Link erzeugen" }).click();
   const url = await card.locator(".url-box").first().innerText();
@@ -1458,8 +1468,8 @@ test("Personen: Filter „Ohne Rolle“ zeigt Personen ohne Mannschaft, Kind und
   const { page } = admin;
   const { id } = await (await page.request.post("/api/admin/persons", { data: { firstName: "Olga", lastName: "Ohnerolle" } })).json();
   await page.goto("/verwaltung/personen");
-  const roles = page.getByRole("group", { name: "Rolle" });
-  await roles.getByRole("button", { name: /Ohne Rolle/ }).click();
+  await page.getByRole("button", { name: "Mehr Filter" }).click();
+  await page.getByRole("switch", { name: /Ohne Rolle/ }).click();
   await expect(page.locator(".list-row", { hasText: "Olga Ohnerolle" })).toBeVisible();
   await expect(page.locator(".list-row", { hasText: "Ida Probe" })).toHaveCount(0);
   await page.request.delete(`/api/admin/persons/${id}`);
@@ -1468,12 +1478,12 @@ test("Personen: Filter „Ohne Rolle“ zeigt Personen ohne Mannschaft, Kind und
 test("Export: Datenschutzhinweis vor dem Download", async () => {
   const { page } = admin;
   await page.goto("/verwaltung");
-  await page.getByRole("button", { name: /Export/ }).click();
+  await (await adminEntry(page, /^Export/)).click();
   await expect(page.getByText(/nach spätestens 30 Tagen von deinem Rechner/)).toBeVisible();
   await page.getByRole("button", { name: "Abbrechen" }).click();
   await expect(page.getByText(/spätestens 30 Tagen/)).toHaveCount(0);
 
-  await page.getByRole("button", { name: /Export/ }).click();
+  await (await adminEntry(page, /^Export/)).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Verstanden, herunterladen" }).click();
   expect((await download).suggestedFilename()).toMatch(/^kabine-export.*\.json$/);
@@ -1726,33 +1736,43 @@ test("Termin anlegen: Trainer wählt Spiel, Admin findet Sondertermine unter Ver
   await page.getByRole("group", { name: "Heim oder auswärts" }).getByRole("button", { name: "Auswärts" }).click();
   await page.getByRole("button", { name: "Spiel anlegen" }).click();
   await expect(page).toHaveURL(/\/termine\/\d+/);
-  await expect(page.getByRole("link", { name: "Kader nominieren" })).toBeVisible();
-  // Coach buttons: club colour with a whistle (docs/dev/design.md, Coach buttons); the player sees none
-  await expect(page.getByRole("link", { name: "Kader nominieren" })).toHaveClass(/btn-coach/);
-  await expect(page.getByRole("button", { name: "Treffpunkt & Infos" })).toHaveClass(/btn-coach/);
+  // What is still to do before the game, and the menu to change it; the player sees neither
+  const todo = page.getByRole("region", { name: "Noch zu tun" });
+  await expect(todo.getByRole("link", { name: /Kader nominieren/ })).toContainText("Offen");
+  await expect(todo.getByRole("button", { name: /Treffpunkt & Infos/ })).toContainText("Offen");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/coach-buttons.png`, fullPage: true });
   await player.page.goto(page.url());
   await expect(player.page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(player.page.locator(".btn-coach")).toHaveCount(0);
+  await expect(player.page.getByRole("region", { name: "Noch zu tun" })).toHaveCount(0);
+  await expect(player.page.getByRole("button", { name: "Spiel ändern" })).toHaveCount(0);
+  // The coach corrects the opponent of the game created by hand
+  await eventMenu(page, /^Bearbeiten/);
+  const gameSheet = page.getByRole("dialog", { name: "Spiel bearbeiten" });
+  await expect(gameSheet.getByRole("button", { name: "Speichern und informieren" })).toBeDisabled();
+  await gameSheet.getByLabel("Gegner oder Turnier").fill("SG Freundschaft II");
+  await gameSheet.getByRole("button", { name: "Speichern und informieren" }).click();
+  await expect(page.locator("header.hero")).toContainText("SG Freundschaft II");
 
   const a = admin.page;
   await a.goto("/verwaltung");
-  await a.getByRole("link", { name: /Sondertermine und Spiele/ }).click();
-  const list = a.getByRole("list", { name: "Sondertermine und Spiele" });
-  await expect(list).toContainText("Fotoshooting");
-  await list.getByRole("link", { name: /Fotoshooting/ }).click();
-  await a.getByRole("button", { name: "Bearbeiten", exact: true }).click();
+  await a.getByRole("link", { name: /Termine.*Aller Mannschaften/ }).click();
+  await expect(a).toHaveURL(/\/verwaltung\/sondertermine$/);
+  await a.getByRole("button", { name: "Sonstiges", exact: true }).click();
+  await a.getByRole("combobox", { name: "Mannschaft" }).selectOption({ label: "wT" });
+  await a.getByRole("main").getByRole("link", { name: /Fotoshooting/ }).click();
+  await eventMenu(a, /^Bearbeiten/);
   const sheet = a.getByRole("dialog", { name: "Termin bearbeiten" });
   await sheet.getByLabel("Titel").fill("Mannschaftsfoto");
   await sheet.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(a.getByText("Mannschaftsfoto").first()).toBeVisible();
   // Uhrzeit ändern: dann wird informiert
-  await a.getByRole("button", { name: "Bearbeiten", exact: true }).click();
+  await eventMenu(a, /^Bearbeiten/);
   await sheet.getByLabel("Beginn").fill("15:30");
   await sheet.getByRole("button", { name: "Speichern und informieren" }).click();
   await expect(a.getByText(/15:30/).first()).toBeVisible();
   // The admin adds a team afterwards and takes it out again
-  await a.getByRole("button", { name: "Bearbeiten", exact: true }).click();
+  await eventMenu(a, /^Bearbeiten/);
   const chips = sheet.getByRole("group", { name: "Mannschaften" });
   const extra = chips.locator('button[aria-pressed="false"]').first();
   const extraName = (await extra.innerText()).trim();
@@ -1760,7 +1780,7 @@ test("Termin anlegen: Trainer wählt Spiel, Admin findet Sondertermine unter Ver
   await expect(chips.getByRole("button", { name: extraName, exact: true })).toHaveAttribute("aria-pressed", "true");
   await sheet.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(sheet).toHaveCount(0);
-  await a.getByRole("button", { name: "Bearbeiten", exact: true }).click();
+  await eventMenu(a, /^Bearbeiten/);
   await expect(chips.getByRole("button", { name: extraName, exact: true })).toHaveAttribute("aria-pressed", "true");
   await chips.getByRole("button", { name: extraName, exact: true }).click();
   await expect(sheet.getByText("Wer über eine entfernte Mannschaft schon dabei ist")).toBeVisible();
@@ -1769,7 +1789,7 @@ test("Termin anlegen: Trainer wählt Spiel, Admin findet Sondertermine unter Ver
 
   // Trainer: Liste unter Team → Termine
   await page.goto("/team/1");
-  await page.getByText("Sondertermine und eigene Spiele").click();
+  await page.getByRole("group", { name: "Bereich" }).getByRole("button", { name: "Termine" }).click();
   await expect(page.getByRole("list", { name: "Sondertermine und Spiele" })).toContainText("SG Freundschaft");
 });
 
@@ -1837,7 +1857,7 @@ test("Elternlink: einmal einrichten, beim erneuten Öffnen direkt zur App", asyn
 
   // Der Begleittext zum Elternlink sagt es auch
   await coach.page.goto("/team/1");
-  await coach.page.getByRole("group", { name: "Bereich" }).getByRole("button", { name: "Einladungen" }).click();
+  await coach.page.getByRole("link", { name: /^Einladungen/ }).click();
   const card = coach.page.getByRole("region", { name: "Elternlink" });
   await card.getByText("Begleittext ansehen").click();
   await expect(card).toContainText("Den Link braucht es nur einmal zum Einrichten.");
@@ -1898,13 +1918,14 @@ test("Spielerlink angemeldet: keine Namensauswahl, nur direkt zur App; ungültig
 test("Einladungen: Begleittext zum Spielerlink mit Hinweis auf einmalige Nutzung", async () => {
   const { page } = coach;
   await page.goto("/team/1");
-  await page.getByRole("group", { name: "Bereich" }).getByRole("button", { name: "Einladungen" }).click();
+  await page.getByRole("link", { name: /^Einladungen/ }).click();
   const card = page.getByRole("region", { name: "Spielerlink" });
   await card.getByText("Begleittext ansehen").click();
   await expect(card).toContainText("nur einmal, für sich selbst");
   await expect(card).toContainText("/einladung#");
   await expect(card.getByRole("button", { name: "Mit Text teilen" })).toBeVisible();
-  // Trainer haben keinen Reiter Hilfe, der Weg führt über die Team-Seite
+  // Trainer haben keinen Reiter Hilfe, der Weg führt über das Profil
+  await page.goto("/profil");
   await page.getByRole("link", { name: /Hilfe und Feedback/ }).click();
   await expect(page.getByRole("heading", { name: "Hilfe und Feedback" })).toBeVisible();
 });
@@ -1912,7 +1933,9 @@ test("Einladungen: Begleittext zum Spielerlink mit Hinweis auf einmalige Nutzung
 test("Gruppen: Admin legt eine Gruppe an, der Unterschied zur Mannschaft ist erklärt, Mitglied sieht den Gruppenchat", async () => {
   const { page } = admin;
   await page.goto("/verwaltung");
-  await page.getByRole("link", { name: /Gruppen/ }).click();
+  await page.getByRole("link", { name: /^Mannschaften/ }).click();
+  await page.getByRole("group", { name: "Mannschaften und Gruppen" }).getByRole("button", { name: "Gruppen" }).click();
+  await expect(page).toHaveURL(/\/verwaltung\/gruppen$/);
   await expect(page.getByText("Gruppe oder Mannschaft?")).toBeVisible();
   await page.getByRole("button", { name: "Gruppe anlegen" }).click();
   const sheet = page.getByRole("dialog", { name: "Neue Gruppe" });
@@ -1944,10 +1967,37 @@ test("Gruppen: Admin legt eine Gruppe an, der Unterschied zur Mannschaft ist erk
 
   // Mannschaftsliste zeigt keine Gruppen
   await page.goto("/verwaltung/mannschaften");
+  await expect(page.getByRole("link", { name: /wT/ }).first()).toBeVisible();
   await expect(page.locator(".list-row", { hasText: "Trainerteam" })).toHaveCount(0);
 
   await coach.page.goto("/chat");
   await expect(coach.page.getByText("Gruppenchat Trainerteam")).toBeVisible();
+});
+
+test("Neuer Trainer in einem Schritt: anlegen, zuordnen, Link; wer schon da ist, wird vorgeschlagen", async () => {
+  const { page } = admin;
+  await page.goto("/verwaltung/mannschaften");
+  await page.getByRole("button", { name: "Trainer und Angaben von wT", exact: true }).click();
+  await page.getByRole("dialog", { name: "wT" }).getByRole("button", { name: /^Trainer/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Trainer wT" });
+  // Somebody of the club: offered instead of being created again
+  await sheet.getByLabel("Vorname").fill("Ada");
+  await sheet.getByLabel("Nachname").fill("Admin");
+  await expect(sheet.getByText("Ada Admin gibt es im Verein schon.", { exact: false })).toBeVisible();
+  await expect(sheet.getByRole("list", { name: "Schon im Verein" }).getByRole("button", { name: "Als Trainer" })).toBeVisible();
+  // The link fails: says what is done, goes on without creating the person twice
+  await sheet.getByLabel("Vorname").fill("Nora");
+  await sheet.getByLabel("Nachname").fill("Neutrainer");
+  await page.route("**/api/persons/*/personal-link", (route) => route.fulfill({ status: 500, json: {} }));
+  await sheet.getByRole("button", { name: "Als neuen Trainer einladen" }).click();
+  await expect(sheet.getByText("Nora Neutrainer ist Trainer von wT. Nur der Zugangslink fehlt noch", { exact: false })).toBeVisible();
+  await page.unroute("**/api/persons/*/personal-link");
+  await sheet.getByRole("button", { name: "Zugangslink noch einmal erzeugen" }).click();
+  await expect(sheet.locator(".url-box")).toContainText("/einladung#");
+  const { persons } = (await (await page.request.get("/api/admin/persons")).json()) as { persons: { person: { id: number; lastName: string | null } }[] };
+  const created = persons.filter((p) => p.person.lastName === "Neutrainer");
+  expect(created).toHaveLength(1);
+  await page.request.delete(`/api/admin/persons/${created[0]!.person.id}`);
 });
 
 test("Personen: letzte Aktivität anzeigen, nach Aktivität filtern und sortieren", async () => {
@@ -1957,11 +2007,13 @@ test("Personen: letzte Aktivität anzeigen, nach Aktivität filtern und sortiere
   await expect(page.getByRole("button", { name: /Ada Admin/ })).toContainText("heute aktiv");
   await expect(page.getByRole("button", { name: /Uwe Ohnezugang/ })).toContainText("kein Zugang");
 
-  await page.getByLabel("Aktivität").selectOption({ label: "Kein Zugang" });
+  const noAccess = page.getByRole("group", { name: "Personen filtern" }).getByRole("button", { name: "Ohne Zugang" });
+  await noAccess.click();
   await expect(page.getByRole("button", { name: /Uwe Ohnezugang/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Ada Admin/ })).toHaveCount(0);
 
-  await page.getByLabel("Aktivität").selectOption({ label: "Alle" });
+  await noAccess.click();
+  await page.getByRole("button", { name: "Mehr Filter" }).click();
   await page.getByLabel("Sortierung").selectOption({ label: "Zuletzt aktiv" });
   // Personen ohne Zugang stehen am Ende
   await expect(page.locator("ul.list > li").last()).toContainText("kein Zugang");
@@ -2009,10 +2061,8 @@ test("Fahrgemeinschaft: Trainer fährt, Spielerin bucht, Trainer trägt eine Mit
 test("Verein: Admin ändert Name und Kürzel, Verwaltung und Datenschutz zeigen sie", async () => {
   const { page } = admin;
   await page.goto("/verwaltung");
-  // Grouped: the club under "Verein und Technik", the modules on a page of their own
-  await expect(page.getByRole("heading", { name: "Verein und Technik" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Module ein- und ausschalten/ })).toHaveAttribute("href", "/verwaltung/module");
-  await page.getByRole("link", { name: /^Verein Name, Farben/ }).click();
+  await expect(await adminEntry(page, /^Module ein- und ausschalten/)).toHaveAttribute("href", "/verwaltung/module");
+  await (await adminEntry(page, /^Verein Name, Farben/)).click();
   await page.getByLabel("Name des Vereins").fill("SV Beispielhausen 1920");
   await page.getByLabel("Kurzname").fill("SVB Handball");
   await page.getByLabel("Kürzel").fill("SVB");
@@ -2025,15 +2075,14 @@ test("Verein: Admin ändert Name und Kürzel, Verwaltung und Datenschutz zeigen 
   const saveLinks = page.getByRole("button", { name: "Links und Kontakt speichern" });
   if (await saveLinks.isVisible()) await saveLinks.click();
   await page.goto("/verwaltung");
-  await expect(page.getByRole("alert").filter({ hasText: "Impressum oder Datenschutzerklärung deines Vereins fehlen" })).toBeVisible();
-  await page.getByRole("link", { name: "Links eintragen" }).click();
+  await page.getByRole("alert").filter({ hasText: "Impressum oder Datenschutzerklärung fehlt" }).getByRole("link").click();
   await page.getByLabel("Link zum Impressum").fill("https://example.org/impressum");
   await page.getByLabel("Link zur Datenschutzerklärung").fill("https://example.org/datenschutz");
   await page.getByRole("button", { name: "Links und Kontakt speichern" }).click();
   await expect(page.getByText("Gespeichert")).toBeVisible();
   await page.goto("/verwaltung");
   await expect(page.getByRole("heading", { name: "SV Beispielhausen 1920" })).toBeVisible();
-  await expect(page.getByText("Impressum oder Datenschutzerklärung deines Vereins fehlen")).toHaveCount(0);
+  await expect(page.getByText("Impressum oder Datenschutzerklärung fehlt")).toHaveCount(0);
   // Both links under every screen
   const footer = page.locator("footer.app-legal");
   await expect(footer.getByRole("link", { name: "Impressum" })).toHaveAttribute("href", "https://example.org/impressum");
@@ -2082,7 +2131,8 @@ test("Sprache per Link (?lang=en): einmal laden, kein Hin und Her mit der Sprach
 test("Spielplan aus einer Tabelle: Vorschau und Anlegen", async () => {
   const { page } = coach;
   await page.goto("/team/1");
-  await page.getByRole("button", { name: "Einstellungen" }).click();
+  await page.getByRole("link", { name: "Einstellungen" }).click();
+  await page.getByRole("group", { name: "Bereich" }).getByRole("button", { name: "Spielplan" }).click();
   const section = page.getByRole("region", { name: "Spiele übernehmen" });
   await section.getByLabel("Spielplan als Tabelle").fill("Datum;Uhrzeit;Gegner;Heim;Halle\n05.05.2099;15:00;SG Tabellenstadt;A;Halle West");
   await section.getByRole("button", { name: "Vorschau" }).click();
@@ -2144,7 +2194,7 @@ test("Einrichtungsassistent: Admin geht alle Schritte durch", async () => {
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/was-ist-neu.png`, fullPage: true });
   await page.goto("/verwaltung");
   // Opened again after the last step: from the start, and the last step offers to start over
-  await page.getByRole("link", { name: /Einrichtungsassistent/ }).click();
+  await (await adminEntry(page, /^Einrichtungsassistent/)).click();
   await expect(page.getByText("Einrichtung · Schritt 1 von 9")).toBeVisible();
   await page.evaluate(() => sessionStorage.setItem("kabine.setup.step", "7"));
   await page.reload();
@@ -2170,7 +2220,7 @@ test("Spielerliste: Trainer übernimmt Spieler aus einer Tabelle, Einladungen ze
   await expect(page.getByText("2 Spieler angelegt")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(roster).toContainText("Liste Eins");
-  await page.getByRole("button", { name: "Einladungen" }).click();
+  await page.getByRole("link", { name: "Einladungen" }).click();
   const reach = page.getByRole("region", { name: "Erreichbarkeit" });
   await expect(reach).toContainText("Liste Eins");
   await expect(reach).toContainText("ohne Zugang");
@@ -2236,7 +2286,7 @@ test("Optionales Mittrainieren: Spielerin macht freiwillig mit, Trainer stellt d
   await expect(coach.page.getByRole("region", { name: "Optional, nicht zugesagt" })).toContainText("Ida");
   const teams = coach.page.getByRole("region", { name: "Mannschaften bei diesem Training" });
   await teams.getByRole("group", { name: "Teilnahme für wT" }).getByRole("button", { name: "Pflicht" }).click();
-  await expect(coach.page.getByRole("region", { name: "Abgesagt" })).toContainText("Ida");
+  await expect(coach.page.getByRole("region", { name: "Fehlen" })).toContainText("Ida");
 
   expect((await coach.page.request.delete(`/api/plans/${planId}`)).ok()).toBe(true);
   await admin.page.request.delete(`/api/teams/${other}/members/${me.person.id}?role=coach`);
@@ -2306,7 +2356,7 @@ test("Verwaltung → Import: Spieler in eine vorhandene Mannschaft übernehmen, 
   await page.goto("/chat");
   await expect(page.getByText("wE9")).toHaveCount(0);
   await page.getByRole("link", { name: "Verwaltung" }).click();
-  await page.getByRole("link", { name: /^Import \/ Wiederherstellen/ }).click();
+  await (await adminEntry(page, /^Import \/ Wiederherstellen/)).click();
   await expect(page.getByRole("heading", { name: "Import / Wiederherstellen" })).toBeVisible();
   await page.getByRole("button", { name: "Listen übernehmen" }).click();
   // .xls and .ods cannot be read: the admin is asked to save the file as .xlsx
@@ -2348,13 +2398,16 @@ test("Verwaltung → Import: eigener Export zurück, alles ist schon da", async 
 test("Kinder in der App: Altersklasse ohne eigenen Zugang, Spielerin sieht nur noch, Trainer schränkt den Chat ein", async () => {
   const ages = admin.page;
   await ages.goto("/verwaltung/altersklassen");
+  await ages.getByRole("button", { name: /weibliche D-Jugend/ }).click();
   await ages.getByRole("checkbox", { name: "Eigener Zugang weibliche D-Jugend" }).uncheck();
   await expect(ages.getByRole("combobox", { name: "Chat weibliche D-Jugend" })).toBeDisabled();
+  await ages.getByRole("button", { name: "Fertig" }).click();
+  await expect(ages.getByText("Änderungen sind noch nicht gespeichert.")).toBeVisible();
   await ages.getByRole("button", { name: "Speichern" }).click();
   await expect(ages.getByText("Altersklassen gespeichert.")).toBeVisible();
 
   await coach.page.goto("/team/1");
-  await coach.page.getByRole("group", { name: "Bereich" }).getByRole("button", { name: "Einladungen" }).click();
+  await coach.page.getByRole("link", { name: /^Einladungen/ }).click();
   await expect(coach.page.getByText("Kinder in wT haben keinen eigenen Zugang, deshalb gibt es keinen Spielerlink.", { exact: false })).toBeVisible();
 
   // Ida hat schon einen Zugang: sie sieht ihre Termine, antwortet aber nicht mehr selbst
@@ -2363,13 +2416,16 @@ test("Kinder in der App: Altersklasse ohne eigenen Zugang, Spielerin sieht nur n
 
   // Zurück auf eigenen Zugang, damit nachfolgende Tests unverändert laufen
   await ages.reload();
+  await ages.getByRole("button", { name: /weibliche D-Jugend/ }).click();
   await ages.getByRole("checkbox", { name: "Eigener Zugang weibliche D-Jugend" }).check();
+  await ages.getByRole("button", { name: "Fertig" }).click();
   await ages.getByRole("button", { name: "Speichern" }).click();
   await expect(ages.getByText("Altersklassen gespeichert.")).toBeVisible();
 
   // Der Trainer lässt die Kinder seiner Mannschaft im Chat nur mitlesen, dann wieder wie die Altersklasse
   await coach.page.goto("/team/1");
-  await coach.page.getByRole("group", { name: "Bereich" }).getByRole("button", { name: "Einstellungen" }).click();
+  await coach.page.getByRole("link", { name: "Einstellungen" }).click();
+  await coach.page.getByRole("group", { name: "Bereich" }).getByRole("button", { name: "Kinder" }).click();
   const section = coach.page.getByRole("region", { name: "Kinder in der App" });
   await section.getByRole("combobox", { name: "Chat wT" }).selectOption("read");
   await expect(section.getByText("Gespeichert")).toBeVisible();
@@ -2417,7 +2473,7 @@ test("Verwaltung → Spielpläne: Erinnerung einstellen, Stand aller Mannschafte
   expect((await page.request.put("/api/teams/1/games/source", { data: { link } })).ok()).toBe(true);
   await page.goto("/verwaltung");
   // handball4all and handball.net are both on: the page is about every source
-  await page.getByRole("link", { name: /Spielpläne.*Spielplanabgleich und Erinnerung/ }).click();
+  await (await adminEntry(page, /Spielpläne.*Spielplanabgleich und Erinnerung/)).click();
   await expect(page).toHaveURL(/\/verwaltung\/spielplan$/);
   await expect(page.getByRole("heading", { name: "Spielpläne", level: 1 })).toBeVisible();
   const reminder = page.getByRole("group", { name: "Trainer erinnern nach" });
@@ -2515,7 +2571,7 @@ test("Helfer: ohne Filter alle Mannschaften, ein Tipp filtert, ein zweiter hebt 
 test("Info-Knopf: Erklärung mit Beispiel statt Untertext am Schalter", async () => {
   const { page } = coach;
   await page.goto("/team/1");
-  await page.getByRole("button", { name: "Einstellungen" }).click();
+  await page.getByRole("link", { name: "Einstellungen" }).click();
   await page.getByRole("button", { name: "Erklärung: Stammkader automatisch nominieren" }).click();
   const info = page.getByRole("dialog", { name: "Stammkader automatisch nominieren" });
   await expect(info).toContainText("Beispiel:");
@@ -2527,7 +2583,7 @@ test("Info-Knopf: Erklärung mit Beispiel statt Untertext am Schalter", async ()
 test("Ganze Mannschaft bei Spielen: alle dabei, „Kader folgt“ und „Nicht nominiert“", async () => {
   const { page } = coach;
   await page.goto("/team/1");
-  await page.getByRole("button", { name: "Einstellungen" }).click();
+  await page.getByRole("link", { name: "Einstellungen" }).click();
   await page.getByRole("button", { name: "Erklärung: Ganze Mannschaft bei Spielen dabei" }).click();
   const info = page.getByRole("dialog", { name: "Ganze Mannschaft bei Spielen dabei" });
   await expect(info).toContainText("Beispiel:");
@@ -2556,17 +2612,18 @@ test("Ganze Mannschaft bei Spielen: alle dabei, „Kader folgt“ und „Nicht n
   await page.request.delete(`/api/duties/games/${id}`);
 });
 
-test("Dienstart löschen: unbenutzte ja, verwendete nur archivieren", async () => {
+test("Dienst löschen: unbenutzten ja, verwendeten nur archivieren", async () => {
   const a = admin.page;
   await a.goto("/verwaltung/helferdienste");
-  await a.getByRole("button", { name: "Dienstart hinzufügen" }).click();
-  const sheet = a.getByRole("dialog", { name: "Neue Dienstart" });
+  await a.getByRole("group", { name: "Bereich" }).getByRole("button", { name: "Dienste", exact: true }).click();
+  await a.getByRole("button", { name: "Dienst hinzufügen" }).click();
+  const sheet = a.getByRole("dialog", { name: "Neuer Dienst" });
   await sheet.getByLabel("Name").fill("Probedienst");
   await sheet.getByRole("button", { name: "Speichern" }).click();
-  const types = a.getByRole("region", { name: "Dienstarten" });
+  const types = a.locator("main");
   await types.getByRole("button", { name: /Probedienst/ }).click();
   const edit = a.getByRole("dialog", { name: "Probedienst" });
-  await edit.getByRole("button", { name: "Dienstart löschen" }).click();
+  await edit.getByRole("button", { name: "Dienst löschen" }).click();
   await a.getByRole("dialog", { name: "Probedienst löschen?" }).getByRole("button", { name: "Löschen" }).click();
   await expect(a.getByText("Probedienst gelöscht.")).toBeVisible();
   await expect(types).not.toContainText("Probedienst");
@@ -2574,8 +2631,8 @@ test("Dienstart löschen: unbenutzte ja, verwendete nur archivieren", async () =
   // Used in templates: disabled, with the hint
   await types.getByRole("button", { name: /Kuchen & Theke/ }).click();
   const cake = a.getByRole("dialog", { name: "Kuchen & Theke" });
-  await expect(cake.getByRole("button", { name: "Dienstart löschen" })).toBeDisabled();
-  await expect(cake).toContainText("Archivieren blendet sie für Neues aus.");
+  await expect(cake.getByRole("button", { name: "Dienst löschen" })).toBeDisabled();
+  await expect(cake).toContainText("Archivieren blendet ihn für Neues aus.");
 });
 
 test("Statistik: Trainer über die Teamseite, Spielerin im Profil", async () => {
@@ -2713,13 +2770,11 @@ test("Sondertermine: ohne Anwesenheit, freiwillige Teilnahme und Anmeldung je Fa
   await c.goto("/team/1/termin-neu");
   await c.getByLabel("Titel").fill("Kick-off Sammelalbum");
   await c.getByLabel("Datum").fill("2099-08-01");
-  await c.getByRole("button", { name: "Erklärung: Ohne Anwesenheit" }).click();
-  const info = c.getByRole("dialog", { name: "Ohne Anwesenheit" });
-  await expect(info).toContainText("nicht zu- oder absagen");
-  await info.getByRole("button", { name: "Verstanden" }).click();
-  await c.getByRole("switch", { name: /Freiwillige Teilnahme/ }).click();
-  await c.getByRole("switch", { name: /Ohne Anwesenheit/ }).click();
-  await expect(c.getByRole("switch", { name: /Freiwillige Teilnahme/ })).toHaveAttribute("aria-checked", "false");
+  // One question, four answers; without a choice everyone is expected
+  await expect(c.getByRole("radio", { name: /Alle kommen/ })).toBeChecked();
+  await c.getByRole("radio", { name: /Nur wer mag, sagt zu/ }).check();
+  await c.getByRole("radio", { name: /Keine Antwort nötig/ }).check();
+  await expect(c.getByRole("radio", { name: /Nur wer mag, sagt zu/ })).not.toBeChecked();
   await c.getByRole("button", { name: "Termin anlegen" }).click();
   await expect(c).toHaveURL(/\/termine\/\d+/);
   await expect(c.getByText("Ohne Zu- und Absage: Wer mag, kommt einfach vorbei.")).toBeVisible();
@@ -2731,10 +2786,10 @@ test("Sondertermine: ohne Anwesenheit, freiwillige Teilnahme und Anmeldung je Fa
   await expect(p.getByRole("button", { name: "Absagen" })).toHaveCount(0);
 
   // Switching to optional attendance in the edit sheet
-  await c.getByRole("button", { name: "Bearbeiten", exact: true }).click();
+  await eventMenu(c, /^Bearbeiten/);
   const sheet = c.getByRole("dialog", { name: "Termin bearbeiten" });
-  await sheet.getByRole("switch", { name: /Freiwillige Teilnahme/ }).click();
-  await expect(sheet.getByRole("switch", { name: /Ohne Anwesenheit/ })).toHaveAttribute("aria-checked", "false");
+  await expect(sheet.getByRole("radio", { name: /Keine Antwort nötig/ })).toBeChecked();
+  await sheet.getByRole("radio", { name: /Nur wer mag, sagt zu/ }).check();
   await sheet.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(c.getByText("Freiwillige Teilnahme: Wer mitmachen möchte, sagt bitte zu.")).toBeVisible();
   await expect(c.getByRole("group", { name: "Übersicht" })).toContainText("ohne Zusage");
@@ -2754,9 +2809,9 @@ test("Sondertermin mit Anmeldung je Familie: Zahl je Familie statt Zusage, Warnu
   await c.getByRole("button", { name: "Termin anlegen" }).click();
   await expect(c).toHaveURL(/\/termine\/\d+/);
   // Switching an existing event: warning in the edit sheet
-  await c.getByRole("button", { name: "Bearbeiten", exact: true }).click();
+  await eventMenu(c, /^Bearbeiten/);
   const sheet = c.getByRole("dialog", { name: "Termin bearbeiten" });
-  await sheet.getByRole("switch", { name: /Anmeldung je Familie/ }).click();
+  await sheet.getByRole("radio", { name: /Familien melden sich/ }).check();
   await expect(sheet).toContainText("Alle Eingeladenen bekommen beim Speichern eine Benachrichtigung");
   await sheet.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(c.getByText("Anmeldung je Familie: Gebt bitte an, wie viele aus eurer Familie kommen.")).toBeVisible();
@@ -2977,7 +3032,7 @@ test("Vereinsmaskottchen: Bilder prüfen, hochladen und entfernen", async () => 
   await moduleSwitch.click();
   await expect(moduleSwitch).toHaveAttribute("aria-checked", "true");
   await page.goto("/verwaltung");
-  await page.getByRole("link", { name: /Vereinsmaskottchen/ }).click();
+  await (await adminEntry(page, /^Vereinsmaskottchen/)).click();
   await expect(page.getByRole("heading", { name: "Vereinsmaskottchen" })).toBeVisible();
 
   const win = page.locator('.mascot-slot[data-slot="win"]');
@@ -3122,7 +3177,7 @@ test("Mannschaftslink einer eingerichteten Mannschaft: die Spielerin wartet, der
   );
   const { page } = coach;
   await page.goto("/team/50");
-  await page.getByRole("button", { name: "Einladungen" }).click();
+  await page.getByRole("link", { name: /^Einladungen/ }).click();
   const card = page.getByRole("region", { name: "Spielerlink" });
   await expect(card.getByText("4 von 5 Spielern haben einen Zugang")).toBeVisible();
   await expect(card.getByText("Die Mannschaft ist eingerichtet: Wer über den Mannschaftslink dazukommt, wartet auf deine Freigabe.")).toBeVisible();
@@ -3158,7 +3213,7 @@ test("Mannschaftslink einer eingerichteten Mannschaft: die Spielerin wartet, der
 });
 
 test("Admin schaltet Gruppen-Einladungslinks aus: keine Mannschaftslinks mehr, alte gelten nicht mehr", async ({ browser }) => {
-  await admin.page.goto("/verwaltung/personen");
+  await admin.page.goto("/verwaltung/verein");
   const groupSwitch = admin.page.getByRole("switch", { name: /^Gruppen-Einladungslinks/ });
   await expect(groupSwitch).toHaveAttribute("aria-checked", "true");
   await groupSwitch.click();
@@ -3167,7 +3222,7 @@ test("Admin schaltet Gruppen-Einladungslinks aus: keine Mannschaftslinks mehr, a
 
   const { page } = coach;
   await page.goto("/team/50");
-  await page.getByRole("button", { name: /^Einladungen/ }).click();
+  await page.getByRole("link", { name: /^Einladungen/ }).click();
   await expect(page.getByText(/Gruppen-Einladungslinks sind in diesem Verein ausgeschaltet/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Link erzeugen" })).toHaveCount(0);
 

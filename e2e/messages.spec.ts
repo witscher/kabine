@@ -135,7 +135,7 @@ test("Wer die Bestellung angelegt hat, schreibt allen, die bestellt haben", asyn
 test("Admin schreibt einer Mannschaft: Mitglieder und Eltern bekommen es", async () => {
   const { page } = admin;
   await page.goto("/verwaltung");
-  await page.getByRole("link", { name: /^Mitteilungen/ }).click();
+  await page.getByRole("link", { name: /^Mitteilung senden/ }).click();
   await page.getByRole("switch", { name: /Ganzer Verein/ }).click();
   await page.getByRole("group", { name: "Mannschaften und Gruppen" }).getByRole("button", { name: "wM" }).click();
   await page.getByLabel("Mitteilung").fill("Hallenwechsel ab Montag");

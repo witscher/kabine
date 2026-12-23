@@ -85,8 +85,18 @@ Settings explain themselves behind a small "i" instead of in lines under the swi
 
 Whatever only coaches and other leads (organisers, admins) can do is a coach button, in views that players and parents see too, so a coach sees at a glance what is theirs: a light tint of the club's main colour, a border in that colour and a whistle before the text (`variant="coach"` on `Button`, `<a class="btn btn-coach">` with `CoachMark`, `.btn-coach` in `src/styles.css`). Headings such as "For coaches" get the whistle too (`.coach-head`). The colour follows the club profile, so a club with a yellow main colour gets yellow coach buttons.
 
-- **Where:** the event page (nominate squad, meeting point & info, remind, edit, move, undo cancellation, change/activate on participants, helper time block, add organiser), carpools (change for other drivers, assign people still looking, add driver/passenger, stacked because both no longer fit side by side on a phone), the helper plan ("Manage"), the events list (coach card, coach hints).
+- **Where:** the event page (the card "Still to do", remind, undo cancellation, helper time block, add organiser), carpools (change for other drivers, assign people still looking, add driver/passenger, stacked because both no longer fit side by side on a phone), the helper plan ("Manage"), the events list (coach card, coach hints).
 - **Not:** own actions (respond, "I'm driving"), pure coach and admin areas (team, administration) and sheets a coach button opens: there the mark would only be noise. Destructive actions (cancel, delete) stay red.
+
+## Event page for coaches
+
+Coaches open an event to see who comes. For them (`canManage`) the page starts with two numbers, who is in and who is missing (declined, absent, inactive), then the missing with their reason, then those in. A third number and "Remind" appear only when someone has not answered. The own response, information, "In charge" and modules follow below. Players and parents keep their order, and reasons still leave the API only to coaches.
+
+- **One menu at the top right** changes the event, the same for trainings, games and special events (`eventActions` in `src/pages/event.tsx`). It lists only what is allowed: move (training), edit and delete (special events, games created by hand), cancel (all). Without anything to do there is no menu.
+- **"Still to do" before a game** lists squad, meeting point and helper plan, each line leading there; when nothing is open it is called "Preparation". It uses only what the page has loaded, so coaches who do not help in the team see the helper plan without a number of free places.
+- **Games created by hand** (`game.manual`, no `external_ref`) can change opponent, home or away, day, time and venue; the team is told and helper duties move along. Games from a schedule follow their source.
+
+The team page has four equal shortcuts (event, training, invite, statistics) and then the roster or the events created by hand. Settings (gear) and invitations are views of their own (`?tab=einstellungen&bereich=…`, `?tab=einladungen`), the settings in sections, so the roster is on the first screen.
 
 ## App updates
 
@@ -237,15 +247,15 @@ Parent links connect at most two parents per child, admins can link more. This p
 
 The data model has duty types (`duty_types`), templates (`duty_templates`, `duty_template_items`) and time blocks per event (`event_duties`). Sign-ups (`duties`) belong to a block. A special duty is a duty type with an `event_id`. The sport profile brings the default duty types.
 
-"Who helps" is set per duty type. "Parents" means the parents, or the players themselves in teams without parents. Coaches and admins may always sign up.
+"Who helps" is set per line of a duty plan and per duty at an event (`who`, `assign_only`); the duty type only keeps the value from before as the fallback for rows without one. "Parents" means the parents, or the players themselves in teams without parents. Coaches and admins may always sign up.
 
-"Needs prior knowledge" is a property of the duty type; the consent is given per access in the profile under "I can do this" (`skill_consents`). It is off by default, so nobody becomes timekeeper without being asked. Timekeeper and scorer are the same qualification: the profile has one switch that sets both consents (recognised by the duty type's `code`); internally they stay two.
+"Needs prior knowledge" is a property of the duty type; the consent is given per access (`skill_consents`): the app asks "Can you do this?" once at the first sign-up, and the profile shows it under "I can do this". It is off by default, so nobody becomes timekeeper without being asked. Timekeeper and scorer are the same qualification: the profile has one switch that sets both consents (recognised by the duty type's `code`); internally they stay two.
 
-Templates exist only for the whole club. Admins maintain them, coaches choose one per team for home and away games (empty means the default). Times are relative to start and end, so the same template fits games of every age group and special events. Changing or switching a template recreates the blocks of upcoming games without sign-ups; games with sign-ups stay as they are, so nobody is silently removed.
+Templates ("duty plans" in the app) exist only for the whole club. Admins maintain them, coaches choose one per team for home and away games (empty means the default). Times are relative to start and end, so the same template fits games of every age group and special events. Changing or switching a template recreates the blocks of upcoming games without sign-ups; games with sign-ups stay as they are, so nobody is silently removed.
 
 Games get their blocks on demand (`ensureEventDuties`) instead of at import, so sync, games entered by hand and template changes take the same path. `events.duties_generated` remembers what was already created (1 = template, 2 = youth referee), so removed blocks do not come back. `events.duties_anchor` keeps the start time at creation: if a game is moved, all blocks move by the same difference.
 
-A task is a block with start equal to end, a moment before or after the event. There are no minutes, only "Before" and "After", because the exact time does not matter. In the calendar a task lasts 15 minutes.
+A task is a block with start equal to end, a moment before or after the event. There are no minutes, only "Ready by the start" and "After the event", because the exact time does not matter. In the calendar a task lasts 15 minutes.
 
 There is no choice between "myself" and "for my child". The person signing up is always the helper, and a child in the team is linked automatically (the first one if there are several). The choice was hard to understand and its only effect was whether the other parent saw the duty. The exception is the youth referee duty ("Who referees?"), where the child referees itself.
 
@@ -257,9 +267,9 @@ Whoever creates a special event (`events.created_by`) always manages its helper 
 
 Coaches may create a duty type for a single special event. It disappears with its last block and does not show in the club-wide list, so the admins' list stays clean.
 
-The duty type says *what*, the template line and the time block say *from where* ("Helpers from", `helper_mode`/`helper_teams`): as the duty type ("who helps" relative to the event's team), certain teams, or taking turns (templates only). That way a club has one duty type "Stewards" instead of one per helping team. With certain teams only their players sign up, children through their involved parents, and the child is the person in the entry (as for approved children), so the parents are reminded too. Taking turns stores the team per block (`rotate_team_id`) instead of computing it, so moved or new games do not shuffle what teams already planned; the next game continues after the team of the last block of the same duty type and list. Managers change the team per game and see when it has an event of its own; there is no automatic skip, because a team with a game at 10:00 can still wipe at 14:00. The team in charge is told once in its chat a week before, not every parent by push. Such duties make the other team's event visible to the person doing it, without the participant list (`relatesSql`).
+The duty type says *what*, the template line and the time block say *from where* ("Helpers from", `helper_mode`/`helper_teams`): as the duty type ("who helps" relative to the event's team), certain teams, or taking turns (templates only). That way a club has one duty type "Stewards" instead of one per helping team. With certain teams the chosen people of those teams sign up (parents, players, coaches); players of children's teams through their involved parents, and then the child is the person in the entry (as for approved children), so the parents are reminded too. Taking turns stores the team per block (`rotate_team_id`) instead of computing it, so moved or new games do not shuffle what teams already planned; the next game goes to the team whose nearest turn at this duty is farthest away, across all lists of the duty. Managers change the team per game and see when it has an event of its own; there is no automatic skip, because a team with a game at 10:00 can still wipe at 14:00. The team in charge is told once in its chat a week before, not every parent by push. Such duties make the other team's event visible to the person doing it, without the participant list (`relatesSql`).
 
-Three switches on a duty type: *assigned by the coach* (nobody signs up themselves; the coach's choice is limited to "who helps" so it stays the same rule as signing up), *send "helpers wanted"* (a duty for four youth teams would message every parent before every adult game), *adults only* (the birth year is the only age Kabine knows; one counts as adult in the year of the 18th birthday, no birth year counts as adult, and the person who does the duty counts).
+Three switches: *the coach assigns* on the plan line or duty (nobody signs up themselves; the coach's choice is limited to "who helps" so it stays the same rule as signing up), and on the duty type *send "helpers wanted"* (a duty for four youth teams would message every parent before every adult game), *adults only* (the birth year is the only age Kabine knows; one counts as adult in the year of the 18th birthday, no birth year counts as adult, and the person who does the duty counts).
 
 Club events (special events without a team, `club_wide`) can have helper duties. "Who helps" then applies across all teams (no groups), admins and organisers manage, and there is no "helpers wanted", because it would reach everyone in the club. They have a live channel of their own (`DutyHub` key 0; teams are > 0, lists of approved people < 0).
 
@@ -390,11 +400,13 @@ There are two kinds. Games without handball4all (friendlies, tournaments) stay g
 
 Team → Create event first asks "Game" or "Special event". A new game ends after the playing time of the age group and notifies the players of the team (parents by the usual rules). Administration has only special events, because they can apply to several teams or the whole club.
 
-A special event has an edit sheet with title, date, time, place and info (instead of "Move"). If date, time or place change, everyone is notified; title and info alone are saved silently. Trainings keep "Move".
+A special event has an edit sheet with title, date, time, place and info (instead of "Move"). If date, time or place change, everyone is notified; title and info alone are saved silently. Trainings keep "Move". How those invited respond is one question with four answers (`src/special-attendance.tsx`), because the modes exclude each other.
 
-Administration → Special events and games lists upcoming events created by hand for all teams, except those the admin sees under events anyway. Past ones are not listed.
+Administration → Events (`/verwaltung/sondertermine`, `GET /api/admin/events`) lists the trainings, games and special events of all teams by day, upcoming or past, 30 at a time, with filters by team, venue and kind. Admins without a team see the same list on their start page.
 
-In the team, under "Create event", a collapsible section "Special events and own games" lists the upcoming events of this team. There is no fourth tab, because the tabs would no longer fit on a phone.
+The start page of the administration shows, from top to bottom: a search over people, teams and settings; "To do" with real gaps only (setup, update, legal links, teams without a coach, players without a main team, school holidays), hidden when there are none; four tiles for every day; the admin's own teams; and everything else in four groups folded to one line. Pages of modules (`adminMenu`) appear in the group "Modules" and in the search.
+
+In the team, the tab "Events" next to "Squad" lists the upcoming special events and own games of this team.
 
 ## Parents set up the child's access
 

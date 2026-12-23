@@ -138,6 +138,33 @@ export interface Me {
   waiting: { teams: string[] } | null;
 }
 
+/** Administration → Events: one page of the events of all teams (worker/domain/all-events.ts). */
+export interface AllEventsPage {
+  events: {
+    id: number;
+    kind: EventKind;
+    title: string;
+    startsAt: string;
+    endsAt: string | null;
+    teams: TeamRef[];
+    clubWide: boolean;
+    cancelled: boolean;
+    location: string | null;
+  }[];
+  /** Cursor for the next page, null: nothing more */
+  next: string | null;
+}
+
+/** Figures for the start page of the administration (GET /admin/overview): only what it cannot know otherwise. */
+export interface AdminOverview {
+  /** People in the club, without former ones */
+  people: number;
+  /** Youth teams, but no holiday period in the current season */
+  holidaysMissing: boolean;
+  /** Players of several teams whose main team is still open */
+  openMainTeams: number;
+}
+
 /** What is new for an admin or coach since they last marked it as read (worker/domain/news.ts). */
 export interface AdminNews {
   /** Installed version of Kabine. */
@@ -356,6 +383,8 @@ export interface GameInfo {
    * (modules use it for links such as a live ticker, fetched only when tapped).
    */
   source: { connector: string; externalId: string; scheduleUrl: string | null } | null;
+  /** Created by hand: coaches may edit and delete it (games from a schedule only follow their source). */
+  manual: boolean;
   /** For this many minutes after throw-off the game counts as "in progress", after that there is the game report. */
   liveMinutes: number;
 }

@@ -9,7 +9,7 @@ import type { ModuleManifest } from "../../shared/module-api";
 import { MODULES, type ModuleId, moduleOffered } from "../../shared/modules";
 import { LOCALE_NAMES, LOCALES, type Locale } from "../../shared/i18n";
 import { moduleDocsUrl, modulesOverviewUrl } from "../../shared/site-docs";
-import { useQuery } from "../store";
+import { invalidate, useQuery } from "../store";
 import { api, errorMessage } from "../api";
 import { loadRegionHolidays } from "../holidays";
 import { ClubMark, loadClub, setClub, useClub } from "../club";
@@ -331,9 +331,46 @@ export function AdminClubPage() {
         <TopBar title={t`Club`} kicker={t`Administration`} back="/verwaltung" />
         <div class="content">
           <ClubProfileForm cards parts={ALL_PARTS.filter((p) => p !== "modules")} />
+          <GroupLinksSwitch />
         </div>
       </main>
     </AdminOnly>
+  );
+}
+
+/**
+ * Group invitation links (a team's shared player and parent link) for the whole club: practical while teams start,
+ * switched off once most people are in the app (shared/invites.ts, docs/operation.md).
+ */
+function GroupLinksSwitch() {
+  const club = useClub();
+  const change = async (on: boolean) => {
+    if (
+      !on &&
+      !(await confirmDialog({
+        title: t`Switch off group invitation links?`,
+        message: t`The open player and parent links of all teams stop working right away. Personal links and parent links for one child keep working.`,
+        confirmLabel: t`Switch off`,
+      }))
+    ) {
+      return;
+    }
+    setClub(await api.put<ClubProfile>("/admin/club", { groupLinks: on }));
+    invalidate("/teams");
+  };
+  return (
+    <section class="card card-body stack-sm" aria-label={t`Group invitation links`}>
+      <SwitchRow
+        label={t`Group invitation links`}
+        sub={club.groupLinks ? t`Coaches can share a player link and a parent link for their team.` : t`Off: only personal links and parent links for one child.`}
+        checked={club.groupLinks}
+        onChange={change}
+        info={{
+          title: t`Group invitation links`,
+          text: t`Group links are practical while a team starts with the app: one link for all players, one for all parents. Once most people are in the app, no more group links should be created: use personal links instead, which work only for one person. The parent link for one child stays available.`,
+        }}
+      />
+    </section>
   );
 }
 

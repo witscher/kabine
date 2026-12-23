@@ -27,46 +27,29 @@ interface Qualification {
   people: { personId: number; firstName: string; lastName: string | null; birthYear: number | null; teams: string | null }[];
 }
 
-/** Administration → Approvals: per duty type approved by admins a link and the approved people. */
-export function AdminApprovalsPage() {
-  useDocumentTitle(t`Approvals`);
-  const me = useMe();
-  const data = useQuery<{ types: Qualification[] }>(me.isAdmin ? "/admin/qualifications" : null);
-  const links = useQuery<{ links: GrantLink[] }>(me.isAdmin ? "/admin/skill-links" : null);
-  if (!me.isAdmin) {
-    return (
-      <main class="page">
-        <TopBar title={t`Approvals`} back="/" />
-        <div class="content">
-          <Notice kind="warn">
-            <Trans>This area is for admins only.</Trans>
-          </Notice>
-        </div>
-      </main>
-    );
-  }
+/** Administration → Helper duties → Approvals: per duty type approved by admins a link and the approved people. */
+export function ApprovalsPanel() {
+  const data = useQuery<{ types: Qualification[] }>("/admin/qualifications");
+  const links = useQuery<{ links: GrantLink[] }>("/admin/skill-links");
   return (
-    <main class="page">
-      <TopBar title={t`Approvals`} kicker={t`Administration`} back="/verwaltung" />
-      <div class="content">
-        <p class="muted">
-          <Trans>
-            Some duties may only be taken by people an admin approved, for example youth referees. Approve people here with a link or under Admin → People. The link
-            only approves people who are already in the app: they open it while signed in and choose themselves or their own child.
-          </Trans>
-        </p>
-        {data.error ? <ErrorBox error={data.error} onRetry={data.reload} /> : null}
-        {!data.data && !data.error ? <Spinner /> : null}
-        {data.data && !data.data.types.length ? (
-          <Empty title={t`No duty needs an approval`} icon="whistle">
-            <Trans>Under Admin → Helper duties, a duty type with prior knowledge can be approved by an admin instead of by the person.</Trans>
-          </Empty>
-        ) : null}
-        {(data.data?.types ?? []).map((q) => (
-          <QualificationCard key={q.dutyTypeId} q={q} links={(links.data?.links ?? []).filter((l) => l.dutyTypeId === q.dutyTypeId)} onChanged={() => void (data.reload(), links.reload())} />
-        ))}
-      </div>
-    </main>
+    <>
+      <p class="small muted">
+        <Trans>
+          Some duties may only be taken by people an admin approved, for example youth referees. Approve people here with a link or under Admin → People. The link
+          only approves people who are already in the app: they open it while signed in and choose themselves or their own child.
+        </Trans>
+      </p>
+      {data.error ? <ErrorBox error={data.error} onRetry={data.reload} /> : null}
+      {!data.data && !data.error ? <Spinner /> : null}
+      {data.data && !data.data.types.length ? (
+        <Empty title={t`No duty needs an approval`} icon="whistle">
+          <Trans>Under “Duties”, a duty with prior knowledge can be approved by an admin instead of by the person.</Trans>
+        </Empty>
+      ) : null}
+      {(data.data?.types ?? []).map((q) => (
+        <QualificationCard key={q.dutyTypeId} q={q} links={(links.data?.links ?? []).filter((l) => l.dutyTypeId === q.dutyTypeId)} onChanged={() => void (data.reload(), links.reload())} />
+      ))}
+    </>
   );
 }
 

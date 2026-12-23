@@ -208,7 +208,7 @@ Ohne Einladungslink kommt niemand in die App. Es gibt drei Arten:
 
 Von jedem Link wird nur ein Hash gespeichert.
 
-**Mit Mannschaftslinks starten, dann ausschalten.** Mannschaftslinks sind der schnelle Weg, eine ganze Mannschaft zum Saisonstart oder beim Start des Vereins mit Kabine in die App zu holen. Sobald die meisten dabei sind, sind die wenigen, die noch fehlen, mit einem persönlichen Link oder einem Elternlink für ein Kind besser bedient: Er gilt nur für eine Person und braucht keine Freigabe. Ein Admin kann Mannschaftslinks für den ganzen Verein unter *Verwaltung → Personen → Gruppen-Einladungslinks* ausschalten. Trainer können dann keine Mannschaftslinks mehr erstellen, und offene funktionieren sofort nicht mehr („frag deinen Trainer nach einem persönlichen Link“); beim Wiedereinschalten kommen die alten Links nicht zurück. Persönliche Links und Elternlinks für ein Kind funktionieren weiter.
+**Mit Mannschaftslinks starten, dann ausschalten.** Mannschaftslinks sind der schnelle Weg, eine ganze Mannschaft zum Saisonstart oder beim Start des Vereins mit Kabine in die App zu holen. Sobald die meisten dabei sind, sind die wenigen, die noch fehlen, mit einem persönlichen Link oder einem Elternlink für ein Kind besser bedient: Er gilt nur für eine Person und braucht keine Freigabe. Ein Admin kann Mannschaftslinks für den ganzen Verein unter *Verwaltung → Verein → Gruppen-Einladungslinks* ausschalten. Trainer können dann keine Mannschaftslinks mehr erstellen, und offene funktionieren sofort nicht mehr („frag deinen Trainer nach einem persönlichen Link“); beim Wiedereinschalten kommen die alten Links nicht zurück. Persönliche Links und Elternlinks für ein Kind funktionieren weiter.
 
 ## Rollen und Vertrauen
 

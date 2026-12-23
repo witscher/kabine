@@ -23,6 +23,9 @@ import {
   loadAllDutyTypes,
   opponentOf,
   REFEREE_CODE,
+  typeAt,
+  type Who,
+  whoAt,
 } from "../../../worker/domain/duties";
 import { postSystemMessage } from "../../../worker/domain/chat";
 import { mailer } from "../../../worker/domain/email-login";
@@ -62,8 +65,11 @@ type TeamGameRow = GameRow & { team_id: number; team_name: string; parents_enabl
 interface FreeBlock {
   type: DutyType;
   free: number;
-  /** "Helpers from": teams whose players take these blocks */
+  /** Same duty with the same helpers */
+  key: string;
+  /** Certain teams whose people take these blocks */
   teamIds: number[];
+  who: Who;
   /** At least one block by "who helps" of the duty type (without "helpers from") */
   viaWho: boolean;
 }
@@ -198,16 +204,16 @@ async function freeBlocks(db: D1Database, g: GameRow, types: Map<number, DutyTyp
   );
   const out: FreeBlock[] = [];
   for (const r of rows) {
-    const type = types.get(r.duty_type_id);
-    if (!type || type.whoQualified || r.free <= 0) continue;
+    const base = types.get(r.duty_type_id);
+    if (!base || base.whoQualified || r.free <= 0) continue;
+    const type = typeAt(base, r);
     const source = helperSource(r);
     const teams = helperTeamsOf(source);
-    const same = out.find((x) => x.type.id === type.id);
-    if (same) {
-      same.free += r.free;
-      same.teamIds = [...new Set([...same.teamIds, ...teams])];
-      same.viaWho ||= source.mode === "default";
-    } else out.push({ type, free: r.free, teamIds: teams, viaWho: source.mode === "default" });
+    // Blocks of a duty count together only while the same people may take them
+    const key = JSON.stringify([type.id, whoAt(base, r), type.assignOnly, source.mode === "default", [...teams].sort((a, b) => a - b)]);
+    const same = out.find((x) => x.key === key);
+    if (same) same.free += r.free;
+    else out.push({ key, type, free: r.free, teamIds: teams, who: whoAt(base, r), viaWho: source.mode === "default" });
   }
   return out;
 }
@@ -284,7 +290,10 @@ function gameText(g: GameRow): string {
 }
 
 function freeText(free: FreeBlock[]): string {
-  return free.map((f) => (f.free > 1 ? `${f.type.name} (${f.free})` : f.type.name)).join(", ");
+  // The same duty once, also when its blocks have different helpers
+  const byName = new Map<string, number>();
+  for (const f of free) byName.set(f.type.name, (byName.get(f.type.name) ?? 0) + f.free);
+  return [...byName].map(([name, n]) => (n > 1 ? `${name} (${n})` : name)).join(", ");
 }
 
 /** Reminder to those signed up. */
@@ -408,10 +417,10 @@ async function helpWanted(env: Env, today: string, types: Map<number, DutyType>)
     for (const accountId of viaTeams.keys()) if (!byAccount.has(accountId)) byAccount.set(accountId, { person_id: 0, roles: new Set() });
     for (const [accountId, c] of byAccount) {
       if (c.person_id && helping.has(c.person_id)) continue;
-      const possible = free.filter(({ type, viaWho }) => {
+      const possible = free.filter(({ key, type, viaWho }) => {
         // Assigned by the coach: nobody signs up themselves, so no "helpers wanted"; nor when it is off for the duty
         if (type.assignOnly || !type.notifyOpen) return false;
-        if (viaTeams.get(accountId)?.has(type.id)) return true;
+        if (viaTeams.get(accountId)?.has(key)) return true;
         // Blocks with "helpers from" only to their teams
         if (!c.person_id || !viaWho) return false;
         if (type.adultsOnly && minors.has(c.person_id)) return false;
@@ -429,7 +438,8 @@ async function helpWanted(env: Env, today: string, types: Map<number, DutyType>)
       const open = freeText(possible);
       const link = appLink(env, "/helfer");
       // When only one duty is wanted, it is in the title
-      const only = possible.length === 1 ? possible[0]!.type.name : null;
+      const names = new Set(possible.map((p) => p.type.name));
+      const only = names.size === 1 ? possible[0]!.type.name : null;
       sent += (await sendOnce(env.DB, "open", `${g.id}:${accountId}`, { table: "events", id: g.id }, () => deliver(env, [accountId], "duty_open", () => {
         const game = gameText(g);
         const opponent = opponentOf(g);
@@ -532,28 +542,45 @@ export async function sendDutyNotifications(env: Env, now = Date.now()): Promise
  * themselves, for children the parents when they are involved in that team. Whoever helps at this event already (the
  * child too) gets nothing. Without duties needing prior knowledge; for "adults only" no minors (the player does it).
  */
-async function teamHelperAccounts(db: D1Database, free: FreeBlock[], helping: Set<number>, today: string): Promise<Map<number, Set<number>>> {
-  const out = new Map<number, Set<number>>();
-  for (const { type, teamIds } of free.filter((f) => f.teamIds.length && f.type.notifyOpen && !f.type.assignOnly && !f.type.needsSkill)) {
-    const rows = await all<{ account_id: number; player_id: number }>(
+async function teamHelperAccounts(db: D1Database, free: FreeBlock[], helping: Set<number>, today: string): Promise<Map<number, Set<string>>> {
+  const out = new Map<number, Set<string>>();
+  for (const { key, type, teamIds, who } of free.filter((f) => f.teamIds.length && f.type.notifyOpen && !f.type.assignOnly && !f.type.needsSkill)) {
+    // helper_id: whoever would do the duty (its age counts for "adults only", and it must not help here already)
+    const parts: string[] = [];
+    const inTeams = "tm.team_id IN (SELECT value FROM json_each(?1))";
+    if (who.players)
+      parts.push(
+        `SELECT a.id AS account_id, tm.person_id AS helper_id FROM team_memberships tm JOIN accounts a ON a.person_id = tm.person_id AND a.disabled_at IS NULL
+          WHERE tm.role = 'player' AND ${inTeams}`,
+        `SELECT a.id, tm.person_id FROM team_memberships tm JOIN teams t ON t.id = tm.team_id AND t.parents_enabled = 1
+           JOIN guardianships gu ON gu.child_id = tm.person_id JOIN accounts a ON a.person_id = gu.guardian_id AND a.disabled_at IS NULL
+          WHERE tm.role = 'player' AND ${inTeams}`,
+      );
+    if (who.parents)
+      parts.push(
+        `SELECT a.id AS account_id, gu.guardian_id AS helper_id FROM team_memberships tm JOIN teams t ON t.id = tm.team_id AND t.parents_enabled = 1
+           JOIN guardianships gu ON gu.child_id = tm.person_id JOIN accounts a ON a.person_id = gu.guardian_id AND a.disabled_at IS NULL
+          WHERE tm.role = 'player' AND ${inTeams}`,
+        `SELECT a.id, tm.person_id FROM team_memberships tm JOIN teams t ON t.id = tm.team_id AND t.parents_enabled = 0
+           JOIN accounts a ON a.person_id = tm.person_id AND a.disabled_at IS NULL
+          WHERE tm.role = 'player' AND ${inTeams}`,
+      );
+    if (who.coaches)
+      parts.push(
+        `SELECT a.id AS account_id, tm.person_id AS helper_id FROM team_memberships tm JOIN accounts a ON a.person_id = tm.person_id AND a.disabled_at IS NULL
+          WHERE tm.role = 'coach' AND ${inTeams}`,
+      );
+    if (!parts.length) continue;
+    const rows = await all<{ account_id: number; helper_id: number }>(
       db,
-      `SELECT a.id AS account_id, tm.person_id AS player_id
-         FROM team_memberships tm JOIN accounts a ON a.person_id = tm.person_id AND a.disabled_at IS NULL
-         JOIN persons pl ON pl.id = tm.person_id
-        WHERE tm.role = 'player' AND tm.team_id IN (SELECT value FROM json_each(?1)) AND (?2 IS NULL OR pl.birth_year IS NULL OR pl.birth_year <= ?2)
-       UNION
-       SELECT a.id, tm.person_id
-         FROM team_memberships tm JOIN teams t ON t.id = tm.team_id AND t.parents_enabled = 1
-         JOIN persons pl ON pl.id = tm.person_id
-         JOIN guardianships gu ON gu.child_id = tm.person_id
-         JOIN accounts a ON a.person_id = gu.guardian_id AND a.disabled_at IS NULL
-        WHERE tm.role = 'player' AND tm.team_id IN (SELECT value FROM json_each(?1)) AND (?2 IS NULL OR pl.birth_year IS NULL OR pl.birth_year <= ?2)`,
+      `SELECT x.account_id, x.helper_id FROM (${parts.join(" UNION ")}) x JOIN persons p ON p.id = x.helper_id
+        WHERE ?2 IS NULL OR p.birth_year IS NULL OR p.birth_year <= ?2`,
       JSON.stringify(teamIds),
       type.adultsOnly ? adultBirthYearMax(today) : null,
     );
     for (const r of rows) {
-      if (helping.has(r.player_id)) continue;
-      out.set(r.account_id, (out.get(r.account_id) ?? new Set()).add(type.id));
+      if (helping.has(r.helper_id)) continue;
+      out.set(r.account_id, (out.get(r.account_id) ?? new Set()).add(key));
     }
   }
   return out;

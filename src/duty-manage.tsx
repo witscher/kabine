@@ -4,7 +4,7 @@ import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useEffect, useState } from "preact/hooks";
 import { api, errorMessage } from "./api";
-import { BlockEditSheet, BlockSheet, blockTime, type HelperFrom, helperFromText, type TemplateInfo } from "./duty-blocks";
+import { BlockEditSheet, BlockSheet, blockTime, blockWho, type HelperFrom, newBlockBody, type TemplateInfo, type Who } from "./duty-blocks";
 import { dayOfMonth, time, weekdayShort } from "./format";
 import { Icon } from "./icons";
 import { useQuery, useSearch } from "./store";
@@ -49,6 +49,8 @@ export interface DutyBlock {
   adultsOnly?: boolean;
   /** "Helpers from": certain teams or taking turns */
   helperFrom?: HelperFrom | null;
+  /** Which people help (null: approved people from all teams) */
+  who?: Who | null;
   /** As whom one can sign up (empty: not at all) */
   roles: DutyRole[];
   entries: DutyEntry[];
@@ -216,7 +218,8 @@ export function ManageSheet({
   onDone: () => void;
   startAdding?: boolean;
 }) {
-  const [sub, setSub] = useState<"main" | "add" | { edit: DutyBlock }>(startAdding ? "add" : "main");
+  const special = game.kind === "special";
+  const [sub, setSub] = useState<"main" | { add: "onsite" | "task" | undefined } | { edit: DutyBlock }>(startAdding && !special ? { add: undefined } : "main");
   const templates = useQuery<{ templates: TemplateInfo[] }>(game.kind === "special" ? "/duty-templates" : null);
   const [templateId, setTemplateId] = useState("");
   const date = game.startsAt.slice(0, 10);
@@ -230,27 +233,25 @@ export function ManageSheet({
     }
   };
 
-  if (sub === "add") {
+  if (typeof sub === "object" && "add" in sub) {
     // Suggestion: right after the last on-site block, otherwise at the start of the event
     const lastEnd = game.blocks.filter((b) => b.mode === "onsite" && !b.referee).reduce<string | null>((m, b) => (m == null || b.endsAt > m ? b.endsAt : m), null);
     const start = (lastEnd && lastEnd.slice(0, 10) === date ? lastEnd : game.startsAt).slice(11, 16);
     return (
       <BlockSheet
+        kind={sub.add}
         date={date}
         start={start}
+        eventStart={game.startsAt}
         eventEnd={game.endsAt}
-        allowNewType={game.kind === "special"}
         onClose={() => setSub("main")}
         onSave={async (nb) => {
           await api.post(`/duties/events/${game.id}/blocks`, {
-            ...(nb.newTypeName ? { newTypeName: nb.newTypeName } : { dutyTypeId: nb.dutyTypeId }),
-            startsAt: nb.startsAt,
-            endsAt: nb.endsAt,
-            slots: nb.slots,
-            ...(nb.helperMode ? { helperMode: nb.helperMode, helperTeams: nb.helperTeams } : {}),
+            ...newBlockBody(nb),
+            ...(nb.when ? { when: nb.when } : { startsAt: nb.startsAt, endsAt: nb.endsAt }),
           });
           const label = nb.label;
-          toast(t`Time slot ${label} added.`);
+          toast(t`${label} added.`);
           onDone();
         }}
       />
@@ -260,6 +261,7 @@ export function ManageSheet({
     return (
       <BlockEditSheet
         block={sub.edit}
+        invited={special}
         eventStart={game.startsAt}
         eventEnd={game.endsAt}
         onClose={() => setSub("main")}
@@ -274,23 +276,15 @@ export function ManageSheet({
   const blocks = refereeView ? game.blocks.filter((b) => b.referee) : game.blocks;
   // After the start only adding afterwards: entries, slots and time slots; no template, hiding or deleting
   const past = game.isPast;
-  return (
-    <Sheet open onClose={onClose} title={past ? t`Add helpers` : t`Manage duties`}>
-      <p class="muted">{eventLine(game)}</p>
-      {/* At the top: reachable without scrolling past a long list of entries */}
-      {!refereeView && !past ? <HelperNotesField game={game} onDone={onDone} /> : null}
-      <section class="stack-sm" aria-label={t`Time slots`}>
-        {blocks.map((b) => {
+  const row = (b: DutyBlock) => {
           const label = b.label;
-          const from = helperFromText(b.helperFrom);
+          const who = blockWho(b, special);
           return (
             <div class="duty-block-row">
               <button type="button" class="duty-block-label" aria-label={t`${label}: change`} disabled={b.referee} onClick={() => setSub({ edit: b })}>
                 <strong>{b.label}</strong>
-                <span class="small muted">
-                  {blockTime(b, game.startsAt)}
-                  {from ? ` · ${from}` : ""}
-                </span>
+                <span class="small muted">{blockTime(b, game.startsAt)}</span>
+                {who ? <span class="small muted">{who}</span> : null}
                 {b.helperFrom?.conflict ? <span class="small duty-conflict">{b.helperFrom.conflict}</span> : null}
               </button>
               <div class="duty-stepper-inline">
@@ -325,10 +319,10 @@ export function ManageSheet({
                     const message =
                       n > 0
                         ? plural(n, {
-                            one: "The time slot is only removed from this event. # entry is removed with it, without a notification.",
-                            other: "The time slot is only removed from this event. # entries are removed with it, without a notification.",
+                            one: "The duty is only removed from this event. # entry is removed with it, without a notification.",
+                            other: "The duty is only removed from this event. # entries are removed with it, without a notification.",
                           })
-                        : t`The time slot is only removed from this event.`;
+                        : t`The duty is only removed from this event.`;
                     if (!(await confirmDialog({ title: t`Remove ${label}?`, message, confirmLabel: t`Remove`, danger: true }))) return;
                     try {
                       await api.del(`/duties/blocks/${b.id}`);
@@ -345,23 +339,46 @@ export function ManageSheet({
               )}
             </div>
           );
-        })}
-        {!blocks.length ? (
-          <p class="small muted">
-            <Trans>No duties yet.</Trans>
-          </p>
-        ) : null}
-        {!refereeView ? (
-          <Button variant="dashed" size="sm" icon="plus" onClick={() => setSub("add")}>
-            <Trans>Add time slot</Trans>
-          </Button>
-        ) : null}
+  };
+  const list = (title: string, sub: string | null, items: DutyBlock[], add: "onsite" | "task" | undefined, addLabel: string) => (
+    <section class="stack-sm" aria-label={title}>
+      <div>
+        <strong>{title}</strong>
+        {sub ? <span class="small muted duty-list-sub">{sub}</span> : null}
+      </div>
+      {items.map(row)}
+      {!items.length ? (
+        <p class="small muted">
+          <Trans>Nothing yet.</Trans>
+        </p>
+      ) : null}
+      {!refereeView ? (
+        <Button variant="dashed" size="sm" icon="plus" onClick={() => setSub({ add })}>
+          {addLabel}
+        </Button>
+      ) : null}
+    </section>
+  );
+  return (
+    <Sheet open onClose={onClose} title={past ? t`Add helpers` : t`Manage duties`}>
+      <p class="muted">{eventLine(game)}</p>
+      {/* At the top: reachable without scrolling past a long list of entries */}
+      {!refereeView && !past ? <HelperNotesField game={game} onDone={onDone} /> : null}
+      {special ? (
+        <>
+          {list(t`Tasks`, t`Done outside the event: ready by the start or after it`, blocks.filter((b) => b.mode === "task"), "task", t`Add task`)}
+          {list(t`Shifts on site`, t`During the event, with start and end`, blocks.filter((b) => b.mode === "onsite"), "onsite", t`Add shift`)}
+        </>
+      ) : (
+        list(t`Duties`, null, blocks, undefined, t`Add duty`)
+      )}
+      <section class="stack-sm">
         {game.kind === "special" && !past && templates.data?.templates.length ? (
           <div class="duty-template-apply">
-            <Field label={t`Apply from template`}>
+            <Field label={t`Apply duty plan`}>
               {(id) => (
                 <select id={id} class="select" value={templateId} onChange={(e) => setTemplateId((e.target as HTMLSelectElement).value)}>
-                  <option value="">{t`– Choose template –`}</option>
+                  <option value="">{t`– Choose duty plan –`}</option>
                   {templates.data!.templates.map((tpl) => (
                     <option value={String(tpl.id)}>{tpl.name}</option>
                   ))}
@@ -376,8 +393,8 @@ export function ManageSheet({
                 const created = res.created;
                 toast(
                   plural(created, {
-                    one: "# time slot applied.",
-                    other: "# time slots applied.",
+                    one: "# duty applied.",
+                    other: "# duties applied.",
                   }),
                 );
                 setTemplateId("");
@@ -437,27 +454,6 @@ export function ManageSheet({
           }}
         />
       ) : null}
-      {game.manual && !refereeView && !past ? (
-        <Button
-          variant="danger"
-          icon="trash"
-          onClick={async () => {
-            const ok = await confirmDialog({
-              title: t`Delete game?`,
-              message: t`The game is deleted with everything entered for it (helper duties, responses, squad). This cannot be undone.`,
-              confirmLabel: t`Delete`,
-              danger: true,
-            });
-            if (!ok) return;
-            await api.del(`/duties/games/${game.id}`);
-            toast(t`Game deleted.`);
-            onClose();
-            onDone();
-          }}
-        >
-          <Trans>Delete game</Trans>
-        </Button>
-      ) : null}
     </Sheet>
   );
 }
@@ -466,7 +462,18 @@ export function ManageSheet({
 function HelperNotesField({ game, onDone }: { game: DutyGame; onDone: () => void }) {
   const [text, setText] = useState(game.helperNotes ?? "");
   const [busy, setBusy] = useState(false);
+  // Rarely needed: without a text only the button
+  const [open, setOpen] = useState(!!game.helperNotes);
   const changed = text.trim() !== (game.helperNotes ?? "");
+  if (!open) {
+    return (
+      <div>
+        <Button size="sm" variant="ghost" icon="info" onClick={() => setOpen(true)}>
+          <Trans>Add info for helpers</Trans>
+        </Button>
+      </div>
+    );
+  }
   return (
     <section class="stack-sm" aria-label={t`Info for helpers`}>
       <Field

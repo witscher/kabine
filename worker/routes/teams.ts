@@ -44,13 +44,16 @@ teamRoutes.get("/teams", async (c) => {
     parents_enabled: number;
     players: number;
     coaches: number;
+    coach_names: string | null;
   }>(
     c.env.DB,
     `SELECT t.id, t.name, t.kind, t.auto_skill, (SELECT dt.name FROM duty_types dt WHERE dt.id = t.auto_skill) AS auto_skill_name,
             t.age_class_code, t.gender, t.level, t.parents_enabled,
             (SELECT count(*) FROM team_memberships tm JOIN persons p ON p.id = tm.person_id
               WHERE tm.team_id = t.id AND tm.role = 'player' AND p.is_former = 0) AS players,
-            (SELECT count(*) FROM team_memberships tm WHERE tm.team_id = t.id AND tm.role = 'coach') AS coaches
+            (SELECT count(*) FROM team_memberships tm WHERE tm.team_id = t.id AND tm.role = 'coach') AS coaches,
+            CASE WHEN ?1 = 1 THEN (SELECT json_group_array(p.first_name || coalesce(' ' || p.last_name, '')) FROM team_memberships tm JOIN persons p ON p.id = tm.person_id
+              WHERE tm.team_id = t.id AND tm.role = 'coach') END AS coach_names
        FROM teams t
       WHERE ?1 = 1 OR t.id IN (SELECT value FROM json_each(?2))
       ORDER BY t.name`,
@@ -70,6 +73,8 @@ teamRoutes.get("/teams", async (c) => {
       parentsEnabled: r.parents_enabled === 1,
       players: r.players,
       coaches: r.coaches,
+      /** Admins only: full names for the list of teams in the administration */
+      coachNames: r.coach_names == null ? null : (JSON.parse(r.coach_names) as string[]),
     })),
   });
 });

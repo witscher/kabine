@@ -597,6 +597,11 @@ export function optionalYesNames(e: EventRow, ctx: EventContext): string[] {
     .sort((a, b) => a.localeCompare(b, locale));
 }
 
+/** Game created by hand (or taken from a table), not from a game schedule: no sync overwrites what coaches change. */
+export function isManualGame(e: Pick<EventRow, "kind" | "external_ref">): boolean {
+  return e.kind === "game" && e.external_ref == null;
+}
+
 /** Imported game: the connector, the game's id at the source and what the team's connector fetches. */
 export function gameSource(e: EventRow, teams: TeamInfo[]): GameInfo["source"] {
   const ref = splitRef(e.external_ref);
@@ -846,6 +851,7 @@ export function toSummary(e: EventRow, ctx: EventContext, actor: Actor, now: num
             allPlayers,
             table: gameTable(teams),
             source: gameSource(e, teams),
+            manual: isManualGame(e),
             liveMinutes: gameLiveMinutes(teams.map((t) => t.game_minutes)),
           }
         : null,
@@ -938,7 +944,7 @@ function relatesSql(person: string): string {
     OR EXISTS (SELECT 1 FROM duties dd JOIN duty_types ddt ON ddt.id = dd.duty_type_id
                 WHERE dd.event_id = e.id AND dd.person_id = ${person}
                   AND (ddt.who_referees = 1 OR ddt.assign_only = 1
-                       OR EXISTS (SELECT 1 FROM event_duties ded WHERE ded.id = dd.event_duty_id AND ded.helper_mode <> 'default')))
+                       OR EXISTS (SELECT 1 FROM event_duties ded WHERE ded.id = dd.event_duty_id AND (ded.helper_mode <> 'default' OR ded.assign_only = 1))))
   )`;
 }
 

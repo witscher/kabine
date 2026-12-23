@@ -3522,3 +3522,445 @@ a.card-head-link {
   font-size: 18px;
   font-variant-numeric: tabular-nums;
 }
+
+/* Coach screens: event page, team page, squad (src/pages/event.tsx, team.tsx, squad.tsx) -------------- */
+
+/* A chip that is not chosen looks like a button too, also on the page's own background */
+.chip {
+  background: var(--card);
+  border: 1.5px solid var(--line-2);
+  padding: 5px 12px;
+}
+button.chip {
+  border-color: var(--grey);
+}
+.chip.selected {
+  background: var(--black);
+  border-color: var(--black);
+}
+
+.stat-tiles.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.stat-tiles.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.hero-badges {
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.hero-menu {
+  margin-right: -10px;
+}
+
+/* A list inside a card: its rows line up with the card's text */
+.flush-list {
+  margin: 0 -14px -8px;
+  border-radius: 0;
+  background: transparent;
+}
+.menu-list .icon,
+.menu-list svg {
+  flex-shrink: 0;
+}
+.list-row.danger,
+.list-row.danger .sub {
+  color: var(--warn);
+}
+
+/* One question, one answer per row (src/special-attendance.tsx) */
+.choice-head {
+  padding: 12px 14px 4px;
+  font-weight: 700;
+}
+.choice-row {
+  cursor: pointer;
+}
+.choice-row input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--black);
+}
+.list > .choice-head + li {
+  border-top: 0;
+}
+
+/* Team page: four equal shortcuts */
+.shortcuts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.shortcut {
+  position: relative;
+  min-height: 72px;
+  padding: 10px 2px;
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--black);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 14px;
+  text-align: center;
+  text-decoration: none;
+}
+.shortcut .count {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--warn);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 20px;
+}
+
+/* Squad: the button to publish stays in reach above the tab bar while the list scrolls */
+.sticky-action {
+  position: sticky;
+  bottom: calc(var(--tabbar-h) + var(--safe-bottom));
+  z-index: 5;
+  margin: 0 -16px;
+  padding: 10px 16px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Administration: start page, people, teams, events of all teams, age groups ---------------------------------- */
+
+.search-field {
+  position: relative;
+}
+
+.search-field > svg {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  color: var(--text-2);
+  pointer-events: none;
+}
+
+.search-field .input {
+  padding: 0 46px 0 44px;
+}
+
+.search-field .input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search-field .icon-btn {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+}
+
+/* What is missing: yellow frame around the list */
+.todo {
+  background: var(--yellow-tint);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+
+.todo-urgent,
+.todo-urgent .sub {
+  color: var(--warn);
+}
+
+.todo-update {
+  display: flex;
+  align-items: center;
+}
+
+.todo-update .list-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tile {
+  height: 100%;
+  min-height: 104px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.tile:hover {
+  background: #faf9f5;
+}
+
+.tile svg {
+  margin-bottom: 6px;
+}
+
+.tile .title {
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.tile .sub {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+/* A group of entries, folded to one line */
+.menu-group + .menu-group {
+  border-top: 1px solid var(--muted);
+}
+
+.menu-group > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.menu-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu-group > summary > svg {
+  transition: transform 0.15s;
+}
+
+.menu-group[open] > summary > svg {
+  transform: rotate(90deg);
+}
+
+.menu-group > ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: #faf9f5;
+}
+
+.menu-group > ul > li {
+  border-top: 1px solid var(--muted);
+}
+
+.list-row .one-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* One row of filters that scrolls sideways instead of wrapping; the scroll stays in the row */
+.filter-row {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 2px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.filter-row::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-row button {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1.5px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--card);
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.filter-row button[aria-pressed="true"] {
+  background: var(--black);
+  border-color: var(--black);
+  color: var(--yellow);
+}
+
+/* Two filters side by side: room for "All teams" next to the arrow */
+.list-controls .grid-2 > .select {
+  padding: 0 6px 0 10px;
+}
+
+.row-badge {
+  min-width: 48px;
+  max-width: 45%;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row-badge.group {
+  background: var(--muted);
+}
+
+/* A row that opens something, with buttons of its own next to it */
+.row-menu {
+  display: flex;
+  align-items: center;
+}
+
+.row-menu > .list-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.badge-btn {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  flex-shrink: 0;
+}
+
+/* Lists inside a sheet, which is white itself */
+.list.outlined {
+  border: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.row-time {
+  flex-shrink: 0;
+  min-width: 44px;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.row-time strong {
+  font-size: 16px;
+  color: var(--text);
+}
+
+/* Save button of a list edited in sheets: stays in view while something is not saved */
+.save-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.save-bar.open {
+  position: sticky;
+  bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 14px);
+  z-index: 5;
+  margin: 0 -8px;
+  padding: 10px 8px 8px;
+  border-radius: 14px;
+  background: var(--yellow-tint);
+  text-align: center;
+}
+
+/* Helper duties: "Who helps", duty plan and lists of tasks and shifts */
+.who-helps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.who-fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.who-fold .main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.who-fold > .small {
+  text-decoration: underline;
+}
+
+.plan-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.plan-head .section-title {
+  margin: 0;
+}
+
+.plan-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-lines li {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.plan-lines .main,
+.plan-lines .title,
+.plan-lines .sub {
+  display: block;
+}
+
+.plan-lines .title {
+  font-weight: 600;
+}
+
+.plan-lines .sub {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.plan-slots {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.duty-list-sub {
+  display: block;
+}
+
+.duty-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--yellow-tint);
+}

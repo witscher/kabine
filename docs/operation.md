@@ -208,7 +208,7 @@ Nobody gets into the app without an invitation link. There are three kinds:
 
 Only a hash of every link is stored.
 
-**Start with team links, then switch them off.** Team links are the quick way to get a whole team into the app at the start of a season or when the club starts with Kabine. Once most people are in, the few still missing are better served with a personal link or a parent link for one child: they work only for one person and need no approval. An admin can switch team links off for the whole club under *Administration → People → Group invitation links*. Coaches then cannot create team links, and open ones stop working at once ("ask your coach for a personal link"); switching on again does not bring the old links back. Personal links and parent links for one child keep working.
+**Start with team links, then switch them off.** Team links are the quick way to get a whole team into the app at the start of a season or when the club starts with Kabine. Once most people are in, the few still missing are better served with a personal link or a parent link for one child: they work only for one person and need no approval. An admin can switch team links off for the whole club under *Administration → Club → Group invitation links*. Coaches then cannot create team links, and open ones stop working at once ("ask your coach for a personal link"); switching on again does not bring the old links back. Personal links and parent links for one child keep working.
 
 ## Roles and trust
 

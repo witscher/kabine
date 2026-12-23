@@ -4,7 +4,7 @@ import { useLocation } from "preact-iso";
 import { useState } from "preact/hooks";
 import type { EventDetail } from "../../shared/types";
 import { api } from "../api";
-import { addMinutes, BlockSheet, durationLabel, minutesBetween, type DutyTypeInfo, type NewBlock, type TemplateInfo } from "../duty-blocks";
+import { addMinutes, BlockSheet, blockTime, minutesBetween, newBlockBody, taskLabel, taskTime, typeHelpers, whoText, useTeamOptions, type DutyTypeInfo, type NewBlock, type TemplateInfo } from "../duty-blocks";
 import { addDays, time as timeOf, todayLocal } from "../format";
 import { Icon } from "../icons";
 import { useMe } from "../session";
@@ -231,13 +231,10 @@ export function SpecialEventPage({ id }: { id?: string }) {
                   teamIds: clubWide ? [] : teamIds,
                   clubWide,
                   // Time slots follow the date of the event (the date may have been changed after the slots were created)
-                  duties: blocks.map((b) => ({
-                    ...(b.newTypeName ? { newTypeName: b.newTypeName } : { dutyTypeId: b.dutyTypeId }),
-                    startsAt: `${date}${b.startsAt.slice(10)}`,
-                    endsAt: `${date}${b.endsAt.slice(10)}`,
-                    slots: b.slots,
-                    helperTeams: b.helperMode === "teams" ? (b.helperTeams ?? []) : [],
-                  })),
+                  duties: blocks.map((b) => {
+                    const due = b.when ? taskTime(b.when, `${date}T${start}`, end ? `${date}T${end}` : null) : null;
+                    return { ...newBlockBody(b), startsAt: due ?? `${date}${b.startsAt.slice(10)}`, endsAt: due ?? `${date}${b.endsAt.slice(10)}` };
+                  }),
                 });
                 if (blocks.length) invalidate("/duties");
                 invalidate("/events");
@@ -357,19 +354,20 @@ function NewGameForm({
 }
 
 /**
- * "Helpers needed" when creating a special event: time slots by hand, "+ Follow-on"
- * (same duty, same duration, directly after) and "Apply from template".
+ * "Helpers needed" when creating a special event: tasks (done outside the event) and shifts on site, "Next shift"
+ * (same duty, same duration, directly after) and "Apply duty plan".
  */
 function HelperBlocks({ date, start, end, blocks, onChange }: { date: string; start: string; end: string; blocks: NewBlock[]; onChange: (b: NewBlock[]) => void }) {
   const [on, setOn] = useState(blocks.length > 0);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<"task" | "onsite" | null>(null);
+  const teamOptions = useTeamOptions();
   const [templateId, setTemplateId] = useState("");
   const types = useQuery<{ types: DutyTypeInfo[] }>(on ? "/duty-types" : null);
   const templates = useQuery<{ templates: TemplateInfo[] }>(on ? "/duty-templates" : null);
   const eventStart = `${date}T${start}`;
   const eventEnd = end && end > start ? `${date}T${end}` : null;
   const sorted = [...blocks].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  const last = blocks[blocks.length - 1];
+  const last = blocks.filter((b) => b.mode === "onsite").at(-1);
 
   const applyTemplate = () => {
     const t = templates.data?.templates.find((x) => String(x.id) === templateId);
@@ -379,19 +377,81 @@ function HelperBlocks({ date, start, end, blocks, onChange }: { date: string; st
     for (const item of t.items) {
       const type = types.data?.types.find((x) => x.id === item.dutyTypeId);
       if (!type) continue;
-      // "Helpers from" of the template; taking turns only exists for games, here all teams of the list may help
-      const helper = item.helperMode && item.helperMode !== "default" && item.helperTeams?.length ? { helperMode: "teams" as const, helperTeams: item.helperTeams } : {};
+      // Taking turns only exists for games: here all teams of the list may help
+      const own = typeHelpers(type);
+      const helpers = {
+        who: item.who ?? own.who,
+        assignOnly: item.assignOnly ?? own.assignOnly,
+        mode: item.helperTeams?.length ? ("teams" as const) : ("default" as const),
+        teams: item.helperTeams ?? [],
+      };
+      const base = { dutyTypeId: type.id, label: type.name, slots: item.slots, mode: type.mode, helpers };
       if (type.mode === "task") {
-        const at = item.taskWhen === "before" ? eventStart : coreEnd;
-        added.push({ dutyTypeId: type.id, label: type.name, startsAt: at, endsAt: at, slots: item.slots, ...helper });
-      } else {
-        added.push({ dutyTypeId: type.id, label: type.name, startsAt: addMinutes(eventStart, -item.beforeMin), endsAt: addMinutes(coreEnd, item.afterMin), slots: item.slots, ...helper });
-      }
+        const when = item.taskWhen === "before" ? "start" : "end";
+        const at = taskTime(when, eventStart, eventEnd);
+        added.push({ ...base, when, startsAt: at, endsAt: at });
+      } else added.push({ ...base, startsAt: addMinutes(eventStart, -item.beforeMin), endsAt: addMinutes(coreEnd, item.afterMin) });
     }
     onChange([...blocks, ...added]);
     setTemplateId("");
     const count = added.length;
-    toast(plural(count, { one: "# time slot applied. It is saved with the event.", other: "# time slots applied. They are saved with the event." }));
+    toast(plural(count, { one: "# duty applied. It is saved with the event.", other: "# duties applied. They are saved with the event." }));
+  };
+
+  const group = (kind: "task" | "onsite", title: string, sub: string) => {
+    const list = sorted.filter((b) => b.mode === kind);
+    return (
+      <section class="stack-sm" aria-label={title}>
+        <div>
+          <strong>{title}</strong>
+          <span class="small muted duty-list-sub">{sub}</span>
+        </div>
+        {list.length ? (
+          <ul class="list">
+            {list.map((b) => {
+              const slots = b.slots;
+              const label = b.label;
+              const at = timeOf(b.startsAt);
+              const h = b.helpers;
+              return (
+                <li class="list-row">
+                  <span class="main">
+                    <span class="title">{b.label}</span>
+                    <span class="sub">
+                      {b.when ? taskLabel(b.when) : blockTime(b, eventStart)} · {plural(slots, { one: "# slot", other: "# slots" })}
+                    </span>
+                    <span class="sub">
+                      {whoText({ who: h.who, assignOnly: h.assignOnly, mode: h.mode, teamNames: h.teams.map((id) => teamOptions.find((tm) => tm.id === id)?.name ?? "?"), invited: true })}
+                    </span>
+                  </span>
+                  <button type="button" class="icon-btn icon-btn-sm" aria-label={kind === "task" ? t`Remove ${label}` : t`Remove ${label} ${at}`} onClick={() => onChange(blocks.filter((x) => x !== b))}>
+                    <Icon name="trash" size={16} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+        <div class="btn-row">
+          <Button size="sm" variant="dashed" icon="plus" onClick={() => setAdding(kind)}>
+            {kind === "task" ? t`Add task` : t`Add shift`}
+          </Button>
+          {kind === "onsite" && last ? (
+            <Button
+              size="sm"
+              variant="dashed"
+              icon="plus"
+              onClick={() => {
+                const minutes = minutesBetween(last.startsAt, last.endsAt);
+                onChange([...blocks, { ...last, startsAt: last.endsAt, endsAt: addMinutes(last.endsAt, minutes) }]);
+              }}
+            >
+              <Trans>Next shift</Trans>
+            </Button>
+          ) : null}
+        </div>
+      </section>
+    );
   };
 
   return (
@@ -400,7 +460,7 @@ function HelperBlocks({ date, start, end, blocks, onChange }: { date: string; st
         <li>
           <SwitchRow
             label={t`Helpers needed`}
-            sub={t`Time slots appear in the Helpers tab, where parents or players sign up.`}
+            sub={t`Tasks and shifts appear in the Helpers tab, where people sign up.`}
             checked={on}
             onChange={(v) => {
               setOn(v);
@@ -411,61 +471,14 @@ function HelperBlocks({ date, start, end, blocks, onChange }: { date: string; st
       </ul>
       {on ? (
         <>
-          {sorted.length ? (
-            <ul class="list" aria-label={t`Time slots`}>
-              {sorted.map((b) => {
-                const task = b.startsAt === b.endsAt;
-                const slots = b.slots;
-                const label = b.label;
-                const at = timeOf(b.startsAt);
-                return (
-                  <li class="list-row">
-                    <span class="main">
-                      <span class="title">
-                        {task ? t`Task` : `${timeOf(b.startsAt)}–${timeOf(b.endsAt)}`} · {b.label}
-                      </span>
-                      <span class="sub">
-                        {task ? "" : `${durationLabel(minutesBetween(b.startsAt, b.endsAt))} · `}
-                        {plural(slots, { one: "# slot", other: "# slots" })}
-                        {b.newTypeName ? ` · ${t`Special duty`}` : ""}
-                      </span>
-                    </span>
-                    <button type="button" class="icon-btn icon-btn-sm" aria-label={t`Remove ${label} ${at}`} onClick={() => onChange(blocks.filter((x) => x !== b))}>
-                      <Icon name="trash" size={16} />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p class="small muted">
-              <Trans>No time slots yet.</Trans>
-            </p>
-          )}
-          <div class="btn-row">
-            <Button size="sm" variant="dashed" icon="plus" onClick={() => setAdding(true)}>
-              <Trans>Time slot</Trans>
-            </Button>
-            {last && last.startsAt !== last.endsAt ? (
-              <Button
-                size="sm"
-                variant="dashed"
-                icon="plus"
-                onClick={() => {
-                  const minutes = minutesBetween(last.startsAt, last.endsAt);
-                  onChange([...blocks, { ...last, startsAt: last.endsAt, endsAt: addMinutes(last.endsAt, minutes) }]);
-                }}
-              >
-                <Trans>Follow-on</Trans>
-              </Button>
-            ) : null}
-          </div>
+          {group("task", t`Tasks`, t`Done outside the event: ready by the start or after it`)}
+          {group("onsite", t`Shifts on site`, t`During the event, with start and end`)}
           {templates.data?.templates.length ? (
             <div class="duty-template-apply">
-              <Field label={t`Apply from template`}>
+              <Field label={t`Apply duty plan`}>
                 {(fid) => (
                   <select id={fid} class="select" value={templateId} onChange={(e) => setTemplateId((e.target as HTMLSelectElement).value)}>
-                    <option value="">{t`– Choose template –`}</option>
+                    <option value="">{t`– Choose duty plan –`}</option>
                     {templates.data!.templates.map((t) => (
                       <option value={String(t.id)}>{t.name}</option>
                     ))}
@@ -482,10 +495,11 @@ function HelperBlocks({ date, start, end, blocks, onChange }: { date: string; st
       {adding ? (
         <BlockSheet
           date={date}
-          start={last && last.startsAt !== last.endsAt ? last.endsAt.slice(11, 16) : start}
+          kind={adding}
+          start={last ? last.endsAt.slice(11, 16) : start}
+          eventStart={eventStart}
           eventEnd={eventEnd}
-          allowNewType
-          onClose={() => setAdding(false)}
+          onClose={() => setAdding(null)}
           onSave={(b) => onChange([...blocks, b])}
         />
       ) : null}

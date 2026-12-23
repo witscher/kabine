@@ -22,6 +22,12 @@ import {
   type HelperSource,
   helperTeams,
   helperTeamsOf,
+  helpOutTeams,
+  parseWho,
+  storeWho,
+  typeAt,
+  type Who,
+  whoAt,
   CREATOR_IN_CHARGE_SQL,
   type HelperRole,
   type HelperTeam,
@@ -50,7 +56,7 @@ import { dutyHubStub, notifyDutyChange, notifyDutyHubs } from "../../../worker/d
 import { sendDutyAssigned } from "./notify";
 import { notifyPersons, shortDate, shortTime } from "../../../worker/domain/notify";
 import { textsOn } from "../../../worker/domain/texts";
-import { all, first, run, stmt } from "../../../worker/lib/db";
+import { all, first, list, run, stmt } from "../../../worker/lib/db";
 import { badRequest, conflict, forbidden, notFound, parse, readJson, upgradeHeaders } from "../../../worker/lib/http";
 import { teamGameMinutes } from "../../../worker/domain/events";
 import { addDays, addMinutesLocal, isDate, isLocalDateTime, isTime, nowLocal, todayLocal } from "../../../worker/lib/time";
@@ -70,16 +76,29 @@ const HELP_OUT_DAYS = 60;
 const helperSourceSchema = {
   helperMode: z.enum(["default", "teams", "rotate"]).default("default"),
   helperTeams: z.array(z.number().int().positive()).max(30).default([]),
+  /** Which people help and whether the coach assigns them; without them as the duty type (older app versions) */
+  who: z.object({ parents: z.boolean(), players: z.boolean(), coaches: z.boolean(), members: z.boolean() }).optional(),
+  assignOnly: z.boolean().optional(),
 };
+
+/** "Who helps" for the database; members only exist for the event's own teams. */
+function checkWho(who: Who | undefined, mode: HelperMode): string | null {
+  if (!who) return null;
+  const w = mode === "default" ? who : { ...who, members: false };
+  if (!w.parents && !w.players && !w.coaches && !w.members) throw badRequest(t`Please choose who helps.`, "who_empty");
+  return storeWho(w);
+}
+
+const flag = (v: boolean | undefined): number | null => (v == null ? null : v ? 1 : 0);
 
 /** Checks "helpers from": existing teams (no groups), at least one for teams and rotate; rotate only in templates. */
 async function checkHelperSource(db: D1Database, mode: HelperMode, teams: number[], allowRotate: boolean): Promise<{ mode: HelperMode; teams: number[] }> {
   if (mode === "default") return { mode, teams: [] };
-  if (mode === "rotate" && !allowRotate) throw badRequest(t`Taking turns only works in templates.`, "bad_helper_source");
+  if (mode === "rotate" && !allowRotate) throw badRequest(t`Taking turns only works in duty plans.`, "bad_helper_source");
   const ids = [...new Set(teams)];
-  if (!ids.length) throw badRequest(t`Please choose at least one team under “Helpers from”.`, "bad_helper_source");
+  if (!ids.length) throw badRequest(t`Please choose at least one team that helps.`, "bad_helper_source");
   const known = await all<{ id: number }>(db, "SELECT id FROM teams WHERE kind = 'team' AND id IN (SELECT value FROM json_each(?))", JSON.stringify(ids));
-  if (known.length !== ids.length) throw badRequest(t`Unknown team under “Helpers from”.`, "unknown_team");
+  if (known.length !== ids.length) throw badRequest(t`Unknown team under “Who helps”.`, "unknown_team");
   return { mode, teams: ids };
 }
 
@@ -193,12 +212,13 @@ const doerOf = (role: HelperRole, actor: Actor): number => (role.doer && role.ch
 /** A block for the client: duty type, time, places, entries and whether/as whom one can sign up. */
 export function blockView(
   b: BlockOut,
-  type: DutyType,
+  baseType: DutyType,
   entries: EntryRow[],
   actor: Actor,
   opts: { team: HelperTeam | null; skills: Skills; past: boolean; names?: Map<number, string>; conflicts?: Map<number, string> },
 ) {
   const childIds = new Set(actor.children.map((ch) => ch.id));
+  const type = typeAt(baseType, b);
   const source = helperSource(b);
   const teamRoles = type.whoQualified ? approvedRoles(actor, opts.skills, type) : blockRoles(actor, opts.team ? [opts.team] : [], type, source);
   const teamName = (id: number) => opts.names?.get(id) ?? "?";
@@ -222,6 +242,8 @@ export function blockView(
     skillMissing: type.needsSkill && (byAdmin ? !roles.length && teamRoles.length > 0 : !opts.skills.consents.has(type.id)),
     /** Assigned by the coach: free places without "Sign up" */
     assignOnly: type.assignOnly,
+    /** Which people help (with helperFrom: of those teams) */
+    who: type.whoQualified ? null : whoAt(baseType, b),
     adultsOnly: type.adultsOnly,
     roles: opts.past ? [] : roles,
     /** "Helpers from": the teams (for taking turns the list and the team in charge), a hint on overlaps for managers */
@@ -324,7 +346,7 @@ export function visibleBlock(type: DutyType, b: { id: number } & HelperColumns, 
   if (entries.some((x) => x.event_duty_id === b.id && (x.person_id === actor.personId || (x.child_id != null && actor.children.some((ch) => ch.id === x.child_id))))) return true;
   if (mayTake(type, skills, actor.personId)) return true;
   // "Helpers from" other teams: the child does the duty, so the child's approval counts
-  return blockRoles(actor, [], type, helperSource(b)).some((r) => r.doer && mayTake(type, skills, doerOf(r, actor)));
+  return blockRoles(actor, [], typeAt(type, b), helperSource(b)).some((r) => r.doer && mayTake(type, skills, doerOf(r, actor)));
 }
 
 const EVENT_COLUMNS = `e.id, e.kind, e.starts_at, e.ends_at, e.is_home, e.home_team, e.guest_team, e.title, e.cancelled_at, e.duty_hidden, e.external_ref,
@@ -398,13 +420,6 @@ dutyRoutes.get("/duties/team-options", async (c) => {
   return c.json({ teams: await all<{ id: number; name: string }>(c.env.DB, "SELECT id, name FROM teams WHERE kind = 'team' ORDER BY name") });
 });
 
-/** Teams in which oneself or a child (parents involved) plays: the base for "helpers from". */
-function playingTeams(actor: Actor): number[] {
-  const own = actor.memberships.filter((m) => m.role === "player").map((m) => m.teamId);
-  const kids = [...actor.childMemberships.values()].flat().filter((m) => m.role === "player" && m.parentsEnabled).map((m) => m.teamId);
-  return [...new Set([...own, ...kids])];
-}
-
 /**
  * Help out: upcoming events of other teams with blocks whose "helpers from" names a team in which oneself or a child
  * plays (taking turns: only when it is that team's turn). Only these duties.
@@ -412,7 +427,7 @@ function playingTeams(actor: Actor): number[] {
 dutyRoutes.get("/duties/help-out", async (c) => {
   const actor = requireActor(c);
   const db = c.env.DB;
-  const myTeams = playingTeams(actor);
+  const myTeams = helpOutTeams(actor);
   const header = { teamId: null, teamName: t`Help out`, canManage: false, roles: [], own: true };
   if (!myTeams.length) return c.json({ team: header, games: [] });
   const today = `${todayLocal()}T00:00`;
@@ -444,7 +459,7 @@ dutyRoutes.get("/duties/help-out", async (c) => {
     candidates
       .filter((b) => {
         const type = types.get(b.duty_type_id);
-        return !!type && !type.archived && teamRolesFor(actor, type, helperTeamsOf(helperSource(b))).length > 0;
+        return !!type && !type.archived && teamRolesFor(actor, typeAt(type, b), helperTeamsOf(helperSource(b)), parseWho(b.who)).length > 0;
       })
       .map((b) => b.id),
   );
@@ -526,12 +541,17 @@ dutyRoutes.get("/duties", async (c) => {
   return c.json({ team: teams.length === 1 ? publicHelperTeam(teams[0]!) : null, teams: teams.map(publicHelperTeam), games });
 });
 
+/** Duty types of the scorer's table, by code (the German ones are from the first releases). */
+const TABLE_CODES = ["timekeeper", "scorer", "zeitnehmer", "sekretaer"];
+
 const signupSchema = z.object({
   blockId: z.number().int().positive(),
   childId: z.number().int().positive().nullable().optional(),
   note: z.string().trim().max(200).nullable().optional(),
   onBehalfPersonId: z.number().int().positive().optional(),
   manualName: z.string().trim().min(1).max(60).optional(),
+  /** "Can you do this?" answered with yes: kept in the profile, so it is asked once per duty */
+  confirmSkill: z.boolean().optional(),
 });
 
 dutyRoutes.post("/duties", async (c) => {
@@ -541,8 +561,9 @@ dutyRoutes.post("/duties", async (c) => {
   const block = await loadBlock(db, input.blockId);
   if (!block) throw notFound(t`This duty does not exist.`);
   const types = await loadDutyTypes(db, [block.event_id]);
-  const type = types.get(block.duty_type_id);
-  if (!type) throw notFound(t`This duty does not exist.`);
+  const baseType = types.get(block.duty_type_id);
+  if (!baseType) throw notFound(t`This duty does not exist.`);
+  const type = typeAt(baseType, block);
   // After the start only adding afterwards: coaches, admins and organisers sign up others (or themselves through the
   // choice), e.g. who stepped in at short notice. Self sign-up and lists of approved people stay closed.
   const past = block.event_starts_at < nowLocal();
@@ -563,7 +584,7 @@ dutyRoutes.post("/duties", async (c) => {
   const team = teams.find((t) => t.canManage) ?? teams[0];
   // "Helpers from" on the block: the players of those teams do not belong to the event's team
   const source = helperSource(block);
-  const sourceRoles = teamRolesFor(actor, type, helperTeamsOf(source));
+  const sourceRoles = teamRolesFor(actor, type, helperTeamsOf(source), source.who);
   if (!manager && !team && !sourceRoles.length) throw forbidden(t`You cannot sign up for this team.`);
   if (block.cancelled_at || (block.duty_hidden && block.event_kind === "game" && !manager && !team?.canManage) || block.slots === 0) {
     throw badRequest(t`This duty does not exist for this event.`, "game_unavailable");
@@ -631,11 +652,19 @@ dutyRoutes.post("/duties", async (c) => {
       personId = actor.personId;
       childId = input.childId ?? roles.find((r) => r.childId != null && !r.doer)?.childId ?? null;
     }
-    if (!mayTake(type, await loadSkills(db, actor), doer?.childId ?? actor.personId)) {
+    const skills = await loadSkills(db, actor);
+    if (input.confirmSkill && type.needsSkill && type.skillGrant === "self" && !skills.consents.has(type.id)) {
+      // Timekeeper and scorer are one qualification and one switch in the profile (src/pages/profile.tsx)
+      const same = TABLE_CODES.includes(type.code ?? "") ? [...types.values()].filter((x) => x.needsSkill && x.skillGrant === "self" && TABLE_CODES.includes(x.code ?? "")) : [type];
+      const ids = [...new Set([type.id, ...same.map((x) => x.id)])];
+      await run(db, "INSERT OR IGNORE INTO skill_consents (account_id, duty_type_id) SELECT ?, value FROM json_each(?)", actor.accountId, list(ids));
+      for (const id of ids) skills.consents.add(id);
+    }
+    if (!mayTake(type, skills, doer?.childId ?? actor.personId)) {
       const duty = type.name;
       throw type.skillGrant === "admin"
         ? badRequest(t`Only people approved by an admin can take on ${duty}.`, "skill_missing")
-        : badRequest(t`You can take on ${duty} once you switch it on in your profile under “I can do this”.`, "skill_missing");
+        : badRequest(t`You can take on ${duty} once you confirm that you can do it.`, "skill_missing");
     }
   }
   await insertEntry(db, block, type, { personId, childId, manualName, note, createdBy: actor.personId });
@@ -791,13 +820,24 @@ const newBlockSchema = z
     dutyTypeId: z.number().int().positive().optional(),
     /** Special duty only for this event (coaches may do this for special events) */
     newTypeName: z.string().trim().min(1).max(40).optional(),
-    startsAt: blockTimeSchema,
-    endsAt: blockTimeSchema,
+    /** Of the special duty: a shift on site or a task, note allowed, adults only */
+    newMode: z.enum(["onsite", "task"]).default("onsite"),
+    noteAllowed: z.boolean().default(false),
+    adultsOnly: z.boolean().default(false),
+    /** Tasks: done by the start or after the end of the event; then without times */
+    when: z.enum(["start", "end"]).optional(),
+    startsAt: blockTimeSchema.optional(),
+    endsAt: blockTimeSchema.optional(),
     slots: slotsSchema,
     /** "Helpers from": as the duty type or certain teams (taking turns only through templates) */
     ...helperSourceSchema,
   })
-  .refine((v) => (v.dutyTypeId == null) !== (v.newTypeName == null), { error: () => t`Please choose a duty.` });
+  .refine((v) => (v.dutyTypeId == null) !== (v.newTypeName == null), { error: () => t`Please choose a duty.` })
+  .refine((v) => v.when != null || (v.startsAt != null && v.endsAt != null), { error: () => t`Invalid time.` });
+
+/** When a task is due: at the start of the event or at its end (without one two hours later, as for templates). */
+const taskTime = (event: { starts_at: string; ends_at: string | null }, when: "start" | "end") =>
+  when === "start" ? event.starts_at : (event.ends_at ?? addMinutesLocal(event.starts_at, 120));
 
 /** Create a time block. With newTypeName a special duty only for this event is created. */
 dutyRoutes.post("/duties/events/:id/blocks", async (c) => {
@@ -805,8 +845,11 @@ dutyRoutes.post("/duties/events/:id/blocks", async (c) => {
   const db = c.env.DB;
   const event = await managedEvent(db, actor, intParam(c, "id"));
   const input = parse(newBlockSchema, await readJson(c.req.raw));
-  if (input.endsAt < input.startsAt) throw badRequest(t`The end must be after the start.`);
+  const startsAt = input.when ? taskTime(event, input.when) : input.startsAt!;
+  const endsAt = input.when ? startsAt : input.endsAt!;
+  if (endsAt < startsAt) throw badRequest(t`The end must be after the start.`);
   const source = await checkHelperSource(db, input.helperMode, input.helperTeams, false);
+  const who = checkWho(input.who, source.mode);
   let typeId = input.dutyTypeId ?? null;
   if (typeId != null) {
     const type = (await loadDutyTypes(db, [event.id])).get(typeId);
@@ -814,22 +857,33 @@ dutyRoutes.post("/duties/events/:id/blocks", async (c) => {
   } else {
     const row = await first<{ id: number }>(
       db,
-      "INSERT INTO duty_types (name, mode, who_parents, event_id, sort) VALUES (?, 'onsite', 1, ?, 50) RETURNING id",
+      // "Who helps" on the type as well: the previous release reads it there
+      `INSERT INTO duty_types (name, mode, who_parents, who_players, who_coaches, who_members, note_allowed, adults_only, event_id, sort)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 50) RETURNING id`,
       input.newTypeName!,
+      input.newMode,
+      (input.who?.parents ?? true) ? 1 : 0,
+      input.who?.players ? 1 : 0,
+      input.who?.coaches ? 1 : 0,
+      input.who?.members ? 1 : 0,
+      input.noteAllowed ? 1 : 0,
+      input.adultsOnly ? 1 : 0,
       event.id,
     );
     typeId = row!.id;
   }
   const row = await first<{ id: number }>(
     db,
-    "INSERT INTO event_duties (event_id, duty_type_id, starts_at, ends_at, slots, sort, helper_mode, helper_teams) VALUES (?, ?, ?, ?, ?, 50, ?, ?) RETURNING id",
+    "INSERT INTO event_duties (event_id, duty_type_id, starts_at, ends_at, slots, sort, helper_mode, helper_teams, who, assign_only) VALUES (?, ?, ?, ?, ?, 50, ?, ?, ?, ?) RETURNING id",
     event.id,
     typeId,
-    input.startsAt,
-    input.endsAt,
+    startsAt,
+    endsAt,
     input.slots,
     source.mode,
     source.mode === "default" ? null : JSON.stringify(source.teams),
+    who,
+    flag(input.assignOnly),
   );
   // A game that moves takes its blocks along (ensureEventDuties), also when a team has only blocks made by hand
   await run(db, "UPDATE events SET duties_anchor = starts_at WHERE id = ? AND kind = 'game' AND duties_anchor IS NULL", event.id);
@@ -846,6 +900,8 @@ const updateBlockSchema = z.object({
   /** Change "helpers from": as the duty type or certain teams */
   helperMode: z.enum(["default", "teams"]).optional(),
   helperTeams: z.array(z.number().int().positive()).max(30).optional(),
+  who: helperSourceSchema.who,
+  assignOnly: helperSourceSchema.assignOnly,
 });
 
 dutyRoutes.patch("/duties/blocks/:id", async (c) => {
@@ -880,6 +936,10 @@ dutyRoutes.patch("/duties/blocks/:id", async (c) => {
     const source = await checkHelperSource(db, input.helperMode, input.helperTeams ?? [], false);
     statements.push(stmt(db, `UPDATE event_duties SET helper_mode = ?, helper_teams = ? WHERE id = ? ${fits}`, source.mode, source.mode === "default" ? null : JSON.stringify(source.teams), block.id));
   }
+  if (input.who) {
+    statements.push(stmt(db, `UPDATE event_duties SET who = ? WHERE id = ? ${fits}`, checkWho(input.who, input.helperMode ?? block.helper_mode), block.id));
+  }
+  if (input.assignOnly != null) statements.push(stmt(db, `UPDATE event_duties SET assign_only = ? WHERE id = ? ${fits}`, flag(input.assignOnly), block.id));
   const [updated] = await db.batch(statements);
   if (!updated!.meta.changes) throw badRequest(t`More people are already signed up. Please remove someone first.`, "slots_below_entries");
   notifyDutyHubs(c.env, block.teamIds, (p) => c.executionCtx.waitUntil(p));
@@ -916,7 +976,7 @@ dutyRoutes.post("/duties/events/:id/apply-template", async (c) => {
   const event = await managedEvent(db, actor, intParam(c, "id"));
   const { templateId } = parse(z.object({ templateId: z.number().int().positive() }), await readJson(c.req.raw));
   const items = await templateItems(db, templateId);
-  if (!items.length) throw badRequest(t`This template is empty or does not exist.`);
+  if (!items.length) throw badRequest(t`This duty plan is empty or does not exist.`);
   const types = await loadDutyTypes(db);
   const end = event.ends_at ?? addMinutesLocal(event.starts_at, 120);
   const statements: D1PreparedStatement[] = [];
@@ -924,11 +984,11 @@ dutyRoutes.post("/duties/events/:id/apply-template", async (c) => {
     const type = types.get(item.dutyTypeId);
     if (!type || type.archived || type.whoQualified) continue;
     const b = blockFromItem(item, type.mode, event.starts_at, end);
-    const src = await itemSource(db, item);
+    const src = await itemSource(db, item, event.starts_at);
     statements.push(
       stmt(
         db,
-        "INSERT INTO event_duties (event_id, duty_type_id, starts_at, ends_at, slots, sort, helper_mode, helper_teams, rotate_team_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO event_duties (event_id, duty_type_id, starts_at, ends_at, slots, sort, helper_mode, helper_teams, rotate_team_id, who, assign_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         event.id,
         type.id,
         b.startsAt,
@@ -938,6 +998,8 @@ dutyRoutes.post("/duties/events/:id/apply-template", async (c) => {
         src.mode,
         src.teams,
         src.rotateTeamId,
+        src.who,
+        src.assignOnly,
       ),
     );
   }
@@ -978,16 +1040,17 @@ const searchSchema = z.object({
  * "who helps" (or the block's teams), adults only no minors. Empty when nothing limits the choice.
  */
 async function assignFilter(db: D1Database, event: { id: number; teamIds: number[]; club_wide: number }, blockId: number | undefined) {
-  if (!blockId) return { who: (_: string) => "", pool: [] as number[] };
+  if (!blockId) return { who: (_: string) => "", pool: [] as number[], poolWho: null as Who | null };
   const block = await first<HelperColumns & { event_id: number; duty_type_id: number }>(db, `SELECT ed.event_id, ed.duty_type_id, ${HELPER_COLUMNS} FROM event_duties ed WHERE ed.id = ?`, blockId);
-  if (!block || block.event_id !== event.id) return { who: (_: string) => "", pool: [] as number[] };
-  const type = (await loadDutyTypes(db, [event.id])).get(block.duty_type_id);
+  if (!block || block.event_id !== event.id) return { who: (_: string) => "", pool: [] as number[], poolWho: null as Who | null };
+  const baseType = (await loadDutyTypes(db, [event.id])).get(block.duty_type_id);
+  const type = baseType && typeAt(baseType, block);
   const source = helperSource(block);
   // Team ids come from the database (integers), so they go into the SQL directly
   const scope = (event.club_wide === 1 ? await allTeamIds(db) : event.teamIds).filter(Number.isInteger);
   const teamSet = `SELECT value FROM json_each('${JSON.stringify(scope)}')`;
   const who = (person: string) => (type?.assignOnly ? `AND ${whoSql(type, person, teamSet, source)}` : type?.adultsOnly ? `AND ${adultSql(person)}` : "");
-  return { who, pool: helperTeamsOf(source).filter(Number.isInteger) };
+  return { who, pool: helperTeamsOf(source).filter(Number.isInteger), poolWho: source.who ?? null };
 }
 
 /** Search in the whole club (coaches and admins only), from 2 characters: short name and teams, no birth year. */
@@ -1054,7 +1117,9 @@ dutyRoutes.get("/duties/events/:id/people", async (c) => {
   const db = c.env.DB;
   const event = await managedEvent(db, actor, intParam(c, "id"));
   const accountOnly = c.req.query("account") === "1";
-  const { who, pool } = await assignFilter(db, event, Number(c.req.query("block") ?? 0) || undefined);
+  const { who, pool, poolWho } = await assignFilter(db, event, Number(c.req.query("block") ?? 0) || undefined);
+  const poolRoles = poolWho?.coaches ? "'player', 'coach'" : "'player'";
+  const poolParents = poolWho?.parents === true;
   const accountSql = (accountOnly ? ACCOUNT_ONLY_SQL : "") + ` ${who("p.id")}`;
   const ids = JSON.stringify(event.club_wide === 1 ? await allTeamIds(db) : event.teamIds);
   const people = await all<{ id: number; name: string; child_id: number | null; child_name: string | null }>(
@@ -1075,7 +1140,13 @@ dutyRoutes.get("/duties/events/:id/people", async (c) => {
            // "Helpers from": the players of the block's teams (ids from the database)
            pool.length
              ? `UNION SELECT p.id, ${SHORT_NAME_SQL("p")}, NULL, NULL FROM team_memberships tm JOIN persons p ON p.id = tm.person_id AND p.is_former = 0
-                 WHERE tm.role = 'player' AND tm.team_id IN (${pool.join(", ")}) ${who("p.id")}`
+                 WHERE tm.role IN (${poolRoles}) AND tm.team_id IN (${pool.join(", ")}) ${who("p.id")}${
+                   poolParents
+                     ? ` UNION SELECT gp.id, ${SHORT_NAME_SQL("gp")}, ch.id, ch.first_name FROM team_memberships tm JOIN persons ch ON ch.id = tm.person_id AND ch.is_former = 0
+                           JOIN guardianships g ON g.child_id = ch.id JOIN persons gp ON gp.id = g.guardian_id AND gp.is_former = 0
+                          WHERE tm.role = 'player' AND tm.team_id IN (${pool.join(", ")}) ${who("gp.id")}`
+                     : ""
+                 }`
              : ""
          }
          ORDER BY 2`,
@@ -1300,7 +1371,7 @@ dutyRoutes.patch("/admin/duty-types/:id", async (c) => {
   if (input.whoQualified) {
     if (!type.whoQualified) {
       const templates = await first<{ n: number }>(c.env.DB, "SELECT count(*) AS n FROM duty_template_items WHERE duty_type_id = ?", id);
-      if (templates?.n) throw conflict(t`Remove the duty type from the templates first.`, "duty_type_in_template");
+      if (templates?.n) throw conflict(t`Remove the duty from the duty plans first.`, "duty_type_in_template");
     }
     await run(
       c.env.DB,
@@ -1407,11 +1478,12 @@ dutyRoutes.get("/duty-templates", async (c) => {
   const actor = requireActor(c);
   requireCoachOrAdmin(actor);
   const db = c.env.DB;
+  const types = await loadDutyTypes(db);
   const [templates, items] = await Promise.all([
     all<TemplateRow>(db, "SELECT id, name, default_for FROM duty_templates ORDER BY default_for IS NULL, default_for DESC, name"),
     all<{ id: number; template_id: number; duty_type_id: number; slots: number; before_min: number; after_min: number; task_when: "before" | "after" } & HelperColumns>(
       db,
-      "SELECT id, template_id, duty_type_id, slots, before_min, after_min, task_when, helper_mode, helper_teams FROM duty_template_items ORDER BY sort, id",
+      "SELECT id, template_id, duty_type_id, slots, before_min, after_min, task_when, helper_mode, helper_teams, who, assign_only FROM duty_template_items ORDER BY sort, id",
     ),
   ]);
   return c.json({
@@ -1429,6 +1501,10 @@ dutyRoutes.get("/duty-templates", async (c) => {
           taskWhen: i.task_when,
           helperMode: i.helper_mode,
           helperTeams: helperSource(i).pool,
+          // As it applies: lines without their own setting follow the duty type
+          ...(types.has(i.duty_type_id)
+            ? { who: whoAt(types.get(i.duty_type_id)!, i), assignOnly: typeAt(types.get(i.duty_type_id)!, i).assignOnly }
+            : {}),
         })),
     })),
   });
@@ -1454,7 +1530,7 @@ async function saveTemplate(db: D1Database, id: number, input: z.infer<typeof te
   const types = await loadDutyTypes(db);
   for (const i of input.items) {
     const type = types.get(i.dutyTypeId);
-    if (!type || type.eventId != null || type.whoQualified) throw badRequest(t`This duty type does not fit into a template.`);
+    if (!type || type.eventId != null || type.whoQualified) throw badRequest(t`This duty does not fit into a duty plan.`);
   }
   const sources = await Promise.all(input.items.map((i) => checkHelperSource(db, i.helperMode, i.helperTeams, true)));
   await db.batch([
@@ -1463,7 +1539,7 @@ async function saveTemplate(db: D1Database, id: number, input: z.infer<typeof te
     ...input.items.map((i, n) =>
       stmt(
         db,
-        "INSERT INTO duty_template_items (template_id, duty_type_id, slots, before_min, after_min, task_when, sort, helper_mode, helper_teams) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO duty_template_items (template_id, duty_type_id, slots, before_min, after_min, task_when, sort, helper_mode, helper_teams, who, assign_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         id,
         i.dutyTypeId,
         i.slots,
@@ -1473,6 +1549,8 @@ async function saveTemplate(db: D1Database, id: number, input: z.infer<typeof te
         n + 1,
         sources[n]!.mode,
         sources[n]!.mode === "default" ? null : JSON.stringify(sources[n]!.teams),
+        checkWho(i.who, sources[n]!.mode),
+        flag(i.assignOnly),
       ),
     ),
   ]);
@@ -1489,7 +1567,7 @@ dutyRoutes.post("/admin/duty-templates", async (c) => {
 dutyRoutes.put("/admin/duty-templates/:id", async (c) => {
   requireAdmin(requireActor(c));
   const id = intParam(c, "id");
-  if (!(await first(c.env.DB, "SELECT 1 AS ok FROM duty_templates WHERE id = ?", id))) throw notFound(t`This template does not exist.`);
+  if (!(await first(c.env.DB, "SELECT 1 AS ok FROM duty_templates WHERE id = ?", id))) throw notFound(t`This duty plan does not exist.`);
   await saveTemplate(c.env.DB, id, parse(templateSchema, await readJson(c.req.raw)));
   // Applies at once to upcoming games without entries of the teams using this template (also as default)
   const teams = await all<{ id: number }>(
@@ -1509,8 +1587,8 @@ dutyRoutes.delete("/admin/duty-templates/:id", async (c) => {
   requireAdmin(requireActor(c));
   const id = intParam(c, "id");
   const template = await first<TemplateRow>(c.env.DB, "SELECT id, name, default_for FROM duty_templates WHERE id = ?", id);
-  if (!template) throw notFound(t`This template does not exist.`);
-  if (template.default_for) throw badRequest(t`The default template cannot be deleted.`);
+  if (!template) throw notFound(t`This duty plan does not exist.`);
+  if (template.default_for) throw badRequest(t`The default duty plan cannot be deleted.`);
   // Teams with this template fall back to the default
   const teams = await all<{ id: number }>(c.env.DB, "SELECT id FROM teams WHERE home_template_id = ?1 OR away_template_id = ?1", id);
   await run(c.env.DB, "DELETE FROM duty_templates WHERE id = ?", id);

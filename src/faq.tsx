@@ -215,8 +215,8 @@ const parents = (): Faq[] => [
     a: (
       <p>
         <Trans>
-          In the <em>Helpers</em> tab, tap <em>Sign up</em> on the duty. Every duty has a time; tasks like washing jerseys you do before or after the event.
-          Duties that need prior knowledge, such as timekeeper and secretary, are only offered to you if you switch them on under{" "}
+          In the <em>Helpers</em> tab, tap <em>Sign up</em> on the duty. Shifts have a time; tasks are ready by the start or done after the event, like washing
+          jerseys. For duties that need prior knowledge, such as timekeeper and secretary, the app asks once whether you can do it; the answer is under{" "}
           <em>Profile → I can do this</em>. You can subscribe to your duties in your calendar under <em>Profile → My events</em>.
         </Trans>
       </p>
@@ -297,7 +297,7 @@ const coaches = (): Faq[] => [
     a: (
       <p>
         <Trans>
-          In the training, tap <em>Cancel</em> or <em>Move</em>, everyone gets a message. For holidays, go to <em>Team → Training plans</em> and choose{" "}
+          In the training, tap the three dots at the top right, then <em>Move</em> or <em>Cancel training</em>, everyone gets a message. For holidays, go to <em>Team → Training plans</em> and choose{" "}
           <em>Training break</em> or a separate <em>Holiday plan</em> for the holidays.
         </Trans>
       </p>
@@ -365,7 +365,7 @@ const coaches = (): Faq[] => [
     a: (
       <p>
         <Trans>
-          In the <em>Helpers</em> tab, on the card <em>Manage</em>: change time and slots per duty (0 hides it), add or remove a time block, sign someone up or
+          In the <em>Helpers</em> tab, on the card <em>Manage</em>: change time, slots and who helps per duty (0 slots hides it), add or remove a duty, sign someone up or
           hide the game. Friendlies, tournaments or match days that are not in the game schedule you create under <em>Team → Create event → Game</em>, the team then gets a
           message.
         </Trans>
@@ -377,11 +377,11 @@ const coaches = (): Faq[] => [
     a: (
       <p>
         <Trans>
-          The duties of a game come from a template. Under <em>Team → Settings → Helper plan</em> you choose the template for home and away games; admins
-          maintain templates and duty types under <em>Admin → Helper duties</em>. For a special event, switch on <em>Helpers needed</em> and create time blocks,
-          also a separate duty just for this event, for example barbecue. For an existing special event this is done in the event under{" "}
-          <em>Manage helper duties</em>. There, under <em>Organisers</em>, you also add further people who help manage the helper duties. Under{" "}
-          <em>Helpers from</em> a duty can also be taken by the players of other teams, for example wipers from the youth at adult games.
+          The duties of a game come from a duty plan, which also says who helps, for example the parents of the team or players of other teams taking turns. In the
+          settings of your team you choose the plan for home and away games; admins maintain the plans under <em>Admin → Helper duties</em>. For a special event,
+          switch on <em>Helpers needed</em> and add <em>tasks</em> (ready by the start or done after the event, for example waffle batter) and <em>shifts</em> on
+          site (for example the counter). For an existing special event this is done in the event under <em>Manage helper duties</em>. There, under{" "}
+          <em>Organisers</em>, you also add further people who help manage them.
         </Trans>
       </p>
     ),

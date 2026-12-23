@@ -159,18 +159,22 @@ export function TeamIndexPage() {
   );
 }
 
-type Tab = "kader" | "einladungen" | "einstellungen";
+/** The two lists of the team page; invitations and settings are pages of their own (`?tab=…`, so "back" leads here). */
+type Tab = "kader" | "termine";
+type View = "einladungen" | "einstellungen";
 
 export function TeamPage({ id }: { id: string }) {
   const me = useMe();
   const { data: team, error, loading, reload } = useQuery<TeamDetail>(`/teams/${id}`);
   const { query } = useLocation();
   // A push about a join opens the invitations
-  const [tab, setTab] = useState<Tab>(() => (query.tab === "einladungen" ? "einladungen" : (sessionGet(`team-tab-${id}`) as Tab) || "kader"));
+  const view: View | null = query.tab === "einladungen" || query.tab === "einstellungen" ? query.tab : null;
+  const [tab, setTab] = useState<Tab>(() => (sessionGet(`team-tab-${id}`) === "termine" ? "termine" : "kader"));
   const teamName = team?.name ?? "";
   useDocumentTitle(team ? t`Team ${teamName}` : t`Team`);
   useEffect(() => sessionSet(`team-tab-${id}`, tab), [tab]);
-  const dutiesOn = useModule("duties");
+  // Same path, so the app does not scroll by itself (ScrollTop in src/app.tsx)
+  useEffect(() => window.scrollTo(0, 0), [view]);
 
   if (loading) return <Spinner />;
   if (error || !team) {
@@ -188,6 +192,22 @@ export function TeamPage({ id }: { id: string }) {
   const playerCount = team.players.length;
   const reachable = team.players.filter((p) => p.hasAccount || p.guardians.some((g) => g.hasAccount)).length;
   const waitingCount = team.joinRequests.length;
+  if (view) {
+    return (
+      <main class="page">
+        <TopBar
+          title={view === "einladungen" ? t`Invitations` : t`Settings`}
+          kicker={
+            <Trans>
+              Team <span class="nocaps">{teamName}</span>
+            </Trans>
+          }
+          back={`/team/${id}`}
+        />
+        <div class="content">{view === "einladungen" ? <InvitesTab team={team} onChanged={reload} /> : <SettingsTab team={team} section={query.bereich} onChanged={reload} />}</div>
+      </main>
+    );
+  }
   return (
     <main class="page">
       <header class="hero">
@@ -196,11 +216,16 @@ export function TeamPage({ id }: { id: string }) {
             {team.ageClassName}
             {team.level > 1 ? " · " + t`Team ${level}` : ""}
           </div>
-          {me.isAdmin || me.manageableTeams.length > 1 ? (
-            <a class="team-badge outline" href={me.isAdmin ? "/verwaltung/mannschaften" : "/team"} style={{ textDecoration: "none" }}>
-              <Trans>Switch</Trans>
-            </a>
-          ) : null}
+          <div class="row-gap hero-badges">
+            {me.isAdmin || me.manageableTeams.length > 1 ? (
+              <a class="team-badge outline" href={me.isAdmin ? "/verwaltung/mannschaften" : "/team"} style={{ textDecoration: "none" }}>
+                <Trans>Switch</Trans>
+              </a>
+            ) : null}
+          </div>
+          <a class="icon-btn hero-menu" href={`/team/${team.id}?tab=einstellungen`} aria-label={t`Settings`}>
+            <Icon name="settings" size={24} />
+          </a>
         </div>
         <h1>
           <Trans>Team {teamName}</Trans>
@@ -210,78 +235,47 @@ export function TeamPage({ id }: { id: string }) {
         </div>
       </header>
       <div class="content">
-        <div class="grid-2">
-          <a class="btn btn-primary" href={`/team/${team.id}/plaene`}>
-            <Icon name="calendar" size={18} />
-            <Trans>Training plans</Trans>
+        <nav class="shortcuts" aria-label={t`Shortcuts`}>
+          <a class="shortcut" href={`/team/${team.id}/termin-neu`} aria-label={t`Create event`}>
+            <Icon name="plus" size={24} />
+            <Trans>Event</Trans>
           </a>
-          <a class="btn" href={`/team/${team.id}/termin-neu`}>
-            <Icon name="plus" size={18} />
-            <Trans>Create event</Trans>
+          <a class="shortcut" href={`/team/${team.id}/plaene`} aria-label={t`Training plans`}>
+            <Icon name="calendar" size={24} />
+            <Trans>Training</Trans>
           </a>
-        </div>
-        <ul class="list">
-          <li>
-            <a class="list-row" href={`/team/${team.id}/statistik`}>
-              <Icon name="chart" size={22} />
-              <span class="main">
-                <span class="title">
-                  <Trans>Statistics</Trans>
-                </span>
-                <span class="sub">
-                  {team.helperPlan && dutiesOn ? t`Training, games and helpers, last 4 weeks and season` : t`Training and games, last 4 weeks and season`}
-                </span>
-              </span>
-              <Icon name="chevron" size={18} />
-            </a>
-          </li>
-        </ul>
-        <details class="card howto-fold faq">
-          <summary>
-            <span>
-              <Trans>Special events and own games</Trans>
-            </span>
-            <Icon name="chevron" size={18} />
-          </summary>
-          <div class="card-body stack-sm">
-            <p class="small muted">
-              <Trans>Upcoming events created by hand. Tap one to open it for editing, cancelling or deleting.</Trans>
-            </p>
-            <ExtraEventList path={`/teams/${team.id}/extra-events`} empty={t`No upcoming special events or games created by hand yet.`} showTeams={false} />
-          </div>
-        </details>
+          <a class="shortcut" href={`/team/${team.id}?tab=einladungen`} aria-label={waitingCount ? t`Invitations (${waitingCount})` : t`Invitations`}>
+            <Icon name="link" size={24} />
+            <Trans>Invite</Trans>
+            {waitingCount ? <span class="count">{waitingCount}</span> : null}
+          </a>
+          <a class="shortcut" href={`/team/${team.id}/statistik`}>
+            <Icon name="chart" size={24} />
+            <Trans>Statistics</Trans>
+          </a>
+        </nav>
         <Segmented<Tab>
           label={t`Section`}
           value={tab}
           onChange={setTab}
           options={[
             { value: "kader", label: t`Squad` },
-            { value: "einladungen", label: waitingCount ? t`Invitations (${waitingCount})` : t`Invitations` },
-            { value: "einstellungen", label: t`Settings` },
+            { value: "termine", label: t`Events` },
           ]}
         />
-        {tab === "kader" ? <RosterTab team={team} onChanged={reload} /> : null}
-        {tab === "einladungen" ? <InvitesTab team={team} onChanged={reload} /> : null}
-        {tab === "einstellungen" ? <SettingsTab team={team} onChanged={reload} /> : null}
-        {/* Coaches have no Help tab: also here, besides the top of the profile */}
-        {!me.isAdmin ? (
-          <ul class="list">
-            <li>
-              <a class="list-row" href="/hilfe">
-                <Icon name="info" size={22} />
-                <span class="main">
-                  <span class="title">
-                    <Trans>Help and feedback</Trans>
-                  </span>
-                  <span class="sub">
-                    <Trans>FAQ, guides, feedback on the app</Trans>
-                  </span>
-                </span>
-                <Icon name="chevron" size={18} />
-              </a>
-            </li>
-          </ul>
-        ) : null}
+        {tab === "kader" ? (
+          <RosterTab team={team} onChanged={reload} />
+        ) : (
+          <section class="stack-sm" aria-label={t`Special events and own games`}>
+            <h2 class="section-title">
+              <Trans>Special events and own games</Trans>
+            </h2>
+            <p class="small muted">
+              <Trans>Upcoming events created by hand. In the event, the menu at the top right edits, cancels or deletes it.</Trans>
+            </p>
+            <ExtraEventList path={`/teams/${team.id}/extra-events`} empty={t`No upcoming special events or games created by hand yet.`} showTeams={false} />
+          </section>
+        )}
       </div>
     </main>
   );
@@ -1209,92 +1203,108 @@ function ChildLimitsSection({ team, classLimits, onChanged }: { team: TeamDetail
   );
 }
 
-function SettingsTab({ team, onChanged }: { team: TeamDetail; onChanged: () => void }) {
+type SettingsSection = "regeln" | "kinder" | "helfer" | "spielplan";
+
+/** The team's settings in sections, one at a time; `section` comes from the link (`?bereich=…`). */
+function SettingsTab({ team, section, onChanged }: { team: TeamDetail; section?: string; onChanged: () => void }) {
   const { refresh: refreshSession } = useSession();
   const [training, setTraining] = useState(String(team.declineHoursTraining));
   const [game, setGame] = useState(String(team.declineHoursGame));
   const [maxSquad, setMaxSquad] = useState(String(team.maxSquad));
   const deadlinesChanged = training !== String(team.declineHoursTraining) || game !== String(team.declineHoursGame) || maxSquad !== String(team.maxSquad);
   const dutiesOn = useModule("duties");
+  const sections: { value: SettingsSection; label: string }[] = [
+    { value: "regeln", label: t`Rules` },
+    ...(team.ageClassChildLimits ? [{ value: "kinder" as const, label: t`Children` }] : []),
+    ...(dutiesOn ? [{ value: "helfer" as const, label: t`Helpers` }] : []),
+    { value: "spielplan", label: t`Game schedule` },
+  ];
+  const [shown, setShown] = useState<SettingsSection>(() => sections.find((x) => x.value === section)?.value ?? "regeln");
   return (
     <>
-      <section class="card card-body" aria-label={t`Decline deadlines`}>
-        <h2 class="section-title" style={{ margin: 0 }}>
-          <Trans>Decline deadlines</Trans>
-          <InfoButton topic="deadlines" />
-        </h2>
-        <div class="grid-2">
-          <TextField label={t`Training (hrs)`} value={training} onInput={setTraining} inputMode="numeric" maxLength={3} />
-          <TextField label={t`Game (hrs)`} value={game} onInput={setGame} inputMode="numeric" maxLength={3} />
-        </div>
-        <TextField label={t`Maximum squad size`} value={maxSquad} onInput={setMaxSquad} inputMode="numeric" maxLength={2} />
-        {/* Text fields: a button for this card only, once something changed (docs/dev/design.md, Saving) */}
-        {deadlinesChanged ? (
-        <Button
-          variant="primary"
-          onClick={async () => {
-            const values = [training, game, maxSquad].map(Number);
-            if (values.some((v) => !Number.isInteger(v) || v < 0) || values[2]! < 1 || values[0]! > 168 || values[1]! > 168) {
-              toast(t`Please enter valid numbers (deadlines 0 to 168 hours).`, "error");
-              return;
-            }
-            await api.patch(`/teams/${team.id}`, { declineHoursTraining: values[0], declineHoursGame: values[1], maxSquad: values[2] });
-            invalidate("/events");
-            toast(t`Saved.`);
-            onChanged();
-          }}
-        >
-          <Trans>Save deadlines</Trans>
-        </Button>
-        ) : null}
-      </section>
+      <Segmented<SettingsSection> label={t`Section`} value={shown} onChange={setShown} options={sections} />
+      {shown === "regeln" ? (
+        <>
+          <section class="card card-body" aria-label={t`Decline deadlines`}>
+            <h2 class="section-title" style={{ margin: 0 }}>
+              <Trans>Decline deadlines</Trans>
+              <InfoButton topic="deadlines" />
+            </h2>
+            <div class="grid-2">
+              <TextField label={t`Training (hrs)`} value={training} onInput={setTraining} inputMode="numeric" maxLength={3} />
+              <TextField label={t`Game (hrs)`} value={game} onInput={setGame} inputMode="numeric" maxLength={3} />
+            </div>
+            <TextField label={t`Maximum squad size`} value={maxSquad} onInput={setMaxSquad} inputMode="numeric" maxLength={2} />
+            {/* Text fields: a button for this card only, once something changed (docs/dev/design.md, Saving) */}
+            {deadlinesChanged ? (
+            <Button
+              variant="primary"
+              onClick={async () => {
+                const values = [training, game, maxSquad].map(Number);
+                if (values.some((v) => !Number.isInteger(v) || v < 0) || values[2]! < 1 || values[0]! > 168 || values[1]! > 168) {
+                  toast(t`Please enter valid numbers (deadlines 0 to 168 hours).`, "error");
+                  return;
+                }
+                await api.patch(`/teams/${team.id}`, { declineHoursTraining: values[0], declineHoursGame: values[1], maxSquad: values[2] });
+                invalidate("/events");
+                toast(t`Saved.`);
+                onChanged();
+              }}
+            >
+              <Trans>Save deadlines</Trans>
+            </Button>
+            ) : null}
+          </section>
 
-      <section class="card card-body" aria-label={t`Squad`}>
-        <h2 class="section-title" style={{ margin: 0 }}>
-          <Trans>Squad for games</Trans>
-        </h2>
-        <SwitchRow
-          label={t`Automatically nominate the core squad for all games`}
-          info="autoSquad"
-          checked={team.autoSquad}
-          onChange={async (value) => {
-            await api.patch(`/teams/${team.id}`, { autoSquad: value });
-            invalidate("/events");
-            toast(value ? t`The core squad is now nominated for all future games.` : t`Automatic squad switched off. Squads already nominated remain.`);
-            onChanged();
-          }}
-        />
-        <SwitchRow
-          label={t`Whole team at games`}
-          info="gameAllPlayers"
-          checked={team.gameAllPlayers}
-          onChange={async (value) => {
-            await api.patch(`/teams/${team.id}`, { gameAllPlayers: value });
-            invalidate("/events");
-            onChanged();
-          }}
-        />
-      </section>
+          <section class="card card-body" aria-label={t`Squad`}>
+            <h2 class="section-title" style={{ margin: 0 }}>
+              <Trans>Squad for games</Trans>
+            </h2>
+            <SwitchRow
+              label={t`Automatically nominate the core squad for all games`}
+              info="autoSquad"
+              checked={team.autoSquad}
+              onChange={async (value) => {
+                await api.patch(`/teams/${team.id}`, { autoSquad: value });
+                invalidate("/events");
+                toast(value ? t`The core squad is now nominated for all future games.` : t`Automatic squad switched off. Squads already nominated remain.`);
+                onChanged();
+              }}
+            />
+            <SwitchRow
+              label={t`Whole team at games`}
+              info="gameAllPlayers"
+              checked={team.gameAllPlayers}
+              onChange={async (value) => {
+                await api.patch(`/teams/${team.id}`, { gameAllPlayers: value });
+                invalidate("/events");
+                onChanged();
+              }}
+            />
+          </section>
 
-      <section class="card card-body" aria-label={t`Responses`}>
-        <h2 class="section-title" style={{ margin: 0 }}>
-          <Trans>Responses</Trans>
-        </h2>
-        <SwitchRow
-          label={t`Responses visible to everyone`}
-          info="showResponses"
-          checked={team.showResponses}
-          onChange={async (value) => {
-            await api.patch(`/teams/${team.id}`, { showResponses: value });
-            invalidate("/events");
-            onChanged();
-          }}
-        />
-      </section>
+          <section class="card card-body" aria-label={t`Responses`}>
+            <h2 class="section-title" style={{ margin: 0 }}>
+              <Trans>Responses</Trans>
+            </h2>
+            <SwitchRow
+              label={t`Responses visible to everyone`}
+              info="showResponses"
+              checked={team.showResponses}
+              onChange={async (value) => {
+                await api.patch(`/teams/${team.id}`, { showResponses: value });
+                invalidate("/events");
+                onChanged();
+              }}
+            />
+          </section>
 
-      {team.ageClassChildLimits ? <ChildLimitsSection team={team} classLimits={team.ageClassChildLimits} onChanged={onChanged} /> : null}
+        </>
+      ) : null}
 
-      {dutiesOn ? (
+      {shown === "kinder" && team.ageClassChildLimits ? <ChildLimitsSection team={team} classLimits={team.ageClassChildLimits} onChanged={onChanged} /> : null}
+
+      {shown === "helfer" && dutiesOn ? (
       <section class="card card-body" aria-label={t`Helper plan`}>
         <h2 class="section-title" style={{ margin: 0 }}>
           <Trans>Helper plan</Trans>
@@ -1315,14 +1325,18 @@ function SettingsTab({ team, onChanged }: { team: TeamDetail; onChanged: () => v
       </section>
       ) : null}
 
-      <ScheduleSection team={{ id: team.id, name: team.name }} onChanged={onChanged} />
+      {shown === "spielplan" ? (
+        <>
+          <ScheduleSection team={{ id: team.id, name: team.name }} onChanged={onChanged} />
 
-      <section class="card card-body" aria-label={t`Import games`}>
-        <h2 class="section-title" style={{ margin: 0 }}>
-          <Trans>Import games from a table</Trans>
-        </h2>
-        <GameImport teamId={team.id} />
-      </section>
+          <section class="card card-body" aria-label={t`Import games`}>
+            <h2 class="section-title" style={{ margin: 0 }}>
+              <Trans>Import games from a table</Trans>
+            </h2>
+            <GameImport teamId={team.id} />
+          </section>
+        </>
+      ) : null}
     </>
   );
 }
@@ -1747,7 +1761,7 @@ function TemplateChoice({ team, onChanged }: { team: TeamDetail; onChanged: () =
               try {
                 await api.patch(`/teams/${team.id}`, { [field]: value === fallback?.id ? null : value });
                 invalidate("/duties");
-                toast(t`Template saved. Upcoming games without entries get the new duties.`);
+                toast(t`Duty plan saved. Upcoming games without entries get the new duties.`);
                 onChanged();
               } catch (err) {
                 toast(errorMessage(err), "error");
@@ -1765,12 +1779,12 @@ function TemplateChoice({ team, onChanged }: { team: TeamDetail; onChanged: () =
   if (!list.length) return null;
   return (
     <div class="stack-sm">
-      {select("homeTemplateId", t`Template for home games`, "home")}
-      {select("awayTemplateId", t`Template for away games`, "away")}
+      {select("homeTemplateId", t`Duty plan for home games`, "home")}
+      {select("awayTemplateId", t`Duty plan for away games`, "away")}
       <p class="small muted">
         <Trans>
-          Templates define which duties there are at every game, with slots and times. Admins maintain them under Administration → Helper duties. The youth
-          referee is always added automatically for youth home games F to C.
+          The duty plan says which duties there are at a game and who helps. Admins maintain it under Administration → Helper duties. Duties of approved people,
+          for example youth referees, are added automatically.
         </Trans>
       </p>
     </div>

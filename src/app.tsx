@@ -42,14 +42,14 @@ const PersonPage = lazyPage(() => import("./pages/team").then((m) => m.PersonPag
 const PlansPage = lazyPage(() => import("./pages/plans").then((m) => m.PlansPage));
 const PlanEditorPage = lazyPage(() => import("./pages/plans").then((m) => m.PlanEditorPage));
 const SpecialEventPage = lazyPage(() => import("./pages/special").then((m) => m.SpecialEventPage));
-const AdminPage = lazyPage(() => import("./pages/admin").then((m) => m.AdminPage));
+const AdminPage = lazyPage(() => import("./pages/admin-home").then((m) => m.AdminPage));
 const AdminPersonsPage = lazyPage(() => import("./pages/admin").then((m) => m.AdminPersonsPage));
 const AdminMessagesPage = lazyPage(() => import("./pages/admin").then((m) => m.AdminMessagesPage));
 const MessagesPage = lazyPage(() => import("./pages/messages").then((m) => m.MessagesPage));
 const AdminTeamsPage = lazyPage(() => import("./pages/admin").then((m) => m.AdminTeamsPage));
 const AdminGroupsPage = lazyPage(() => import("./pages/group").then((m) => m.AdminGroupsPage));
 const AdminHolidaysPage = lazyPage(() => import("./pages/admin").then((m) => m.AdminHolidaysPage));
-const AdminExtraEventsPage = lazyPage(() => import("./pages/admin").then((m) => m.AdminExtraEventsPage));
+const AdminEventsPage = lazyPage(() => import("./pages/admin").then((m) => m.AdminEventsPage));
 const AdminAgeClassesPage = lazyPage(() => import("./pages/admin").then((m) => m.AdminAgeClassesPage));
 const AdminLocationsPage = lazyPage(() => import("./pages/admin").then((m) => m.AdminLocationsPage));
 const AdminClubPage = lazyPage(() => import("./pages/club-settings").then((m) => m.AdminClubPage));
@@ -320,7 +320,7 @@ export function App() {
               <Route path="/verwaltung/saisonwechsel" component={SeasonChangePage} />
               <Route path="/verwaltung/einrichtung" component={SetupWizardPage} />
               <Route path="/verwaltung/termin-neu" component={SpecialEventPage} />
-              <Route path="/verwaltung/sondertermine" component={AdminExtraEventsPage} />
+              <Route path="/verwaltung/sondertermine" component={AdminEventsPage} />
               <Route path="/einladung" component={JoinPage} />
               <Route path="/email" component={EmailLinkPage} />
               <Route path="/einrichtung" component={BootstrapPage} />

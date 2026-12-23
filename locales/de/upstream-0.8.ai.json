@@ -53,6 +53,6 @@
   "The duty type is used nowhere and disappears completely.": "Die Dienstart wird nirgends verwendet und verschwindet ganz.",
   "{name} deleted.": "{name} gelöscht.",
   "Delete duty type": "Dienstart löschen",
-  "It cannot be deleted while it is in {places}. Archiving hides it for new things.": "Löschen geht nicht, solange sie in {places} vorkommt. Archivieren blendet sie für Neues aus.",
+  "It cannot be deleted while it is in {places}. Archiving hides it for new things.": "Löschen geht nicht, solange er in {places} vorkommt. Archivieren blendet ihn für Neues aus.",
   "When a team's game schedule has not been synced for this long, its coaches see a hint with \"Sync now\" at the top of their events list. The hint disappears after the sync. Coaches and admins sync by hand; schedules from handball.net also sync once a week by themselves when a coach opens the app.": "Trainer sehen oben auf der Terminübersicht einen Hinweis mit „Jetzt abgleichen“, wenn ihr Spielplan so lange nicht abgeglichen wurde. Nach dem Abgleich verschwindet er. Abgeglichen wird von Hand durch Trainer und Admins; Spielpläne von handball.net gleichen sich außerdem einmal pro Woche von selbst ab, wenn ein Trainer die App öffnet."
 }

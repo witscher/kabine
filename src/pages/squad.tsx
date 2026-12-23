@@ -280,31 +280,38 @@ export function SquadPage({ id }: { id: string }) {
           <Trans>Request a stand-in</Trans>
         </Button>
 
-        <Button
-          variant="primary"
-          size="lg"
-          disabled={!changed && data.published}
-          onClick={async () => {
-            if (!selected.length && !(await confirmDialog({ title: t`Publish an empty squad?`, message: t`Nobody is nominated.`, confirmLabel: t`Anyway` }))) return;
-            const res = await api.put<{ added: number; removed: number }>(`/events/${id}/squad`, { personIds: selected });
-            invalidate(`/events`);
-            setPicked(null);
-            const added = res.added;
-            const removed = res.removed;
-            toast(data.published ? t`Squad updated (${added} new, ${removed} removed).` : t`Squad published. The nominated players have been notified.`);
-            await reload();
-          }}
-        >
-          {data.published ? t`Save changes · ${count}` : plural(count, { one: "Publish squad · # person", other: "Publish squad · # people" })}
-        </Button>
         <p class="small muted" style={{ textAlign: "center" }}>
           <Trans>Nominated players receive a notification and count as accepted until they decline.</Trans>
         </p>
         {!data.published ? (
           <Notice>
-            <Trans>The core squad is preselected. Players and parents only see the nomination after publishing.</Trans>
+            {data.coreIds.length ? (
+              <Trans>The core squad is preselected. Players and parents only see the nomination after publishing.</Trans>
+            ) : (
+              <Trans>Players and parents only see the nomination after publishing.</Trans>
+            )}
           </Notice>
         ) : null}
+
+        <div class="sticky-action">
+          <Button
+            variant="primary"
+            size="lg"
+            disabled={!changed && data.published}
+            onClick={async () => {
+              if (!selected.length && !(await confirmDialog({ title: t`Publish an empty squad?`, message: t`Nobody is nominated.`, confirmLabel: t`Anyway` }))) return;
+              const res = await api.put<{ added: number; removed: number }>(`/events/${id}/squad`, { personIds: selected });
+              invalidate(`/events`);
+              setPicked(null);
+              const added = res.added;
+              const removed = res.removed;
+              toast(data.published ? t`Squad updated (${added} new, ${removed} removed).` : t`Squad published. The nominated players have been notified.`);
+              await reload();
+            }}
+          >
+            {data.published ? t`Save changes · ${count}` : plural(count, { one: "Publish squad · # person", other: "Publish squad · # people" })}
+          </Button>
+        </div>
       </div>
       {helpOpen ? <HelpSheet eventId={id} teamName={data.team.name} onClose={() => setHelpOpen(false)} onDone={reload} /> : null}
     </main>

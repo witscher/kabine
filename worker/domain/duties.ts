@@ -9,7 +9,7 @@ import type { MyDuty } from "../../shared/types";
 import { badRequest, forbidden, notFound } from "../lib/http";
 import { all, first, list, stmt } from "../lib/db";
 import { cached, cacheVersions } from "../lib/cache";
-import { addMinutesLocal, localToInstant, todayLocal } from "../lib/time";
+import { addDays, addMinutesLocal, localToInstant, todayLocal } from "../lib/time";
 import { CURRENT_AGE_CLASS_JOIN } from "./events";
 import { isModuleOn } from "./club";
 
@@ -116,8 +116,31 @@ export async function loadAllDutyTypes(db: D1Database): Promise<Map<number, Duty
 /** default: "who helps" of the duty type; teams: players of these teams; rotate: one team of the list in turn. */
 export type HelperMode = "default" | "teams" | "rotate";
 
+/** Which people help: on the line of the plan and the time block; the duty type only gives the default. */
+export interface Who {
+  parents: boolean;
+  players: boolean;
+  coaches: boolean;
+  members: boolean;
+}
+
+const WHO_KEYS = ["parents", "players", "coaches", "members"] as const;
+
+/** Stored as a list of words ("parents,players"); null: as before, from the duty type. */
+export function parseWho(v: string | null | undefined): Who | null {
+  if (v == null) return null;
+  const on = new Set(v.split(","));
+  return { parents: on.has("parents"), players: on.has("players"), coaches: on.has("coaches"), members: on.has("members") };
+}
+
+export function storeWho(who: Who | null | undefined): string | null {
+  return who ? WHO_KEYS.filter((k) => who[k]).join(",") : null;
+}
+
 export interface HelperSource {
   mode: HelperMode;
+  /** Which people of these teams; null (lines from before): the players */
+  who?: Who | null;
   /** Teams (for rotate in the order of the rotation) */
   pool: number[];
   /** rotate: the team in charge this time */
@@ -125,12 +148,36 @@ export interface HelperSource {
 }
 
 /** Columns of a block (alias ed) for helperSource. */
-export const HELPER_COLUMNS = "ed.helper_mode, ed.helper_teams, ed.rotate_team_id";
+export const HELPER_COLUMNS = "ed.helper_mode, ed.helper_teams, ed.rotate_team_id, ed.who, ed.assign_only";
 
 export interface HelperColumns {
   helper_mode: HelperMode;
   helper_teams: string | null;
   rotate_team_id?: number | null;
+  who?: string | null;
+  assign_only?: number | null;
+}
+
+/** Who helps at this line or block: its own setting, without one the duty type's (certain teams: their players). */
+export function whoAt(type: DutyType, r: HelperColumns): Who {
+  return (
+    parseWho(r.who) ??
+    ((r.helper_mode ?? "default") === "default"
+      ? { parents: type.whoParents, players: type.whoPlayers, coaches: type.whoCoaches, members: type.whoMembers }
+      : { parents: false, players: true, coaches: false, members: false })
+  );
+}
+
+/** The duty type as it applies at a block: "who helps" and "assigned by the coach" of the block win. */
+export function typeAt(type: DutyType, r: HelperColumns): DutyType {
+  if (type.whoQualified) return type;
+  const who = parseWho(r.who);
+  if (!who && r.assign_only == null) return type;
+  return {
+    ...type,
+    ...(who ? { whoParents: who.parents, whoPlayers: who.players, whoCoaches: who.coaches, whoMembers: who.members } : {}),
+    assignOnly: r.assign_only == null ? type.assignOnly : r.assign_only === 1,
+  };
 }
 
 export function parsePool(json: string | null | undefined): number[] {
@@ -144,7 +191,7 @@ export function parsePool(json: string | null | undefined): number[] {
 }
 
 export function helperSource(r: HelperColumns): HelperSource {
-  return { mode: r.helper_mode ?? "default", pool: parsePool(r.helper_teams), rotateTeamId: r.rotate_team_id ?? null };
+  return { mode: r.helper_mode ?? "default", who: parseWho(r.who), pool: parsePool(r.helper_teams), rotateTeamId: r.rotate_team_id ?? null };
 }
 
 /** Teams whose players sign up for this block (empty: "who helps" of the duty type). */
@@ -287,8 +334,16 @@ export async function helperTeams(db: D1Database, actor: Actor, types?: Map<numb
     ),
   ]);
   const organizedTeams = new Set(organized.map((r) => r.team_id));
-  const anyPlayers = [...typeMap.values()].some((t) => t.whoPlayers && !t.archived);
-  const anyMembers = member && [...typeMap.values()].some((t) => t.whoMembers && !t.archived);
+  // "Who helps" also sits on the lines of the plans and on the blocks (special duties of an event have their own type)
+  const planned = await all<{ who: string }>(
+    db,
+    `SELECT DISTINCT who FROM duty_template_items WHERE who IS NOT NULL
+     UNION
+     SELECT DISTINCT ed.who FROM events e JOIN event_duties ed ON ed.event_id = e.id
+      WHERE e.kind = 'special' AND e.starts_at >= date('now', '-1 day') AND ed.who IS NOT NULL`,
+  );
+  const anyPlayers = [...typeMap.values()].some((t) => t.whoPlayers && !t.archived) || planned.some((r) => parseWho(r.who)!.players);
+  const anyMembers = member && ([...typeMap.values()].some((t) => t.whoMembers && !t.archived) || planned.some((r) => parseWho(r.who)!.members));
   const out: HelperTeam[] = [];
   for (const t of teams) {
     const canManage = isCoachOf(actor, t.id);
@@ -476,6 +531,9 @@ export interface TemplateItem {
   taskWhen: "before" | "after";
   helperMode: HelperMode;
   helperTeams: number[];
+  /** As stored; null: from the duty type */
+  who: string | null;
+  assignOnly: number | null;
 }
 
 /** Block from a template line for an event from start to end. */
@@ -490,7 +548,7 @@ export function blockFromItem(item: TemplateItem, mode: DutyType["mode"], start:
 export async function templateItems(db: D1Database, templateId: number): Promise<TemplateItem[]> {
   const rows = await all<{ duty_type_id: number; slots: number; before_min: number; after_min: number; task_when: "before" | "after" } & HelperColumns>(
     db,
-    "SELECT duty_type_id, slots, before_min, after_min, task_when, helper_mode, helper_teams FROM duty_template_items WHERE template_id = ? ORDER BY sort, id",
+    "SELECT duty_type_id, slots, before_min, after_min, task_when, helper_mode, helper_teams, who, assign_only FROM duty_template_items WHERE template_id = ? ORDER BY sort, id",
     templateId,
   );
   return rows.map((r) => ({
@@ -501,44 +559,61 @@ export async function templateItems(db: D1Database, templateId: number): Promise
     taskWhen: r.task_when,
     helperMode: r.helper_mode ?? "default",
     helperTeams: parsePool(r.helper_teams),
+    who: r.who ?? null,
+    assignOnly: r.assign_only ?? null,
   }));
 }
 
+/** Turns of a duty type so far (all lists together), while generating many blocks in one go. Key: duty type. */
+export type RotationTurns = Map<number, { teamId: number; at: number }[]>;
+
+/** How far back turns count. */
+const ROTATION_DAYS = 365;
+
 /**
- * Rotation: the team after the one in charge of the last block of this duty type with the same list. last: the state
- * while generating many blocks in one go (key duty type and list), so the games take their turns in start order.
+ * Taking turns: the team whose nearest turn in this duty, before or after, is farthest away. A team that never had one
+ * comes first, then the order of the list decides. Turns count across all lists of the duty type, so a changed list or
+ * games that keep their blocks do not make a team go twice in a row; cancelled events do not count.
  */
-export async function nextRotationTeam(db: D1Database, typeId: number, pool: number[], last?: Map<string, number | null>): Promise<number | null> {
+export async function nextRotationTeam(db: D1Database, typeId: number, pool: number[], startsAt: string, known?: RotationTurns): Promise<number | null> {
   if (!pool.length) return null;
-  const key = `${typeId}:${JSON.stringify(pool)}`;
-  let prev: number | null | undefined = last?.get(key);
-  if (prev === undefined) {
-    prev =
-      (
-        await first<{ rotate_team_id: number | null }>(
-          db,
-          // helper_mode <> 'default' as well: only then the partial index event_duties_helper_from applies
-          `SELECT ed.rotate_team_id FROM event_duties ed JOIN events e ON e.id = ed.event_id
-            WHERE ed.duty_type_id = ?1 AND ed.helper_mode <> 'default' AND ed.helper_mode = 'rotate' AND ed.helper_teams = ?2
-              AND ed.rotate_team_id IS NOT NULL
-            ORDER BY e.starts_at DESC, ed.id DESC LIMIT 1`,
-          typeId,
-          JSON.stringify(pool),
-        )
-      )?.rotate_team_id ?? null;
+  let turns = known?.get(typeId);
+  if (!turns) {
+    const rows = await all<{ rotate_team_id: number; starts_at: string }>(
+      db,
+      // helper_mode <> 'default' as well: only then the partial index event_duties_helper_from applies
+      `SELECT ed.rotate_team_id, e.starts_at FROM event_duties ed JOIN events e ON e.id = ed.event_id
+        WHERE ed.duty_type_id = ?1 AND ed.helper_mode <> 'default' AND ed.helper_mode = 'rotate' AND ed.rotate_team_id IS NOT NULL
+          AND e.cancelled_at IS NULL AND e.starts_at >= ?2`,
+      typeId,
+      `${addDays(startsAt.slice(0, 10), -ROTATION_DAYS)}T00:00`,
+    );
+    turns = rows.map((r) => ({ teamId: r.rotate_team_id, at: localToInstant(r.starts_at) }));
+    known?.set(typeId, turns);
   }
-  const i = prev != null ? pool.indexOf(prev) : -1;
-  const next = pool[(i + 1) % pool.length]!;
-  last?.set(key, next);
+  const at = localToInstant(startsAt);
+  const away = (teamId: number) => turns.reduce((min, x) => (x.teamId === teamId ? Math.min(min, Math.abs(x.at - at)) : min), Infinity);
+  let next = pool[0]!;
+  let best = away(next);
+  for (const teamId of pool.slice(1)) {
+    const d = away(teamId);
+    if (d > best) {
+      next = teamId;
+      best = d;
+    }
+  }
+  turns.push({ teamId: next, at });
   return next;
 }
 
-/** Columns and values of a new block from a template line (helpers from, rotation). */
-export async function itemSource(db: D1Database, item: TemplateItem, rotation?: Map<string, number | null>) {
+/** Columns and values of a new block from a template line (who helps, from which teams, rotation). */
+export async function itemSource(db: D1Database, item: TemplateItem, startsAt: string, turns?: RotationTurns) {
   return {
     mode: item.helperMode,
     teams: item.helperMode === "default" ? null : JSON.stringify(item.helperTeams),
-    rotateTeamId: item.helperMode === "rotate" ? await nextRotationTeam(db, item.dutyTypeId, item.helperTeams, rotation) : null,
+    rotateTeamId: item.helperMode === "rotate" ? await nextRotationTeam(db, item.dutyTypeId, item.helperTeams, startsAt, turns) : null,
+    who: item.who,
+    assignOnly: item.assignOnly,
   };
 }
 
@@ -645,7 +720,7 @@ export async function ensureEventDuties(db: D1Database, eventIds: number[] | nul
   // One group of statements per game, never split across batches: the guards below read the game's row, and a
   // request running at the same time must see either none or all of a game's changes
   const groups: D1PreparedStatement[][] = [];
-  const rotation = new Map<string, number | null>();
+  const rotation: RotationTurns = new Map();
   for (const g of games) {
     const statements: D1PreparedStatement[] = [];
     groups.push(statements);
@@ -676,12 +751,12 @@ export async function ensureEventDuties(db: D1Database, eventIds: number[] | nul
         const type = types.get(item.dutyTypeId);
         if (!type || type.archived || type.whoQualified) continue;
         const b = blockFromItem(item, type.mode, g.starts_at, end);
-        const src = await itemSource(db, item, rotation);
+        const src = await itemSource(db, item, g.starts_at, rotation);
         statements.push(
           stmt(
             db,
-            `INSERT INTO event_duties (event_id, duty_type_id, starts_at, ends_at, slots, sort, helper_mode, helper_teams, rotate_team_id)
-             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT duties_generated & 1 FROM events WHERE id = ?) = 0`,
+            `INSERT INTO event_duties (event_id, duty_type_id, starts_at, ends_at, slots, sort, helper_mode, helper_teams, rotate_team_id, who, assign_only)
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT duties_generated & 1 FROM events WHERE id = ?) = 0`,
             g.id,
             type.id,
             b.startsAt,
@@ -691,6 +766,8 @@ export async function ensureEventDuties(db: D1Database, eventIds: number[] | nul
             src.mode,
             src.teams,
             src.rotateTeamId,
+            src.who,
+            src.assignOnly,
             g.id,
           ),
         );
@@ -830,7 +907,8 @@ export async function loadHelpersNeeded(db: D1Database, actor: Actor, eventIds: 
     loadSkills(db, actor),
   ]);
   for (const b of blocks) {
-    const type = types.get(b.duty_type_id);
+    const base = types.get(b.duty_type_id);
+    const type = base && typeAt(base, b);
     const team = teams.find((t) => t.teamId === b.team_id);
     // In a team the one signing up does the duty (types taken from all teams have no team roles)
     if (!type || !team || !mayTake(type, skills, actor.personId)) continue;
@@ -860,7 +938,8 @@ async function clubHelpersNeeded(db: D1Database, actor: Actor, eventIds: number[
   if (!blocks.length) return;
   const [club, skills] = await Promise.all([clubHelperTeam(db, actor), loadSkills(db, actor)]);
   for (const b of blocks) {
-    const type = types.get(b.duty_type_id);
+    const base = types.get(b.duty_type_id);
+    const type = base && typeAt(base, b);
     if (!type || b.free <= 0 || !mayTake(type, skills, actor.personId)) continue;
     if (blockRoles(actor, [{ ...club, canManage: false }], type, helperSource(b)).length) out.set(b.event_id, (out.get(b.event_id) ?? 0) + b.free);
   }
@@ -883,6 +962,8 @@ export interface BlockRow {
   helper_mode: HelperMode;
   helper_teams: string | null;
   rotate_team_id: number | null;
+  who: string | null;
+  assign_only: number | null;
 }
 
 export async function loadBlock(db: D1Database, id: number): Promise<(BlockRow & { teamIds: number[] }) | null> {
@@ -913,23 +994,28 @@ export async function managedEvent(db: D1Database, actor: Actor, eventId: number
   return { ...e, teamIds };
 }
 
+/** Teams through which one can help out elsewhere: as a player or coach, or as the parent of a player (parents involved). */
+export function helpOutTeams(actor: Actor): number[] {
+  const own = actor.memberships.filter((m) => m.role === "player" || m.role === "coach").map((m) => m.teamId);
+  const kids = [...actor.childMemberships.values()].flat().filter((m) => m.role === "player" && m.parentsEnabled).map((m) => m.teamId);
+  return [...new Set([...own, ...kids])];
+}
+
 /**
  * Helpers tab, list "Help out": does "helpers from" of a template line or an upcoming block name a team in which
  * oneself or a child (parents involved) plays? For taking turns the whole list counts, so one sees when it is one's turn.
  */
 export async function canHelpOut(db: D1Database, actor: Actor): Promise<boolean> {
   if (!isModuleOn("duties")) return false;
-  const own = actor.memberships.filter((m) => m.role === "player").map((m) => m.teamId);
-  const kids = [...actor.childMemberships.values()].flat().filter((m) => m.role === "player" && m.parentsEnabled).map((m) => m.teamId);
-  const teams = [...new Set([...own, ...kids])];
+  const teams = helpOutTeams(actor);
   if (!teams.length) return false;
-  const rows = await all<{ duty_type_id: number; helper_teams: string | null }>(
+  const rows = await all<{ duty_type_id: number } & HelperColumns>(
     db,
     // helper_mode <> 'default': few template lines; blocks through the partial index event_duties_helper_from
-    `SELECT DISTINCT i.duty_type_id, i.helper_teams FROM duty_template_items i
+    `SELECT DISTINCT i.duty_type_id, i.helper_mode, i.helper_teams, i.who, i.assign_only FROM duty_template_items i
       WHERE i.helper_mode <> 'default' AND EXISTS (SELECT 1 FROM json_each(i.helper_teams) h WHERE h.value IN (SELECT value FROM json_each(?1)))
      UNION
-     SELECT DISTINCT ed.duty_type_id, ed.helper_teams FROM event_duties ed JOIN events e ON e.id = ed.event_id
+     SELECT DISTINCT ed.duty_type_id, ed.helper_mode, ed.helper_teams, ed.who, ed.assign_only FROM event_duties ed JOIN events e ON e.id = ed.event_id
       WHERE ed.helper_mode <> 'default' AND e.starts_at >= ?2 AND e.cancelled_at IS NULL
         AND EXISTS (SELECT 1 FROM json_each(ed.helper_teams) h WHERE h.value IN (SELECT value FROM json_each(?1)))`,
     JSON.stringify(teams),
@@ -940,7 +1026,7 @@ export async function canHelpOut(db: D1Database, actor: Actor): Promise<boolean>
   const types = await loadDutyTypes(db);
   return rows.some((r) => {
     const type = types.get(r.duty_type_id);
-    return !!type && !type.archived && teamRolesFor(actor, type, parsePool(r.helper_teams)).length > 0;
+    return !!type && !type.archived && teamRolesFor(actor, typeAt(type, r), parsePool(r.helper_teams), parseWho(r.who)).length > 0;
   });
 }
 
@@ -960,7 +1046,7 @@ export async function hasClubDuties(db: D1Database, actor: Actor): Promise<boole
   if (eventIds.some((id) => managers.get(id)?.has(actor.personId))) return true;
   return rows.some((r) => {
     const type = types.get(r.duty_type_id);
-    return !!type && blockRoles(actor, [club], type, helperSource(r)).length > 0;
+    return !!type && blockRoles(actor, [club], typeAt(type, r), helperSource(r)).length > 0;
   });
 }
 
@@ -979,7 +1065,21 @@ export function whoSql(type: DutyType, person: string, teamSet: string, source?:
     // Team ids come from the database (integers)
     const ids = helperTeamsOf(source).filter(Number.isInteger);
     if (!ids.length) return "0";
-    const clause = `EXISTS (SELECT 1 FROM team_memberships w WHERE w.person_id = ${person} AND w.role = 'player' AND w.team_id IN (${ids.join(", ")}))`;
+    const who = source.who ?? { parents: false, players: true, coaches: false, members: false };
+    const inPool = (role: string, more = "") =>
+      `EXISTS (SELECT 1 FROM team_memberships w JOIN teams wt ON wt.id = w.team_id WHERE w.person_id = ${person} AND w.role = '${role}' AND w.team_id IN (${ids.join(", ")})${more})`;
+    const any: string[] = [];
+    if (who.players) any.push(inPool("player"));
+    if (who.coaches) any.push(inPool("coach"));
+    if (who.parents) {
+      any.push(
+        `EXISTS (SELECT 1 FROM guardianships wg JOIN team_memberships w ON w.person_id = wg.child_id JOIN teams wt ON wt.id = w.team_id
+                  WHERE wg.guardian_id = ${person} AND w.team_id IN (${ids.join(", ")}) AND w.role = 'player' AND wt.parents_enabled = 1)`,
+        inPool("player", " AND wt.parents_enabled = 0"),
+      );
+    }
+    if (!any.length) return "0";
+    const clause = any.length === 1 ? any[0]! : `(${any.join(" OR ")})`;
     return type.adultsOnly ? `(${clause} AND ${adultSql(person)})` : clause;
   }
   const inTeam = (roles: string) =>
@@ -1007,19 +1107,26 @@ export function whoSql(type: DutyType, person: string, teamSet: string, source?:
 }
 
 /**
- * Roles through "helpers from" (teams on the block): oneself as a player of one of these teams, one's children when
- * they play there and the parents are involved (the child does the duty, the parents sign it up). Regardless of the
- * event the block belongs to. Not for duties the coach assigns or approved people from all teams take.
+ * Roles through certain teams on the block, regardless of the event it belongs to. Players: oneself, and one's children
+ * when the parents are involved in that team (the child does the duty, the parents sign it up). Parents: they do the duty
+ * themselves; in teams without parents the players, as in the own team. Coaches: themselves. Not for duties the coach
+ * assigns or approved people from all teams take.
  */
-export function teamRolesFor(actor: Actor, type: DutyType, teamIds: readonly number[]): HelperRole[] {
+export function teamRolesFor(actor: Actor, type: DutyType, teamIds: readonly number[], who?: Who | null): HelperRole[] {
   if (!teamIds.length || type.assignOnly || type.whoQualified) return [];
+  const w = who ?? { parents: false, players: true, coaches: false, members: false };
   const teams = new Set(teamIds);
   const playing = (m: { role: string; teamId: number }) => m.role === "player" && teams.has(m.teamId);
-  const roles: HelperRole[] = [];
-  if (actor.memberships.some(playing)) roles.push({ childId: null, childName: null });
-  for (const child of actor.children) {
-    if ((actor.childMemberships.get(child.id) ?? []).some((m) => playing(m) && m.parentsEnabled)) roles.push({ childId: child.id, childName: child.firstName, doer: true });
-  }
+  const kids = actor.children.filter((child) => (actor.childMemberships.get(child.id) ?? []).some((m) => playing(m) && m.parentsEnabled));
+  const self =
+    (w.players && actor.memberships.some(playing)) ||
+    (w.parents && actor.memberships.some((m) => playing(m) && !m.parentsEnabled)) ||
+    (w.coaches && actor.memberships.some((m) => m.role === "coach" && teams.has(m.teamId))) ||
+    // Parents and players: the parent chooses between "myself" and the child
+    (w.parents && w.players && kids.length > 0);
+  const roles: HelperRole[] = self ? [{ childId: null, childName: null }] : [];
+  if (w.players) for (const child of kids) roles.push({ childId: child.id, childName: child.firstName, doer: true });
+  else if (w.parents) for (const child of kids) roles.push({ childId: child.id, childName: child.firstName });
   return adultRoles(actor, type, roles);
 }
 
@@ -1034,7 +1141,7 @@ export function blockRoles(actor: Actor, teams: HelperTeam[], type: DutyType, so
       : teams.some((t) => t.canManage) && !type.whoQualified
         ? [{ childId: null, childName: null }]
         : [];
-  return mergeRoles(base, teamRolesFor(actor, type, helperTeamsOf(source)));
+  return mergeRoles(base, teamRolesFor(actor, type, helperTeamsOf(source), source.who));
 }
 
 /** Roles of both ways together; a child role as helper from a team wins (the child does the duty). */

@@ -66,7 +66,7 @@ The wizard sends a test mail.
 
 ## 5. Invite people
 
-Coaches are assigned by an admin under *Administration → Teams → Coaches* and get a personal link. Coaches then add their players (one by one or as a list from a spreadsheet), create training plans and share the invitation links for players and parents in the team's group chat. The invitations tab shows who cannot be reached yet.
+An admin invites coaches under *Administration → Teams* (⋯ next to the team → *Coaches*): first and last name are enough, and the app shows a personal link to send to the coach. Coaches then add their players (one by one or as a list from a spreadsheet), create training plans and share the invitation links for players and parents in the team's group chat. The invitations tab shows who cannot be reached yet.
 
 Push notifications work on Android and desktop browsers right away. On an iPhone, the app must be added to the home screen first (Safari → Share → *Add to Home Screen*); the app explains this to everyone.
 

@@ -13,7 +13,7 @@ export default defineAppModule({
   routes: [
     { path: "/helfer", page: lazyPage(() => import("./helpers").then((m) => m.HelpersPage)) },
     { path: "/verwaltung/helferdienste", page: lazyPage(() => import("./admin").then((m) => m.AdminDutiesPage)) },
-    { path: "/verwaltung/freigaben", page: lazyPage(() => import("./approvals").then((m) => m.AdminApprovalsPage)) },
+    { path: "/verwaltung/freigaben", page: lazyPage(() => import("./admin").then((m) => m.AdminApprovalsPage)) },
     { path: "/freigabe", page: lazyPage(() => import("./approvals").then((m) => m.ApprovalJoinPage)) },
     // Links from before 0.8.0 (youth referees)
     { path: "/kihasl", page: lazyPage(() => import("./approvals").then((m) => m.ApprovalJoinPage)) },
@@ -38,7 +38,6 @@ export default defineAppModule({
     },
   }),
   adminMenu: () => [
-    { href: "/verwaltung/helferdienste", icon: "helping", title: t`Helper duties`, sub: t`Duty types and templates for games and special events` },
-    { href: "/verwaltung/freigaben", icon: "whistle", title: t`Approvals`, sub: t`Who may take duties an admin approves, e.g. youth referees` },
+    { href: "/verwaltung/helferdienste", icon: "helping", title: t`Helper duties`, sub: t`Duty plan, duties and approvals, e.g. youth referees` },
   ],
 });

@@ -66,7 +66,7 @@ Der Assistent verschickt eine Test-Mail.
 
 ## 5. Leute einladen
 
-Trainer trägt ein Admin unter *Verwaltung → Mannschaften → Trainer* ein, sie bekommen einen persönlichen Link. Die Trainer legen dann ihre Spieler an (einzeln oder als Liste aus einer Tabelle), erstellen Trainingspläne und teilen die Einladungslinks für Spieler und Eltern in der Gruppe der Mannschaft. Der Tab Einladungen zeigt, wer noch nicht erreichbar ist.
+Trainer lädt ein Admin unter *Verwaltung → Mannschaften* ein (⋯ neben der Mannschaft → *Trainer*): Vor- und Nachname genügen, dann zeigt die App einen persönlichen Link, den er dem Trainer schickt. Die Trainer legen dann ihre Spieler an (einzeln oder als Liste aus einer Tabelle), erstellen Trainingspläne und teilen die Einladungslinks für Spieler und Eltern in der Gruppe der Mannschaft. Der Tab Einladungen zeigt, wer noch nicht erreichbar ist.
 
 Push-Nachrichten funktionieren auf Android und in Desktop-Browsern sofort. Auf dem iPhone muss die App zuerst zum Home-Bildschirm hinzugefügt werden (Safari → Teilen → *Zum Home-Bildschirm*); die App erklärt das allen.
 

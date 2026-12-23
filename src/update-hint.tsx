@@ -1,11 +1,10 @@
-// Hint at the top of the administration when kabine.dev has a newer release (Me.update, worker/domain/releases.ts).
-// Closed per version on this device; a security release cannot be closed.
+// Hint at the top of the administration when kabine.dev has a newer release (Me.update, worker/domain/releases.ts), a
+// row under "To do". Closed per version on this device; a security release cannot be closed.
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "preact/hooks";
 import type { AvailableUpdate } from "../shared/releases";
 import { Icon } from "./icons";
-import { Notice } from "./ui";
 
 const CLOSED = "kabine-hint-update";
 
@@ -17,7 +16,8 @@ function closedVersion(): string | null {
   }
 }
 
-export function UpdateHint({ update }: { update: AvailableUpdate | null }) {
+/** The release to point out, null when there is none or the admin closed its hint. */
+export function useUpdateHint(update: AvailableUpdate | null): { update: AvailableUpdate; close: () => void } | null {
   const [closed, setClosed] = useState(closedVersion);
   if (!update || (!update.security && closed === update.version)) return null;
   const version = update.version;
@@ -29,31 +29,28 @@ export function UpdateHint({ update }: { update: AvailableUpdate | null }) {
     }
     setClosed(version);
   };
+  return { update, close };
+}
+
+export function UpdateHint({ update, close }: { update: AvailableUpdate; close: () => void }) {
+  const version = update.version;
   return (
-    <div role={update.security ? "alert" : "status"}>
-      <Notice kind={update.security ? "warn" : "yellow"} icon={update.security ? "alert" : "refresh"}>
-        <div class="row-gap" style={{ alignItems: "flex-start" }}>
-          <span class="main">
-            {update.security ? (
-              <Trans>
-                <strong>Security update: Kabine {version}.</strong> It fixes a security problem; please install it soon.
-              </Trans>
-            ) : (
-              <Trans>
-                <strong>Kabine {version} is available.</strong> Install it when it suits the club.
-              </Trans>
-            )}{" "}
-            <a href="/verwaltung/updates">
-              <Trans>Show update</Trans>
-            </a>
+    <div class="todo-update" role={update.security ? "alert" : "status"}>
+      <a class={`list-row ${update.security ? "todo-urgent" : ""}`} href="/verwaltung/updates" aria-label={t`Show update`}>
+        <Icon name={update.security ? "alert" : "refresh"} size={22} />
+        <span class="main">
+          <span class="title">{update.security ? t`Security update: Kabine ${version}.` : t`Kabine ${version} is available.`}</span>
+          <span class="sub">
+            {update.security ? <Trans>It fixes a security problem; please install it soon.</Trans> : <Trans>Install it when it suits the club.</Trans>}
           </span>
-          {update.security ? null : (
-            <button type="button" class="icon-btn" aria-label={t`Hide hint`} onClick={close} style={{ margin: "-6px -6px 0 0" }}>
-              <Icon name="x" size={18} />
-            </button>
-          )}
-        </div>
-      </Notice>
+        </span>
+        {update.security ? <Icon name="chevron" size={18} /> : null}
+      </a>
+      {update.security ? null : (
+        <button type="button" class="icon-btn" aria-label={t`Hide hint`} onClick={close}>
+          <Icon name="x" size={18} />
+        </button>
+      )}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
   eventTitle,
   familyOf,
   familyOverview,
+  isManualGame,
   listVisibleEvents,
   loadEvent,
   loadEventContext,
@@ -23,10 +24,11 @@ import {
   toDetail,
   toSummary,
 } from "../domain/events";
+import { loadClub } from "../domain/club";
 import { afterMoveStatements } from "../domain/reminders";
 import { ATTENDANCE_MARKS, type AttendanceMark, defaultMark, unexcusedAllowed } from "../../shared/attendance";
 import { attendanceSync } from "../domain/attendance";
-import { CREATOR_IN_CHARGE_SQL, dutyManagers, loadDutyTypes, loadHelpersNeeded, loadMyDuties, mayManageDuties, minutesBetween, SHORT_NAME_SQL } from "../domain/duties";
+import { CREATOR_IN_CHARGE_SQL, dutyManagers, ensureEventDuties, loadDutyTypes, loadHelpersNeeded, loadMyDuties, mayManageDuties, minutesBetween, SHORT_NAME_SQL, storeWho, type Who } from "../domain/duties";
 import { notifyDutyHubs } from "../duties/hub";
 import { loadCoachHints } from "../domain/coach-hints";
 import { loadEventPage } from "../domain/event-page";
@@ -745,6 +747,9 @@ const updateSchema = z.object({
   meetingTime: z.string().refine(isTime, { error: () => t`Invalid time` }).nullable().optional(),
   coachNotes: z.string().trim().max(1000).nullable().optional(),
   declineHours: z.number().int().min(0).max(168).nullable().optional(),
+  /** Games created by hand only */
+  opponent: lineText().min(1, { error: () => t`Please enter the opponent.` }).max(80).optional(),
+  isHome: z.boolean().optional(),
   /** Special events only: how people respond (at most one of the three) */
   noAttendance: z.boolean().optional(),
   optionalAttendance: z.boolean().optional(),
@@ -770,6 +775,31 @@ function attendanceModes(input: Partial<AttendanceModes>, current: Pick<EventRow
     optionalAttendance: keep(input.optionalAttendance, current.optional_attendance),
     familyAttendance: keep(input.familyAttendance, current.family_attendance),
   };
+}
+
+/** New opponent or home/away of a game created by hand, or null without a change. The own side keeps its name. */
+async function changedPairing(db: D1Database, event: EventRow, input: { opponent?: string; isHome?: boolean }): Promise<{ homeTeam: string; guestTeam: string; isHome: 0 | 1 } | null> {
+  const wasHome = event.is_home !== 0;
+  const isHome = input.isHome ?? wasHome;
+  const before = wasHome ? event.guest_team : event.home_team;
+  const opponent = input.opponent ?? before ?? t`Opponent`;
+  if (isHome === wasHome && opponent === before) return null;
+  const own = (wasHome ? event.home_team : event.guest_team) ?? (await loadClub(db)).name;
+  return { homeTeam: isHome ? own : opponent, guestTeam: isHome ? opponent : own, isHome: isHome ? 1 : 0 };
+}
+
+function pairingStatements(db: D1Database, event: EventRow, pairing: { homeTeam: string; guestTeam: string; isHome: 0 | 1 }): D1PreparedStatement[] {
+  const out = [stmt(db, "UPDATE events SET home_team = ?, guest_team = ?, is_home = ? WHERE id = ?", pairing.homeTeam, pairing.guestTeam, pairing.isHome, event.id)];
+  // Home and away games need different helpers: as long as nobody signed up, duties made from the team's template come
+  // anew (ensureEventDuties). Duties made only by hand stay.
+  if ((pairing.isHome === 0) !== (event.is_home === 0)) {
+    const untouched = "duties_generated > 0 AND NOT EXISTS (SELECT 1 FROM duties WHERE event_id = ?1)";
+    out.push(
+      stmt(db, `DELETE FROM event_duties WHERE event_id = ?1 AND EXISTS (SELECT 1 FROM events WHERE id = ?1 AND ${untouched})`, event.id),
+      stmt(db, `UPDATE events SET duties_generated = 0 WHERE id = ?1 AND ${untouched}`, event.id),
+    );
+  }
+  return out;
 }
 
 /**
@@ -815,7 +845,13 @@ eventRoutes.patch("/events/:id", async (c) => {
   const input = parse(updateSchema, await readJson(c.req.raw));
   const { event, ctx, teams } = await managedEvent(c.env.DB, actor, intParam(c, "id"));
   const startsAt = input.startsAt ?? event.starts_at;
-  const endsAt = input.endsAt === undefined ? event.ends_at : input.endsAt;
+  const manualGame = isManualGame(event);
+  if (event.kind === "game" && !manualGame && [input.startsAt, input.endsAt, input.locationId, input.opponent, input.isHome].some((v) => v !== undefined)) {
+    throw badRequest(t`Opponent, start of play and venue come from the game schedule and cannot be changed here.`, "schedule_game");
+  }
+  const shift = startsAt === event.starts_at ? 0 : minutesBetween(event.starts_at, startsAt);
+  // The form of a game has no end: a moved game keeps its length
+  const endsAt = input.endsAt !== undefined ? input.endsAt : manualGame && shift && event.ends_at ? addMinutesLocal(event.ends_at, shift) : event.ends_at;
   if (endsAt && endsAt <= startsAt) throw badRequest(t`The end must be after the start.`);
   if (input.title && event.kind !== "special") throw badRequest(t`Only special events have a title.`);
   const modeInput = { noAttendance: input.noAttendance, optionalAttendance: input.optionalAttendance, familyAttendance: input.familyAttendance };
@@ -823,9 +859,8 @@ eventRoutes.patch("/events/:id", async (c) => {
     throw badRequest(t`Only special events can change how people respond.`, "not_special");
   }
   const modes = attendanceModes(modeInput, event);
-  if (event.kind === "game" && (input.startsAt || input.locationId !== undefined)) {
-    throw badRequest(t`Start of play and venue come from the game schedule and cannot be changed here.`);
-  }
+  if (!manualGame && (input.opponent !== undefined || input.isHome !== undefined)) throw badRequest(t`Only games have an opponent.`);
+  const pairing = manualGame ? await changedPairing(c.env.DB, event, input) : null;
   if (input.locationId != null) {
     const loc = await first(c.env.DB, "SELECT 1 AS ok FROM locations WHERE id = ?", input.locationId);
     if (!loc) throw badRequest(t`Unknown location.`);
@@ -836,9 +871,11 @@ eventRoutes.patch("/events/:id", async (c) => {
   // Not into the past either (the app's date picker prevents it; this is for direct calls)
   if (startsAt !== event.starts_at && startsAt <= nowLocal()) throw badRequest(t`The event must be in the future.`);
 
-  // The time blocks of helper duties move along (games: ensureEventDuties, when the schedule moves them)
-  const shift = startsAt === event.starts_at ? 0 : minutesBetween(event.starts_at, startsAt);
-  const blocks = shift ? await all<{ id: number; starts_at: string; ends_at: string }>(c.env.DB, "SELECT id, starts_at, ends_at FROM event_duties WHERE event_id = ?", event.id) : [];
+  // The time blocks of helper duties move along (games: ensureEventDuties below, as when the schedule moves them)
+  // Tasks "after the event" stay at its end, also when only the end changes
+  const dueAfter = event.ends_at ?? addMinutesLocal(event.starts_at, 120);
+  const dueAfterNew = endsAt ?? addMinutesLocal(startsAt, 120);
+  const blocks = event.kind !== "game" && (shift || dueAfter !== dueAfterNew) ? await all<{ id: number; starts_at: string; ends_at: string }>(c.env.DB, "SELECT id, starts_at, ends_at FROM event_duties WHERE event_id = ?", event.id) : [];
   const update = stmt(
     c.env.DB,
     `UPDATE events SET title = ?, starts_at = ?, ends_at = ?, location_id = ?, notes = ?, meeting_point = ?, meeting_time = ?,
@@ -866,15 +903,19 @@ eventRoutes.patch("/events/:id", async (c) => {
       stmt(
         c.env.DB,
         "UPDATE event_duties SET starts_at = ?, ends_at = ? WHERE id = ? AND (SELECT starts_at FROM events WHERE id = ?) = ?",
-        addMinutesLocal(b.starts_at, shift),
-        addMinutesLocal(b.ends_at, shift),
+        ...(b.starts_at === b.ends_at && b.starts_at === dueAfter ? [dueAfterNew, dueAfterNew] : [addMinutesLocal(b.starts_at, shift), addMinutesLocal(b.ends_at, shift)]),
         b.id,
         event.id,
         event.starts_at,
       ),
     ),
     update,
+    ...(pairing ? pairingStatements(c.env.DB, event, pairing) : []),
   ]);
+  if (manualGame && (shift || pairing)) {
+    await ensureEventDuties(c.env.DB, [event.id], todayLocal());
+    notifyDutyHubs(c.env, teams.map((tm) => tm.id), (p) => c.executionCtx.waitUntil(p));
+  }
   if (startsAt !== event.starts_at) {
     // The reminders before the new date come again (not after a small move)
     const after = afterMoveStatements(c.env.DB, (await loadEvent(c.env.DB, event.id))!, eventTeams(event, ctx));
@@ -882,7 +923,9 @@ eventRoutes.patch("/events/:id", async (c) => {
   }
 
   // Not for a cancelled event: "is now on …" would sound as if it took place
-  if (!event.cancelled_at && (moved || input.meetingPoint !== undefined || input.meetingTime !== undefined)) {
+  // Neither for a past one: a corrected opponent is no news then
+  const renamed = pairing != null && localToInstant(event.starts_at) > Date.now();
+  if (!event.cancelled_at && (moved || renamed || input.meetingPoint !== undefined || input.meetingTime !== undefined)) {
     const fresh = (await loadEvent(c.env.DB, event.id))!;
     const location = fresh.loc_name;
     const point = fresh.meeting_point;
@@ -892,7 +935,8 @@ eventRoutes.patch("/events/:id", async (c) => {
       await affectedPersons(c.env.DB, event, ctx),
       "events",
       () => {
-        const label = event.kind === "training" ? t`Training` : eventTitle(event, teams);
+        const label = event.kind === "training" ? t`Training` : eventTitle(pairing ? fresh : event, teams);
+        const oldLabel = eventTitle(event, teams);
         const oldDate = shortDate(event.starts_at);
         const date = shortDate(fresh.starts_at);
         const time = shortTime(fresh.starts_at);
@@ -900,14 +944,16 @@ eventRoutes.patch("/events/:id", async (c) => {
           ? location
             ? t`${label} on ${oldDate} is now on ${date} at ${time}, ${location}.`
             : t`${label} on ${oldDate} is now on ${date} at ${time}.`
-          : point
-            ? meetAt
-              ? t`New info on ${label} on ${date}: meeting point ${point} at ${meetAt}.`
-              : t`New info on ${label} on ${date}: meeting point ${point}.`
-            : meetAt
-              ? t`New info on ${label} on ${date} at ${meetAt}.`
-              : t`New info on ${label} on ${date}.`;
-        return { title: moved ? t`Changed: ${label}` : t`Info: ${label}`, body, url: `/termine/${event.id}` };
+          : renamed
+            ? t`${oldLabel} on ${date} is now: ${label}.`
+            : point
+              ? meetAt
+                ? t`New info on ${label} on ${date}: meeting point ${point} at ${meetAt}.`
+                : t`New info on ${label} on ${date}: meeting point ${point}.`
+              : meetAt
+                ? t`New info on ${label} on ${date} at ${meetAt}.`
+                : t`New info on ${label} on ${date}.`;
+        return { title: moved || renamed ? t`Changed: ${label}` : t`Info: ${label}`, body, url: `/termine/${event.id}` };
       },
       { teamIds: teams.map((tm) => tm.id), exclude: [actor.accountId] },
     );
@@ -1001,6 +1047,13 @@ const specialSchema = z.object({
       z.object({
         dutyTypeId: z.number().int().positive().optional(),
         newTypeName: z.string().trim().min(1).max(40).optional(),
+        /** Of the special duty: a shift on site or a task, note allowed, adults only */
+        newMode: z.enum(["onsite", "task"]).default("onsite"),
+        noteAllowed: z.boolean().default(false),
+        adultsOnly: z.boolean().default(false),
+        /** Which people help and whether they are assigned; without them as the duty type */
+        who: z.object({ parents: z.boolean(), players: z.boolean(), coaches: z.boolean(), members: z.boolean() }).optional(),
+        assignOnly: z.boolean().optional(),
         startsAt: z.string().refine(isLocalDateTime, { error: () => t`Invalid time` }),
         endsAt: z.string().refine(isLocalDateTime, { error: () => t`Invalid time` }),
         slots: z.number().int().min(1).max(20),
@@ -1116,7 +1169,19 @@ eventRoutes.post("/events", async (c) => {
  */
 async function dutyBlockStatements(
   db: D1Database,
-  blocks: { dutyTypeId?: number; newTypeName?: string; startsAt: string; endsAt: string; slots: number; helperTeams?: number[] }[],
+  blocks: {
+    dutyTypeId?: number;
+    newTypeName?: string;
+    newMode?: "onsite" | "task";
+    noteAllowed?: boolean;
+    adultsOnly?: boolean;
+    who?: Who;
+    assignOnly?: boolean;
+    startsAt: string;
+    endsAt: string;
+    slots: number;
+    helperTeams?: number[];
+  }[],
 ): Promise<D1PreparedStatement[]> {
   const types = await loadDutyTypes(db);
   // "Helpers from": only teams (no groups) that exist
@@ -1133,29 +1198,50 @@ async function dutyBlockStatements(
       const type = types.get(typeId);
       if (!type || type.archived || type.whoQualified) throw badRequest(t`This duty does not exist.`);
     } else if (b.newTypeName) {
-      const key = b.newTypeName.toLowerCase();
+      // The same name twice is one duty, unless it is something else (a task and a shift)
+      const key = JSON.stringify([b.newTypeName.toLowerCase(), b.newMode ?? "onsite", !!b.noteAllowed, !!b.adultsOnly]);
       typeName = created.get(key) ?? null;
       if (typeName == null) {
         typeName = b.newTypeName;
-        newTypes.push(stmt(db, `INSERT INTO duty_types (name, mode, who_parents, event_id, sort) VALUES (?, 'onsite', 1, ${EVENT}, 50)`, typeName));
+        newTypes.push(
+          stmt(
+            db,
+            `INSERT INTO duty_types (name, mode, who_parents, who_players, who_coaches, who_members, note_allowed, adults_only, event_id, sort)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ${EVENT}, 50)`,
+            typeName,
+            b.newMode ?? "onsite",
+            (b.who?.parents ?? true) ? 1 : 0,
+            b.who?.players ? 1 : 0,
+            b.who?.coaches ? 1 : 0,
+            b.who?.members ? 1 : 0,
+            b.noteAllowed ? 1 : 0,
+            b.adultsOnly ? 1 : 0,
+          ),
+        );
         created.set(key, typeName);
       }
     } else throw badRequest(t`Please choose a duty for each time block.`);
     const helperTeams = [...new Set(b.helperTeams ?? [])];
-    if (helperTeams.some((id) => !teamIds.has(id))) throw badRequest(t`Unknown team under “Helpers from”.`, "unknown_team");
+    if (helperTeams.some((id) => !teamIds.has(id))) throw badRequest(t`Unknown team under “Who helps”.`, "unknown_team");
     statements.push(
       stmt(
         db,
-        `INSERT INTO event_duties (event_id, duty_type_id, starts_at, ends_at, slots, sort, helper_mode, helper_teams)
-         VALUES (${EVENT}, coalesce(?, (SELECT id FROM duty_types WHERE event_id = ${EVENT} AND name = ?)), ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO event_duties (event_id, duty_type_id, starts_at, ends_at, slots, sort, helper_mode, helper_teams, who, assign_only)
+         VALUES (${EVENT}, coalesce(?, (SELECT id FROM duty_types WHERE event_id = ${EVENT} AND name = ? AND mode = ? AND note_allowed = ? AND adults_only = ? LIMIT 1)),
+                 ?, ?, ?, ?, ?, ?, ?, ?)`,
         typeId,
         typeName,
+        b.newMode ?? "onsite",
+        b.noteAllowed ? 1 : 0,
+        b.adultsOnly ? 1 : 0,
         b.startsAt,
         b.endsAt,
         b.slots,
         i + 1,
         helperTeams.length ? "teams" : "default",
         helperTeams.length ? JSON.stringify(helperTeams) : null,
+        storeWho(b.who && helperTeams.length ? { ...b.who, members: false } : b.who),
+        b.assignOnly == null ? null : b.assignOnly ? 1 : 0,
       ),
     );
   }
@@ -1165,11 +1251,14 @@ async function dutyBlockStatements(
 eventRoutes.delete("/events/:id", async (c) => {
   const actor = requireActor(c);
   const { event, teams } = await managedEvent(c.env.DB, actor, intParam(c, "id"));
-  if (event.kind !== "special") throw badRequest(t`Only special events can be deleted. Please cancel trainings and games instead.`);
+  if (event.kind !== "special" && !isManualGame(event)) {
+    throw badRequest(t`Only special events and games created by hand can be deleted. Please cancel trainings and games from a schedule instead.`);
+  }
   await c.env.DB.batch([
     auditStmt(c.env.DB, actor, "event_deleted", { teamId: teams[0]?.id, eventId: event.id, detail: auditEvent(event) }),
     stmt(c.env.DB, "DELETE FROM events WHERE id = ?", event.id),
   ]);
+  if (event.kind === "game") notifyDutyHubs(c.env, teams.map((tm) => tm.id), (p) => c.executionCtx.waitUntil(p));
   return c.json({ ok: true });
 });
 

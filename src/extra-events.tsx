@@ -1,5 +1,5 @@
-// List of manually created events (special events, games created by hand):
-// Administration → Special events and games, and Team → Events.
+// List of manually created events (special events, games created by hand): Team → Events.
+// The administration lists the events of all teams (src/all-events.tsx).
 import { t } from "@lingui/core/macro";
 import { shortDate, timeRange } from "./format";
 import { Icon } from "./icons";

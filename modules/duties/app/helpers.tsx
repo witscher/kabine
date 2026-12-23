@@ -237,7 +237,6 @@ export function HelpersPage() {
   const upcoming = onlyOpen ? allUpcoming.filter((g) => !g.cancelled && openSlots(g) > 0) : allUpcoming;
   // Own duties stay in view with "only open": a full block has no open slot
   const mine = allUpcoming.flatMap((g) => g.blocks.flatMap((b) => b.entries.filter((e) => e.mine || e.forMyChild).map((e) => ({ g, b, e }))));
-  const skillHint = upcoming.some((g) => !g.cancelled && g.blocks.some((b) => b.skillMissing && b.roles.length && free(b) > 0));
   const managed = manage == null ? null : (data?.games.find((g) => g.id === manage) ?? null);
 
   return (
@@ -452,15 +451,9 @@ export function HelpersPage() {
                         <Trans>Only with approval</Trans>
                       </span>
                     ) : free(b) > 0 && !g.cancelled && !already && b.roles.length ? (
-                      b.skillMissing ? (
-                        <a class="small muted" href="/profil" title={t`Turn on in your profile under “I can do this”`}>
-                          <Trans>Profile</Trans>
-                        </a>
-                      ) : (
-                        <button type="button" class="take" onClick={() => setSignup({ game: g, block: b })}>
-                          <Trans>Sign up</Trans>
-                        </button>
-                      )
+                      <button type="button" class="take" onClick={() => setSignup({ game: g, block: b })}>
+                        <Trans>Sign up</Trans>
+                      </button>
                     ) : null}
                   </div>
                 );
@@ -475,14 +468,6 @@ export function HelpersPage() {
             </article>
           );
         })}
-
-        {skillHint ? (
-          <p class="small muted">
-            <Trans>
-              You can take on duties that need prior knowledge (e.g. timekeeper) once you turn them on in your <a href="/profil">profile</a> under “I can do this”.
-            </Trans>
-          </p>
-        ) : null}
 
         {teamId ? (
           showTop ? (
@@ -510,6 +495,9 @@ function SignupSheet({ game, block, onClose, onDone }: { game: Game; block: Bloc
   const linkedChild = childDoes ? null : (roles.find((r) => r.childId != null)?.childName ?? null);
   const [note, setNote] = useState("");
   const range = blockTime(block, game.startsAt);
+  // Prior knowledge one states oneself: asked once, the yes is kept in the profile
+  const ask = block.skillMissing && !block.skillByAdmin;
+  const duty = block.label;
   return (
     <Sheet open onClose={onClose} title={block.label}>
       <p class="muted">{eventLine(game)}</p>
@@ -531,6 +519,16 @@ function SignupSheet({ game, block, onClose, onDone }: { game: Game; block: Bloc
         </p>
       ) : null}
       {block.noteAllowed ? <TextField label={t`What are you bringing? (optional)`} value={note} onInput={setNote} maxLength={200} placeholder={t`e.g. marble cake`} /> : null}
+      {ask ? (
+        <div class="duty-ask" role="note">
+          <strong>
+            <Trans>Can you do this?</Trans>
+          </strong>
+          <span class="small">
+            <Trans>{duty} needs prior knowledge. We ask only this once; you can change your answer in your profile.</Trans>
+          </span>
+        </div>
+      ) : null}
       <Button
         variant="primary"
         size="lg"
@@ -538,6 +536,7 @@ function SignupSheet({ game, block, onClose, onDone }: { game: Game; block: Bloc
         onClick={async () => {
           await api.post("/duties", {
             blockId: block.id,
+            ...(ask ? { confirmSkill: true } : {}),
             ...(childDoes ? { childId: role === "self" ? null : Number(role) } : {}),
             note: block.noteAllowed ? note.trim() || null : null,
           });
@@ -547,7 +546,7 @@ function SignupSheet({ game, block, onClose, onDone }: { game: Game; block: Bloc
           onDone();
         }}
       >
-        <Trans>Sign up</Trans>
+        {ask ? <Trans>Yes, sign me up</Trans> : <Trans>Sign up</Trans>}
       </Button>
     </Sheet>
   );
