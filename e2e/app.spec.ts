@@ -1607,10 +1607,39 @@ test("Ergebnis in der Liste: groß mit Wort, für Spieler unter 14 mit dem Gesic
     { tabScore: 1, tabTeamID: "999", tabTeamname: "SV Musterstadt", numPlayedGames: 1, numWonGames: 1, numEqualGames: 0, numLostGames: 0, numGoalsShot: 27, numGoalsGot: 25, pointsPlus: 2, pointsMinus: 0 },
     { tabScore: 2, tabTeamID: "997", tabTeamname: "TSV Ergebnisdorf", numPlayedGames: 1, numWonGames: 0, numEqualGames: 0, numLostGames: 1, numGoalsShot: 25, numGoalsGot: 27, pointsPlus: 0, pointsMinus: 2 },
   ];
-  const payload = [{ head: { name: "Testliga" }, content: { actualGames: [], futureGames: { gClassID: "555", games: [game] }, teamsList: [{ teamID: "999", teamName: "SV Musterstadt" }], score } }];
-  expect((await page.request.put("/api/teams/1/games/source", { data: { link: "https://www.handball4all.de/home/portal/baden-wuerttembergischer-hv#/league?ogId=216&lId=555&tId=999" } })).ok()).toBe(true);
-  expect((await page.request.post("/api/teams/1/games/claim", { data: { manual: true } })).ok()).toBe(true);
-  expect((await page.request.post("/api/teams/1/games/import", { data: { data: payload } })).ok()).toBe(true);
+  const payload = (g: object) => [{ head: { name: "Testliga" }, content: { actualGames: [], futureGames: { gClassID: "555", games: [g] }, teamsList: [{ teamID: "999", teamName: "SV Musterstadt" }], score } }];
+  const link = "https://www.handball4all.de/home/portal/baden-wuerttembergischer-hv#/league?ogId=216&lId=555&tId=999";
+  const sync = async (g: object) => {
+    await page.request.put("/api/teams/1/games/source", { data: { link: null } });
+    expect((await page.request.put("/api/teams/1/games/source", { data: { link } })).ok()).toBe(true);
+    expect((await page.request.post("/api/teams/1/games/claim", { data: { manual: true } })).ok()).toBe(true);
+    expect((await page.request.post("/api/teams/1/games/import", { data: { data: payload(g) } })).ok()).toBe(true);
+  };
+
+  // The schedule has no result yet: the coach enters one, the player sees it like any other
+  await sync({ ...game, gHomeGoals: " ", gGuestGoals: " " });
+  await page.goto("/?zeit=vergangen");
+  await page.locator(".event-row", { hasText: "TSV Ergebnisdorf" }).click();
+  await page.getByRole("button", { name: "Ergebnis eintragen" }).click();
+  const sheet = page.getByRole("dialog", { name: "Ergebnis eintragen" });
+  await expect(sheet.getByRole("button", { name: "Speichern" })).toBeDisabled();
+  await sheet.getByLabel("SV Musterstadt").fill("26");
+  await sheet.getByLabel("TSV Ergebnisdorf").fill("25");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/result-sheet.png` });
+  await sheet.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.locator(".result-page .result-big")).toHaveText("26:25");
+  await expect(page.getByRole("button", { name: "Ergebnis ändern" })).toBeVisible();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/result-entered.png` });
+  await player.page.goto(new URL(page.url()).pathname);
+  await expect(player.page.locator(".result-page .result-big")).toHaveText("26:25");
+  await expect(player.page.getByText(/offiziell/)).toHaveCount(0);
+  await expect(player.page.getByRole("button", { name: /^Ergebnis/ })).toHaveCount(0);
+
+  // The official result replaces it and is final
+  await sync(game);
+  await page.reload();
+  await expect(page.locator(".result-page .result-big")).toHaveText("27:25");
+  await expect(page.getByRole("button", { name: /^Ergebnis/ })).toHaveCount(0);
 
   // The coach (no birth year): score and word instead of time and venue, no face
   await page.goto("/?zeit=vergangen");
@@ -2056,6 +2085,31 @@ test("Fahrgemeinschaft: Trainer fährt, Spielerin bucht, Trainer trägt eine Mit
   await dialog.getByRole("button", { name: "Warten, bis jemand Plätze anbietet" }).click();
   await page.reload();
   await expect(card.getByText("Jana P.")).toBeVisible();
+});
+
+test("Verein: Anzeige von Namen und Löschfrist der Chats wählen", async () => {
+  const page = admin.page;
+  await page.goto("/verwaltung/verein");
+  const names = page.getByLabel("So werden Namen angezeigt");
+  await expect(names).toHaveValue("initial");
+  await names.selectOption("full");
+  await expect(page.getByText("Dann sehen auch andere Eltern und Spieler die Nachnamen von Kindern.")).toBeVisible();
+  await page.reload();
+  await expect(names).toHaveValue("full");
+  await names.selectOption("initial");
+  await expect(page.getByText("Dann sehen auch andere Eltern und Spieler die Nachnamen von Kindern.")).toHaveCount(0);
+
+  // A shorter period deletes messages for good: asked first, and "Abbrechen" changes nothing
+  const days = page.getByLabel("Chatnachrichten löschen");
+  await days.selectOption("14");
+  const dialog = page.getByRole("dialog", { name: "Ältere Nachrichten löschen?" });
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(days).toHaveValue("30");
+  await days.selectOption("14");
+  await dialog.getByRole("button", { name: "Löschen", exact: true }).click();
+  await expect(days).toHaveValue("14");
+  await page.reload();
+  await expect(days).toHaveValue("14");
 });
 
 test("Verein: Admin ändert Name und Kürzel, Verwaltung und Datenschutz zeigen sie", async () => {

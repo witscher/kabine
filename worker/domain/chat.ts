@@ -1,5 +1,8 @@
 // Bridge from the worker to the chat Durable Objects (one per team).
+import type { NamedPerson } from "../../shared/names";
 import { all, list } from "../lib/db";
+import { utcIso } from "../lib/time";
+import { loadClub } from "./club";
 
 /**
  * Chat rooms live in the EU (messages from minors, GDPR).
@@ -64,6 +67,37 @@ export async function closeParentConnections(env: Env, teamId: number): Promise<
 /** Disconnects these players from a team chat, so they reconnect with the limits of age class and team. */
 export async function closeChildConnections(env: Env, teamId: number, personIds: number[]): Promise<void> {
   if (personIds.length) await callRoom(env, teamId, "/children-off", { personIds });
+}
+
+/** Members of a team's chat and the parents of its players where parents take part, to tell equal first names apart. */
+export async function chatPeople(db: D1Database, teamId: number): Promise<NamedPerson[]> {
+  const rows = await all<{ id: number; first_name: string; last_name: string | null }>(
+    db,
+    `SELECT p.id, p.first_name, p.last_name FROM team_memberships tm JOIN persons p ON p.id = tm.person_id AND p.is_former = 0 WHERE tm.team_id = ?1
+     UNION
+     SELECT gp.id, gp.first_name, gp.last_name FROM team_memberships tm JOIN teams t ON t.id = tm.team_id AND t.parents_enabled = 1
+       JOIN guardianships g ON g.child_id = tm.person_id JOIN persons gp ON gp.id = g.guardian_id AND gp.is_former = 0
+      WHERE tm.team_id = ?1 AND tm.role IN ('player', 'helper')`,
+    teamId,
+  );
+  return rows.map((r) => ({ id: r.id, firstName: r.first_name, lastName: r.last_name }));
+}
+
+/** Rooms asked at the same time by the nightly clean-up. */
+const EXPIRE_BATCH = 10;
+
+/**
+ * Nightly: messages older than the days the club chose leave the chats, with their reactions and mentions. 0 keeps
+ * them until the season change. A room that does not answer is asked again the next night.
+ */
+export async function expireChats(env: Env, now: number): Promise<void> {
+  const { chatDays } = await loadClub(env.DB);
+  if (!chatDays) return;
+  const before = utcIso(now - chatDays * 86_400_000);
+  const teams = await all<{ team_id: number }>(env.DB, "SELECT team_id FROM chat_state WHERE last_message_id > cleared_to");
+  for (let i = 0; i < teams.length; i += EXPIRE_BATCH) {
+    await Promise.all(teams.slice(i, i + EXPIRE_BATCH).map((t) => callRoom(env, t.team_id, "/expire", { before })));
+  }
 }
 
 export async function clearChats(env: Env, teamIds: number[]): Promise<void> {

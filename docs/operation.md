@@ -8,6 +8,13 @@ The **season change** (*Administration → Season change*) prepares the new seas
 
 Training plans, coaches and staff are set again after the change. Holidays and public holidays of the new school year are loaded during the change.
 
+## Names and chat
+
+Under *Administration → Club* an admin chooses:
+
+- **How names are shown** to other parents and players, for example in the chat, the helper plan and carpools: first name only (default), first name and initial, or first and last name. If two people in a list have the same first name, letters of the last name tell them apart. Coaches and admins still see full names in their own lists. With first and last name, the club's privacy policy has to say so. In the chat a new choice shows for each person once they open the chat again.
+- **Delete chat messages** after 7, 14, 30, 60, 90 or 180 days, or only at the season change. It happens every night, for all team chats and for everyone; deleted messages cannot be brought back. New clubs start with 30 days. A club that used Kabine before this setting existed keeps its messages until an admin chooses a period.
+
 ## Backup
 
 - **Import:** *Administration → Import / restore* takes teams, coaches and players from the club's lists (Excel .xlsx, CSV or a pasted table). The lists are read in the admin's browser and not uploaded; only first name, last name, birth year, team and role are taken, after a review. Existing teams and people are found again, so nothing is created twice.

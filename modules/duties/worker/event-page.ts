@@ -1,7 +1,7 @@
 // The duties' part of the event page (hook eventDetail): the info for helpers, and from the start on who had which duty.
 import type { Actor } from "../../../worker/auth/actor";
 import { dutyManagers, helperTeams, loadDutyTypes, loadSkills, mayManageDuties } from "../../../worker/domain/duties";
-import { type EventContext, type EventRow, isPast } from "../../../worker/domain/events";
+import { type EventContext, eventPeople, type EventRow, isPast } from "../../../worker/domain/events";
 import { first } from "../../../worker/lib/db";
 import { blockView, loadBlocksAndEntries, visibleBlock } from "./routes";
 
@@ -29,7 +29,7 @@ export async function dutyEventDetail(db: D1Database, actor: Actor, event: Event
   const teamIds = ctx.eventTeams.get(event.id) ?? [];
   const club = event.club_wide === 1;
   if (!teamIds.length && !club) return null;
-  const [{ blocks, entries }, types, managers] = await Promise.all([loadBlocksAndEntries(db, [event.id]), loadDutyTypes(db, [event.id]), dutyManagers(db, [event.id])]);
+  const [{ blocks, entries }, types, managers] = await Promise.all([loadBlocksAndEntries(db, [event.id], eventPeople(event, ctx)), loadDutyTypes(db, [event.id]), dutyManagers(db, [event.id])]);
   const canManage = mayManageDuties(actor, teamIds, managers.get(event.id));
   const childIds = new Set(actor.children.map((ch) => ch.id));
   const own = entries.some((x) => x.person_id === actor.personId || (x.child_id != null && childIds.has(x.child_id)));

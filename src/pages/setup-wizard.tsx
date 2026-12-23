@@ -619,10 +619,13 @@ function PrivacyStep({ onNext }: { onNext: () => void }) {
         </Trans>
       </Notice>
       <p class="muted">
-        <Trans>Link your club's privacy policy and legal notice, and name a contact for questions about the app.</Trans>
+        <Trans>
+          Choose how people see each other's names and how long the chats keep messages. Then link your club's privacy policy and legal notice, and name a
+          contact for questions about the app.
+        </Trans>
       </p>
       <ClubProfileForm
-        parts={["privacy"]}
+        parts={["people", "privacy"]}
         submitLabel={t`Save and continue`}
         onSaved={async () => {
           // The last step finishes the setup and waits for the server, so "set up" is only shown once it is true

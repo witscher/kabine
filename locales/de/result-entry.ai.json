@@ -1,0 +1,14 @@
+{
+  "Only games have a result.": "Nur Spiele haben ein Ergebnis.",
+  "This game did not take place.": "Dieses Spiel hat nicht stattgefunden.",
+  "The result can be entered once the game has started.": "Das Ergebnis lässt sich eintragen, sobald das Spiel begonnen hat.",
+  "The official result is already there. It comes from the game schedule and cannot be changed here.": "Das offizielle Ergebnis ist schon da. Es kommt aus dem Spielplan und lässt sich hier nicht ändern.",
+  "Change result": "Ergebnis ändern",
+  "Enter result": "Ergebnis eintragen",
+  "Result saved": "Ergebnis gespeichert",
+  "Result removed": "Ergebnis entfernt",
+  "Guest": "Gast",
+  "Enter the sets won, e.g. 3 and 1.": "Trage die gewonnenen Sätze ein, z. B. 3 und 1.",
+  "As soon as the game schedule brings the official result, it replaces yours.": "Sobald der Spielplan das offizielle Ergebnis bringt, ersetzt es deine Eingabe.",
+  "Remove result": "Ergebnis entfernen"
+}

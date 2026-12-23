@@ -14,6 +14,7 @@ import { recordServerError } from "./lib/server-errors";
 import { maintenanceState } from "./lib/maintenance";
 import { checkForUpdates } from "./domain/releases";
 import { activeWorkerModules } from "./modules";
+import { expireChats } from "./domain/chat";
 import { expireJoinRequests } from "./domain/join-requests";
 import { expiredMessages } from "./domain/messages";
 import { addDays, addMinutesLocal, localToInstant, nowLocal, todayLocal, toLocal, utcIso } from "./lib/time";
@@ -53,6 +54,7 @@ export async function handleScheduled(baseEnv: Env, scheduledTime: number): Prom
   if (hour === 3) tasks.push(["Cleanup", () => cleanup(env.DB, scheduledTime)]);
   // Joins through a team link that no coach decided within 30 days are declined
   if (hour === 3) tasks.push(["Join requests", () => expireJoinRequests(env.DB, scheduledTime)]);
+  if (hour === 3) tasks.push(["Chats", () => expireChats(env, scheduledTime)]);
   // Safety net: the youth referee group follows role and admins (otherwise synced on every change)
   if (hour === 3) tasks.push(["Groups", () => syncAutoGroups(env.DB)]);
   for (const [name, task] of tasks) {

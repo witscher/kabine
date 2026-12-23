@@ -33,7 +33,7 @@ describe("Vereinsprofil", () => {
   it("liefert ohne Anmeldung die Vorgaben, ohne Eigentümer", async () => {
     const res = await api("/club");
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ ...DEFAULT_CLUB, defaultLocale: "de" });
+    expect(res.body).toEqual({ ...DEFAULT_CLUB, defaultLocale: "de", nameStyle: "initial", chatDays: 0 }); // stored by germanClub(), so a club from before chatDays
     expect(res.body.ownerPersonId).toBeUndefined();
   });
 

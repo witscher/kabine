@@ -5,18 +5,23 @@ import { Trans } from "@lingui/react/macro";
 import { useState } from "preact/hooks";
 import type { StatsRange } from "../../../shared/types";
 import { api, errorMessage } from "../../../src/api";
-import { joinNames, shortDate, shortName } from "../../../src/format";
+import { joinNames, shortDate } from "../../../src/format";
+import { nameLabels } from "../../../shared/names";
+import { useClub } from "../../../src/club";
 import { rangeNote, Tiles } from "../../../src/pages/stats";
 import { useQuery } from "../../../src/store";
 import { Button, confirmDialog, ErrorBox, InfoButton, Spinner, SwitchRow, toast } from "../../../src/ui";
 import type { HelperFamily, MyHelperStats, TeamHelperStats } from "../types";
 import { statsHelpersHelp } from "./help";
 
-const familyTitle = (f: HelperFamily) => joinNames(f.children.map(shortName));
+/** Names of everyone in the statistics, as the club shows them. */
+type Names = Map<number, string>;
+const people = (names: Names, list: HelperFamily["children"]) => joinNames(list.map((p) => names.get(p.id) ?? p.firstName));
+const familyTitle = (f: HelperFamily, names: Names) => people(names, f.children);
 
-function familyWho(f: HelperFamily): string {
+function familyWho(f: HelperFamily, shown: Names): string {
   if (!f.guardians.length) return "";
-  const names = joinNames(f.guardians.map(shortName));
+  const names = people(shown, f.guardians);
   return f.guardians.some((g) => g.hasAccount) ? t`with ${names}` : t`with ${names} · without the app`;
 }
 
@@ -26,13 +31,15 @@ const MEDALS = ["🥇", "🥈", "🥉"];
 export function HelperStatsView({ teamId, range }: { teamId: number; range: StatsRange }) {
   const { data: h, error, loading, reload } = useQuery<TeamHelperStats>(`/duties/teams/${teamId}/stats?range=${range}`);
   const season = useQuery<{ from: string; dataSince: string | null; range: StatsRange }>(`/teams/${teamId}/stats?range=${range}`);
+  const { nameStyle } = useClub();
   const [withHelpers, setWithHelpers] = useState(false);
   if (error) return <ErrorBox error={error} onRetry={reload} />;
   if (!h) return loading ? <Spinner /> : null;
+  const names = nameLabels(h.families.flatMap((f) => [...f.children, ...f.guardians]), nameStyle);
   const families = h.families.filter((f) => withHelpers || !f.helper);
   const hidden = h.families.filter((f) => !withHelpers && f.helper).reduce((s, f) => s + f.done + f.planned, 0);
   const total = (f: HelperFamily) => f.done + f.planned;
-  const active = families.filter((f) => total(f) > 0).sort((a, b) => total(b) - total(a) || familyTitle(a).localeCompare(familyTitle(b)));
+  const active = families.filter((f) => total(f) > 0).sort((a, b) => total(b) - total(a) || familyTitle(a, names).localeCompare(familyTitle(b, names)));
   const without = families.filter((f) => total(f) === 0);
   const rank = (f: HelperFamily) => 1 + active.filter((o) => total(o) > total(f)).length;
   const others = h.others + hidden;
@@ -103,7 +110,7 @@ export function HelperStatsView({ teamId, range }: { teamId: number; range: Stat
                 <span class="main">
                   <span class="title">
                     {place <= 3 ? <span aria-label={t`Place ${place}`}>{MEDALS[place - 1]} </span> : null}
-                    {familyTitle(f)}
+                    {familyTitle(f, names)}
                     {f.helper ? (
                       <span class="badge">
                         {" "}
@@ -111,7 +118,7 @@ export function HelperStatsView({ teamId, range }: { teamId: number; range: Stat
                       </span>
                     ) : null}
                   </span>
-                  {familyWho(f) ? <span class="sub">{familyWho(f)}</span> : null}
+                  {familyWho(f, names) ? <span class="sub">{familyWho(f, names)}</span> : null}
                 </span>
                 <span class="stat-pct">
                   {total(f)}
@@ -137,7 +144,7 @@ export function HelperStatsView({ teamId, range }: { teamId: number; range: Stat
               <li class="list-row">
                 <span class="main">
                   <span class="title">
-                    {familyTitle(f)}
+                    {familyTitle(f, names)}
                     {f.helper ? (
                       <span class="badge">
                         {" "}
@@ -145,7 +152,7 @@ export function HelperStatsView({ teamId, range }: { teamId: number; range: Stat
                       </span>
                     ) : null}
                   </span>
-                  <span class="sub">{familyWho(f) || t`No parents linked`}</span>
+                  <span class="sub">{familyWho(f, names) || t`No parents linked`}</span>
                 </span>
               </li>
             ))}

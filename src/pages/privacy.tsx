@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { moduleOn } from "../../shared/club";
 import { useClub } from "../club";
@@ -110,7 +110,10 @@ export function PrivacyPage() {
             </Trans>
           </p>
           <p>
-            <Trans>Chat histories are deleted at the season change. After someone leaves the club, all their data is deleted at the next season change at the latest.</Trans>
+            {club.chatDays
+              ? plural(club.chatDays, { one: "Chat messages are deleted after # day, at the latest at the season change.", other: "Chat messages are deleted after # days, at the latest at the season change." })
+              : t`Chat histories are deleted at the season change.`}{" "}
+            <Trans>After someone leaves the club, all their data is deleted at the next season change at the latest.</Trans>
           </p>
         </section>
         <ModulePrivacy />

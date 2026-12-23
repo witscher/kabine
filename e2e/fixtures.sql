@@ -1,4 +1,6 @@
 -- Testdaten für die Ende-zu-Ende-Tests. Alle Namen sind erfunden.
+-- Names as "Theo T.", so the tests can tell a person from a mere word; the default is the first name only
+INSERT INTO app_meta (key, value) VALUES ('club', '{"nameStyle":"initial","chatDays":30}');
 INSERT INTO seasons (id, name, starts_on, ends_on, is_current) VALUES (1, '2026/27', '2026-07-01', '2027-06-30', 1);
 INSERT INTO age_classes (season_id, code, name, rank, is_youth, birth_year_min, birth_year_max, game_minutes, youth_referee) VALUES
   (1, 'wD', 'weibliche D-Jugend', 2, 1, 2014, 2015, 90, 1),

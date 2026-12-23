@@ -8,6 +8,13 @@ Der **Saisonwechsel** (*Verwaltung → Saisonwechsel*) bereitet die neue Saison 
 
 Trainingspläne, Trainer und Betreuer werden nach dem Wechsel neu gesetzt. Ferien und Feiertage des neuen Schuljahres werden beim Wechsel geladen.
 
+## Namen und Chat
+
+Unter *Verwaltung → Verein* wählt ein Admin:
+
+- **So werden Namen angezeigt**, wenn andere Eltern und Spieler sie sehen, zum Beispiel im Chat, im Helferplan und bei Fahrgemeinschaften: nur Vorname (Standard), Vorname und erster Buchstabe des Nachnamens oder Vor- und Nachname. Haben zwei Personen in einer Liste denselben Vornamen, kommen Buchstaben des Nachnamens dazu. Trainer und Admins sehen in ihren eigenen Listen weiterhin volle Namen. Bei Vor- und Nachname muss das in der Datenschutzerklärung des Vereins stehen. Im Chat gilt eine neue Wahl für jede Person, sobald sie den Chat wieder öffnet.
+- **Chatnachrichten löschen** nach 7, 14, 30, 60, 90 oder 180 Tagen oder erst beim Saisonwechsel. Das geschieht jede Nacht, in allen Mannschaftschats und für alle; gelöschte Nachrichten lassen sich nicht wiederherstellen. Neue Vereine beginnen mit 30 Tagen. Ein Verein, der Kabine schon vor dieser Einstellung genutzt hat, behält seine Nachrichten, bis ein Admin einen Zeitraum wählt.
+
 ## Sicherung
 
 - **Import:** *Verwaltung → Import / Wiederherstellen* übernimmt Mannschaften, Trainer und Spieler aus den Listen des Vereins (Excel .xlsx, CSV oder eine eingefügte Tabelle). Die Listen werden im Browser des Admins gelesen und nicht hochgeladen; übernommen werden nur Vorname, Nachname, Jahrgang, Mannschaft und Rolle, nach einer Prüfung. Vorhandene Mannschaften und Personen werden wiedererkannt, so entsteht nichts doppelt.

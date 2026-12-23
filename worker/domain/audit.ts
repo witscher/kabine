@@ -34,6 +34,8 @@ export type AuditAction =
   | "mail_settings"
   | "group_links_on"
   | "group_links_off"
+  | "name_style"
+  | "chat_days"
   | "join_approved"
   | "join_declined";
 

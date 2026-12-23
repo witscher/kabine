@@ -168,7 +168,7 @@ export function syncOlderThan(syncedAt: string | null, days: number, now: number
 
 /**
  * Games of these teams from their source that are over (kick-off plus the age class's playing time plus an hour, at
- * most a week back), still have no result and have a try left. Only teams whose source syncs results by itself.
+ * most a week back), still have no result from there (one entered by a coach does not count) and have a try left. Only teams whose source syncs results by itself.
  * One query for all teams, starting from their games.
  */
 export async function resultDueGames(
@@ -190,7 +190,7 @@ export async function resultDueGames(
        FROM json_each(?1) j CROSS JOIN event_teams et ON et.team_id = j.value CROSS JOIN events e ON e.id = et.event_id
        JOIN teams t ON t.id = et.team_id
        LEFT JOIN age_classes ac ON ac.code = t.age_class_code AND ac.season_id = (SELECT id FROM seasons WHERE is_current = 1)
-      WHERE e.kind = 'game' AND e.external_ref IS NOT NULL AND e.cancelled_at IS NULL AND e.home_goals IS NULL
+      WHERE e.kind = 'game' AND e.external_ref IS NOT NULL AND e.cancelled_at IS NULL AND (e.home_goals IS NULL OR e.result_manual = 1)
         AND e.starts_at >= ?2 AND e.starts_at < ?3
         AND e.result_tries < ?4 AND (e.result_tried_at IS NULL OR e.result_tried_at < ?5)`,
     list([...connectorOf.keys()]),
@@ -426,10 +426,13 @@ export async function importGames(
     statements.push(
       stmt(
         db,
-        `UPDATE events SET starts_at = ?, ends_at = ?, location_id = ?, game_no = ?, home_team = ?, guest_team = ?, is_home = ?,
-           home_goals = ?, guest_goals = ?, cancelled_at = CASE WHEN ? = 1 THEN NULL ELSE cancelled_at END,
-           cancel_reason = CASE WHEN ? = 1 THEN NULL ELSE cancel_reason END, updated_at = ?
-         WHERE id = ?`,
+        `UPDATE events SET starts_at = ?1, ends_at = ?2, location_id = ?3, game_no = ?4, home_team = ?5, guest_team = ?6, is_home = ?7,
+           home_goals = CASE WHEN ?12 = 1 AND result_manual = 1 THEN home_goals ELSE ?8 END,
+           guest_goals = CASE WHEN ?12 = 1 AND result_manual = 1 THEN guest_goals ELSE ?9 END,
+           result_manual = CASE WHEN ?12 = 1 THEN result_manual ELSE 0 END,
+           cancelled_at = CASE WHEN ?10 = 1 THEN NULL ELSE cancelled_at END,
+           cancel_reason = CASE WHEN ?10 = 1 THEN NULL ELSE cancel_reason END, updated_at = ?11
+         WHERE id = ?13`,
         startsAt,
         endsAt,
         locationId,
@@ -440,8 +443,9 @@ export async function importGames(
         g.homeGoals,
         g.guestGoals,
         reopen ? 1 : 0,
-        reopen ? 1 : 0,
         utcIso(now),
+        // The source's result always wins; without one, a result a coach entered stays (not on a game moved ahead again)
+        (g.homeGoals == null || g.guestGoals == null) && startsAt <= nowL ? 1 : 0,
         ex.id,
       ),
     );

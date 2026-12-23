@@ -11,7 +11,7 @@ export default defineModule({
   description: () => t`Drivers offer seats for away games, players book them.`,
   privacy: () => ({
     stores: t`Who offers how many seats for an away game, who is looking for one and who rides with whom.`,
-    visibleTo: t`The nominated players and their parents (names as “First name L.”) and the coaches.`,
+    visibleTo: t`The nominated players and their parents (names as the club shows them) and the coaches.`,
     deleted: t`At the season change; future entries when someone leaves the club or the squad.`,
   }),
   notificationTopics: [{ id: "carpool", label: () => t`Carpools (passengers, free seats)` }],

@@ -502,7 +502,6 @@ export function opponentOf(e: { is_home: number | null; home_team: string | null
   return e.title ?? `${e.home_team ?? "?"} – ${e.guest_team ?? "?"}`;
 }
 
-export { SHORT_NAME_SQL } from "../lib/db";
 
 /** Duty types needing skills that the account has enabled in the profile (“I can do this”). */
 export async function skillConsents(db: D1Database, accountId: number): Promise<Set<number>> {

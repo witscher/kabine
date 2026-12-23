@@ -28,9 +28,9 @@ export async function migrateRest() {
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
 }
 
-/** Club default language German, as the assertions expect German texts. */
+/** Club default language German and names as "Lina B.", as the assertions expect them; test/names.test.ts covers the other styles. */
 export async function germanClub() {
-  await env.DB.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('club', ?)").bind(JSON.stringify({ defaultLocale: "de" })).run();
+  await env.DB.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('club', ?)").bind(JSON.stringify({ defaultLocale: "de", nameStyle: "initial" })).run();
   setClubDefaultLocale("de");
 }
 

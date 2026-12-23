@@ -1,6 +1,7 @@
 // Club profile shared by worker and app (GET /api/club).
 import type { Locale } from "./i18n";
 import type { MascotImages, MascotSlot } from "./module-api";
+import type { NameStyle } from "./names";
 import type { SportId } from "./sports";
 
 export { type ClubModules, DEFAULT_MODULES, type ModuleId, moduleOn } from "./modules";
@@ -56,6 +57,13 @@ export interface ClubProfile {
    * existing ones stop working; personal links and parent links for one child stay. Administration → People.
    */
   groupLinks: boolean;
+  /**
+   * How people see each other's names (shared/names.ts): first name, first name and initial, or the full name.
+   * Coaches and admins see full names in their own lists either way. Administration → Club.
+   */
+  nameStyle: NameStyle;
+  /** Days after which messages leave the team chats (nightly); 0 = only at the season change. Administration → Club. */
+  chatDays: ChatDays;
   /** The installation wizard has been completed. */
   setupDone: boolean;
   /**
@@ -81,6 +89,11 @@ export const SCHEDULE_REMINDER_CHOICES = [15, 30, 60, 0] as const;
 export type ScheduleReminderDays = (typeof SCHEDULE_REMINDER_CHOICES)[number];
 export const isScheduleReminderDays = (n: unknown): n is ScheduleReminderDays => (SCHEDULE_REMINDER_CHOICES as readonly unknown[]).includes(n);
 
+/** Choices for how long the chats keep messages; 0 = until the season change. */
+export const CHAT_DAY_CHOICES = [7, 14, 30, 60, 90, 180, 0] as const;
+export type ChatDays = (typeof CHAT_DAY_CHOICES)[number];
+export const isChatDays = (n: unknown): n is ChatDays => (CHAT_DAY_CHOICES as readonly unknown[]).includes(n);
+
 /** Upstream repository, the source code link when a club has not set its own. */
 export const KABINE_SOURCE = "https://github.com/witscher/kabine";
 
@@ -103,6 +116,8 @@ export const DEFAULT_CLUB: ClubProfile = {
   modules: DEFAULT_MODULES,
   scheduleReminderDays: 15,
   groupLinks: true,
+  nameStyle: "first",
+  chatDays: 30,
   setupDone: false,
   startedOn: null,
 };

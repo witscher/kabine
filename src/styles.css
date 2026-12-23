@@ -875,6 +875,16 @@ a.list-row:hover {
 .result-page .result-big {
   font-size: 34px;
 }
+/* Entering a result: long team names may wrap, both numbers stay on one line */
+.result-fields {
+  align-items: end;
+}
+.input.result-input {
+  font-family: var(--font-cond);
+  font-weight: 800;
+  font-size: 28px;
+  text-align: center;
+}
 .result-box {
   display: inline-flex;
   align-items: center;

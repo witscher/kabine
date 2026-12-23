@@ -1,7 +1,8 @@
 // Club profile: name, colours, logo, privacy notice and owner. Stored in the database (app_meta)
 // and edited in the setup wizard, never in code. One installation serves exactly one club.
 import type { ClubProfile } from "../../shared/club";
-import { clubAbbr, type ClubModules, DEFAULT_CLUB, DEFAULT_MODULES, isScheduleReminderDays, type ModuleId, moduleOn, type ScheduleReminderDays } from "../../shared/club";
+import { NAME_STYLES, type NameStyle } from "../../shared/names";
+import { clubAbbr, type ClubModules, DEFAULT_CLUB, DEFAULT_MODULES, isChatDays, isScheduleReminderDays, type ModuleId, moduleOn, type ScheduleReminderDays } from "../../shared/club";
 import { venueOf, type VenueKind } from "../../shared/sports";
 import { setClubDefaultLocale } from "../i18n";
 import { setTimeZone, todayLocal } from "../lib/time";
@@ -30,6 +31,9 @@ function clubFromStored(value: string | null): ClubSettings {
     colors: { ...DEFAULT_CLUB.colors, ...stored.colors },
     modules: { ...DEFAULT_MODULES, ...stored.modules },
     scheduleReminderDays: isScheduleReminderDays(stored.scheduleReminderDays) ? stored.scheduleReminderDays : DEFAULT_CLUB.scheduleReminderDays,
+    nameStyle: NAME_STYLES.includes(stored.nameStyle as NameStyle) ? stored.nameStyle! : DEFAULT_CLUB.nameStyle,
+    // A club from before the setting keeps its chats until an admin chooses: an update must not delete messages unasked
+    chatDays: isChatDays(stored.chatDays) ? stored.chatDays : value ? 0 : DEFAULT_CLUB.chatDays,
   };
 }
 
@@ -78,6 +82,7 @@ export async function saveClub(db: D1Database, patch: Partial<ClubSettings>): Pr
   ownModules = next.modules;
   ownSport = next.sport;
   ownReminderDays = next.scheduleReminderDays;
+  ownNames = next.nameStyle;
   return next;
 }
 
@@ -109,6 +114,7 @@ let ownShortName = DEFAULT_CLUB.shortName;
 let ownModules: ClubModules = DEFAULT_MODULES;
 let ownSport: string = DEFAULT_CLUB.sport;
 let ownReminderDays: ScheduleReminderDays = DEFAULT_CLUB.scheduleReminderDays;
+let ownNames: NameStyle = DEFAULT_CLUB.nameStyle;
 
 /** Is a module of this club on? (set with the club context of the request or cron run) */
 export function isModuleOn(id: ModuleId): boolean {
@@ -134,6 +140,11 @@ export function ownScheduleReminderDays(): ScheduleReminderDays {
   return ownReminderDays;
 }
 
+/** How the club shows names (set with the club context); used through worker/domain/names.ts. */
+export function ownNameStyle(): NameStyle {
+  return ownNames;
+}
+
 export function ownClubShortName(): string {
   return ownShortName;
 }
@@ -148,6 +159,7 @@ export async function enterClubContext(db: D1Database): Promise<ClubSettings> {
   ownModules = club.modules;
   ownSport = club.sport;
   ownReminderDays = club.scheduleReminderDays;
+  ownNames = club.nameStyle;
   setClubDefaultLocale(club.defaultLocale);
   setTimeZone(club.timeZone);
   return club;

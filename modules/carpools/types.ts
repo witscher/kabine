@@ -4,7 +4,7 @@
 export interface CarpoolRequest {
   id: number;
   playerId: number;
-  /** "First name L." */
+  /** Name as the club shows it (shared/names.ts) */
   name: string;
   companions: number;
   seats: number;
@@ -18,7 +18,7 @@ export interface CarpoolRequest {
 export interface CarpoolOffer {
   id: number;
   personId: number;
-  /** "First name L." of the driver */
+  /** Name of the driver, as the club shows it */
   name: string;
   seats: number;
   free: number;
@@ -36,7 +36,7 @@ export interface CarpoolPersonRef {
 /** Who can ride along: nominated players and the coaches (coach). */
 export interface CarpoolRider extends CarpoolPersonRef {
   coach: boolean;
-  /** Parents ("First name L.") as possible companions; only for the own family and for coaches */
+  /** Parents (names as the club shows them) as possible companions; only for the own family and for coaches */
   guardians: CarpoolPersonRef[];
 }
 

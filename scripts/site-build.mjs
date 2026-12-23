@@ -208,6 +208,8 @@ Sitemap: ${ORIGIN}/sitemap.xml
 for (const f of ["style.css", "lang.js", "gallery.js", "menu.js", "carousel.js", "copy.js", "chat.js", "chat.css", "icon.svg", "_headers", "og-de.png", "og-en.png"]) cpSync(`site/src/${f}`, `${out}/${f}`);
 // Banners for club websites (npm run site:banners renders them)
 cpSync("site/src/banner", `${out}/banner`, { recursive: true });
+// Sport photos of the start page carousel (cropped and graded, credits in index.*.html)
+cpSync("site/src/sports", `${out}/sports`, { recursive: true });
 // What the chatbot may answer from (read by site/chat.mjs through the assets binding; public like the pages)
 mkdirSync(`${out}/chat`, { recursive: true });
 const moduleReadmes = readdirSync("modules", { withFileTypes: true })

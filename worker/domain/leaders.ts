@@ -3,12 +3,17 @@
 // squad, never "unexcused". No entry in leader_absences means present. Club-wide events have no leaders.
 import type { LeaderEntry, LeaderRole } from "../../shared/types";
 import type { Actor } from "../auth/actor";
-import { all, list, SHORT_NAME_SQL } from "../lib/db";
+import type { NamedPerson } from "../../shared/names";
+import { all, list } from "../lib/db";
 import { localToInstant } from "../lib/time";
 import type { EventContext, EventRow } from "./events";
+import { withNames } from "./names";
 
 export interface Leader {
   personId: number;
+  firstName: string;
+  lastName: string | null;
+  /** As the club shows names; the event page tells them apart from the participants too */
   name: string;
   role: LeaderRole;
 }
@@ -20,35 +25,38 @@ export interface Leader {
  */
 export async function loadLeaders(db: D1Database, event: Pick<EventRow, "id" | "club_wide">, teamIds: readonly number[]): Promise<Leader[]> {
   if (event.club_wide === 1) return [];
-  const rows = await all<{ person_id: number; name: string; role: LeaderRole }>(
+  const rows = await all<{ id: number; first_name: string; last_name: string | null; role: LeaderRole }>(
     db,
-    `SELECT person_id, name, role FROM (
-       SELECT p.id AS person_id, ${SHORT_NAME_SQL("p")} AS name,
+    `SELECT id, first_name, last_name, role FROM (
+       SELECT p.id, p.first_name, p.last_name,
               CASE WHEN tm.role = 'staff' THEN 'staff' WHEN t.kind = 'group' THEN 'lead' ELSE 'coach' END AS role,
               CASE WHEN tm.role = 'staff' THEN 1 ELSE 0 END AS rank
          FROM team_memberships tm JOIN teams t ON t.id = tm.team_id JOIN persons p ON p.id = tm.person_id
         WHERE tm.team_id IN (SELECT value FROM json_each(?1)) AND tm.role IN ('coach', 'staff') AND p.is_former = 0
        UNION ALL
-       SELECT p.id, ${SHORT_NAME_SQL("p")}, 'organizer', 2
+       SELECT p.id, p.first_name, p.last_name, 'organizer', 2
          FROM events e JOIN persons p ON p.id = e.created_by
         WHERE e.id = ?2 AND e.kind = 'special' AND p.is_former = 0
        UNION ALL
-       SELECT p.id, ${SHORT_NAME_SQL("p")}, 'organizer', 2
+       SELECT p.id, p.first_name, p.last_name, 'organizer', 2
          FROM event_organizers o JOIN events e ON e.id = o.event_id JOIN persons p ON p.id = o.person_id
         WHERE o.event_id = ?2 AND e.kind = 'special' AND p.is_former = 0
-     ) ORDER BY rank, name, person_id`,
+     ) ORDER BY rank, first_name, last_name, id`,
     list([...teamIds]),
     event.id,
   );
   const seen = new Set<number>();
   const out: Leader[] = [];
-  for (const r of rows) {
-    if (seen.has(r.person_id)) continue;
-    seen.add(r.person_id);
-    out.push({ personId: r.person_id, name: r.name, role: r.role });
+  for (const r of withNames(rows)) {
+    if (seen.has(r.id)) continue;
+    seen.add(r.id);
+    out.push({ personId: r.id, firstName: r.first_name, lastName: r.last_name, name: r.name, role: r.role });
   }
   return out;
 }
+
+/** Leaders as people, for the names of a page (worker/domain/names.ts). */
+export const leaderPeople = (leaders: Leader[]): NamedPerson[] => leaders.map((l) => ({ id: l.personId, firstName: l.firstName, lastName: l.lastName }));
 
 /** Changing one's own entry: before the start, not for a cancelled event, not in a read-only view. */
 export function absenceChangeable(event: Pick<EventRow, "starts_at" | "cancelled_at">, actor: Actor, now: number): boolean {

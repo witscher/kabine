@@ -7,10 +7,11 @@ import { api, errorMessage } from "../api";
 import { dutyLines, helperPath, neededText } from "../duties";
 import { EventDutyManager } from "../duty-manage";
 import { ElsewhereList } from "../elsewhere";
-import { longDate, nowLocal, personName, shortName, stamp, time, timeRange, todayLocal, weekdayPlural } from "../format";
+import { longDate, nowLocal, personName, stamp, time, timeRange, todayLocal, weekdayPlural } from "../format";
 import { Icon, type IconName } from "../icons";
 import { LeagueTableCard } from "../league-table";
 import { ResultLine } from "../result";
+import { ResultEntry } from "../result-entry";
 import { GameLinks, isLiveWindow, isReportWindow } from "../live";
 import { AttendanceBadge, byGuardianText, DeclineSheet, deadlineText, PersonResponseRow, quickReasons, ResponseButtons, respondedByText, sendResponse } from "../respond";
 import { useActiveModules } from "../modules";
@@ -83,7 +84,7 @@ export function EventPage({ id }: { id: string }) {
   // A game cancelled by its schedule comes back by itself with the next sync
   const canRestore = coach && !event.isPast && event.cancelled && (event.kind !== "game" || event.game?.manual || cancelledBy);
 
-  const gameInfo = event.kind === "game" && event.game ? <GameInfo event={event} brief={preparing} onOpenPlace={() => setPlaceOpen(true)} /> : null;
+  const gameInfo = event.kind === "game" && event.game ? <GameInfo event={event} brief={preparing} onOpenPlace={() => setPlaceOpen(true)} onChanged={reload} /> : null;
   const standings = event.kind === "game" && event.standings ? <LeagueTableCard table={event.standings} /> : null;
   // Club events have no team, but can have helper duties too
   const helpers =
@@ -263,7 +264,7 @@ function homeAway(event: EventDetail): string {
 }
 
 /** brief: for coaches before the game, without what the header and GamePreparation say already. */
-function GameInfo({ event, brief, onOpenPlace }: { event: EventDetail; brief: boolean; onOpenPlace: () => void }) {
+function GameInfo({ event, brief, onOpenPlace, onChanged }: { event: EventDetail; brief: boolean; onOpenPlace: () => void; onChanged: () => void }) {
   const me = useMe();
   const g = event.game!;
   const helperPlan = event.teams.some((t) => me.helperTeams.some((h) => h.id === t.id));
@@ -292,6 +293,7 @@ function GameInfo({ event, brief, onOpenPlace }: { event: EventDetail; brief: bo
       {g.homeGoals != null && g.guestGoals != null && !event.cancelled ? (
         <ResultLine home={g.homeGoals} guest={g.guestGoals} isHome={g.isHome} inTable={!!g.inTable} size="page" />
       ) : null}
+      <ResultEntry event={event} onChanged={onChanged} />
       {isLiveWindow(event) ? <GameLinks event={event} phase="live" /> : isReportWindow(event) ? <GameLinks event={event} phase="after" /> : null}
       {event.location?.address ? (
         <p class="small muted row-gap" style={{ gap: "6px", alignItems: "center" }}>
@@ -605,7 +607,7 @@ function CoachView({ event, onChanged }: { event: EventDetail; onChanged: () => 
 
   const teamName = (teamId: number) => event.teams.find((t) => t.id === teamId)?.name ?? "";
   const nameFor = (p: ParticipantDetail) =>
-    `${shortName(p.person)}${grouped ? ` (${(p.teamIds.length ? p.teamIds : [p.teamId]).map(teamName).join(" · ")})` : ""}${p.isHelper ? ` · ${t`Stand-in`}` : ""}`;
+    `${p.name}${grouped ? ` (${(p.teamIds.length ? p.teamIds : [p.teamId]).map(teamName).join(" · ")})` : ""}${p.isHelper ? ` · ${t`Stand-in`}` : ""}`;
 
   const sheet = person ? <ParticipantSheet event={event} p={person} onClose={() => setPerson(null)} onDone={refresh} /> : null;
   const families = event.familyAttendance && event.families ? <FamilyOverviewCard families={event.families} /> : null;
@@ -830,7 +832,7 @@ function AttendanceList({ event, onChanged, onPerson }: { event: EventDetail; on
 
   const row = (p: ParticipantDetail, i: number) => {
     const mark = effective(p);
-    const name = shortName(p.person);
+    const name = p.name;
     const options: { value: AttendanceMark; label: string }[] = [
       { value: "present", label: markLabel("present", p.optional) },
       { value: "excused", label: markLabel("excused", p.optional) },

@@ -3,8 +3,9 @@
 // no conversations. Recipients are fixed when the message is sent; the sender is not among them and sees only how
 // many have read it. Push to every recipient, the unread ones count on the app icon. Deleted after 90 days
 // (worker/cron.ts, cleanup), not in the export.
+import { named, ownName, viewNames } from "./names";
 import { t } from "@lingui/core/macro";
-import { all, batch, first, list, run, SHORT_NAME_SQL, stmt } from "../lib/db";
+import { all, batch, first, list, run, stmt } from "../lib/db";
 import { badRequest } from "../lib/http";
 import { utcIso } from "../lib/time";
 import type { ReceivedMessage, SentMessage } from "../../shared/types";
@@ -28,9 +29,9 @@ export interface NewMessage {
   accountIds: readonly number[];
 }
 
-/** The sender of a message, as NewMessage needs it: "First L." as in the chat. */
+/** The sender of a message, as NewMessage needs it: named as the club shows names. */
 export function messageSender(actor: Actor): NewMessage["sender"] {
-  return { accountId: actor.accountId, personId: actor.personId, name: actor.lastName ? `${actor.firstName} ${actor.lastName.charAt(0)}.` : actor.firstName };
+  return { accountId: actor.accountId, personId: actor.personId, name: ownName(actor) };
 }
 
 function contextLabel(context: string | null): string {
@@ -94,20 +95,26 @@ export async function sendMessage(env: Env, input: NewMessage): Promise<{ id: nu
   return { id, recipients: recipients.length };
 }
 
+/** The sender through a join, so a deleted person has no name here; the names of a list are told apart (names.ts). */
+const SENDER_SQL = "p.id AS sender_id, p.first_name, p.last_name";
+type SenderColumns = { sender_id: number | null; first_name: string | null; last_name: string | null };
+const senderNames = (rows: SenderColumns[]) => viewNames(rows.flatMap((r) => named(r.sender_id, r.first_name, r.last_name)));
+
 /** The latest messages of an account, newest first. */
 export async function receivedMessages(db: D1Database, accountId: number, limit = 100): Promise<ReceivedMessage[]> {
-  const rows = await all<{ id: number; kind: string; sender: string | null; context: string | null; body: string; created_at: string; read_at: string | null }>(
+  const rows = await all<SenderColumns & { id: number; kind: string; context: string | null; body: string; created_at: string; read_at: string | null }>(
     db,
-    `SELECT m.id, m.kind, ${SHORT_NAME_SQL("p")} AS sender, m.context, m.body, m.created_at, r.read_at
+    `SELECT m.id, m.kind, ${SENDER_SQL}, m.context, m.body, m.created_at, r.read_at
        FROM message_recipients r JOIN messages m ON m.id = r.message_id LEFT JOIN persons p ON p.id = m.sender_id
       WHERE r.account_id = ? ORDER BY r.message_id DESC LIMIT ?`,
     accountId,
     limit,
   );
+  const senders = senderNames(rows);
   return rows.map((r) => ({
     id: r.id,
     kind: r.kind,
-    senderName: r.sender,
+    senderName: senders.get(r.sender_id!) ?? null,
     context: contextLabel(r.context),
     text: r.body,
     createdAt: r.created_at,
@@ -125,27 +132,36 @@ export async function markMessagesRead(db: D1Database, accountId: number, upToId
 }
 
 const SENT_SQL = (where: string) =>
-  `SELECT m.id, ${SHORT_NAME_SQL("p")} AS sender, m.context, m.body, m.created_at,
+  `SELECT m.id, ${SENDER_SQL}, m.context, m.body, m.created_at,
           (SELECT COUNT(*) FROM message_recipients r WHERE r.message_id = m.id) AS recipients,
           (SELECT COUNT(*) FROM message_recipients r WHERE r.message_id = m.id AND r.read_at IS NOT NULL) AS read
      FROM messages m LEFT JOIN persons p ON p.id = m.sender_id
     WHERE ${where} ORDER BY m.id DESC LIMIT 50`;
 
-type SentRow = { id: number; sender: string | null; context: string | null; body: string; created_at: string; recipients: number; read: number };
+type SentRow = SenderColumns & { id: number; context: string | null; body: string; created_at: string; recipients: number; read: number };
 
-function toSent(r: SentRow): SentMessage {
-  return { id: r.id, senderName: r.sender, context: contextLabel(r.context), text: r.body, createdAt: r.created_at, recipients: r.recipients, read: r.read };
+function toSent(rows: SentRow[]): SentMessage[] {
+  const senders = senderNames(rows);
+  return rows.map((r) => ({
+    id: r.id,
+    senderName: senders.get(r.sender_id!) ?? null,
+    context: contextLabel(r.context),
+    text: r.body,
+    createdAt: r.created_at,
+    recipients: r.recipients,
+    read: r.read,
+  }));
 }
 
 /** Sent messages with read counts: these ids (a module's own, e.g. those of a poll), newest first. */
 export async function sentMessages(db: D1Database, ids: readonly number[]): Promise<SentMessage[]> {
   if (!ids.length) return [];
-  return (await all<SentRow>(db, SENT_SQL("m.id IN (SELECT value FROM json_each(?))"), list(ids))).map(toSent);
+  return toSent(await all<SentRow>(db, SENT_SQL("m.id IN (SELECT value FROM json_each(?))"), list(ids)));
 }
 
 /** The admins' messages (whole club, teams), newest first. */
 export async function adminMessages(db: D1Database): Promise<SentMessage[]> {
-  return (await all<SentRow>(db, SENT_SQL("m.kind IN ('club', 'teams')"))).map(toSent);
+  return toSent(await all<SentRow>(db, SENT_SQL("m.kind IN ('club', 'teams')")));
 }
 
 /** Every active account of the club; sendMessage leaves out who may not get it. */

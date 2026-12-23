@@ -1,3 +1,5 @@
+import type { NamedPerson } from "../../shared/names";
+import { firstNames, named, viewNames } from "../domain/names";
 import { select, t } from "@lingui/core/macro";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -13,6 +15,7 @@ import {
   eventTeams,
   eventTitle,
   familyOf,
+  eventPeople,
   familyOverview,
   isManualGame,
   listVisibleEvents,
@@ -28,13 +31,13 @@ import { loadClub } from "../domain/club";
 import { afterMoveStatements } from "../domain/reminders";
 import { ATTENDANCE_MARKS, type AttendanceMark, defaultMark, unexcusedAllowed } from "../../shared/attendance";
 import { attendanceSync } from "../domain/attendance";
-import { CREATOR_IN_CHARGE_SQL, dutyManagers, ensureEventDuties, loadDutyTypes, loadHelpersNeeded, loadMyDuties, mayManageDuties, minutesBetween, SHORT_NAME_SQL, storeWho, type Who } from "../domain/duties";
+import { CREATOR_IN_CHARGE_SQL, dutyManagers, ensureEventDuties, loadDutyTypes, loadHelpersNeeded, loadMyDuties, mayManageDuties, minutesBetween, storeWho, type Who } from "../domain/duties";
 import { notifyDutyHubs } from "../duties/hub";
 import { loadCoachHints } from "../domain/coach-hints";
 import { loadEventPage } from "../domain/event-page";
 import { elsewhereFor } from "../domain/elsewhere";
 import { loadLeagueTable } from "../domain/league-table";
-import { absenceChangeable, leaderAccounts, leaderEntries, loadLeaders } from "../domain/leaders";
+import { absenceChangeable, leaderAccounts, leaderEntries, leaderPeople, loadLeaders } from "../domain/leaders";
 import { ensureGenerated, plannedOccurrence } from "../domain/generate";
 import { areYouComing, eventLabel, guardianAccounts, notifyCoaches, notifyPersons, pushForm, recipientsForPersons, enqueuePush, sendOnce, shortDate, shortTime, staffOf, whoNames } from "../domain/notify";
 import { all, first, list, run, stmt } from "../lib/db";
@@ -149,22 +152,32 @@ eventRoutes.get("/events/:id", async (c) => {
     loadHelpersNeeded(c.env.DB, actor, gameIds, nowLocal()),
   ]);
   const now = Date.now();
-  const detail = withDuties(toDetail(event, ctx, actor, now), duties, needed);
-  const [info, modules, leaders, standings, elsewhere] = await Promise.all([
-    organizerInfo(c.env.DB, actor, event.id, event.kind, detail.teams.map((t) => t.id), event.club_wide === 1),
+  const teamIds = eventTeams(event, ctx).map((t) => t.id);
+  const [info, modules, loadedLeaders, standings, elsewhere] = await Promise.all([
+    organizerInfo(c.env.DB, actor, event.id, event.kind, teamIds, event.club_wide === 1),
     moduleEventDetail(c.env.DB, actor, event, ctx, now),
-    loadLeaders(c.env.DB, event, detail.teams.map((t) => t.id)),
+    loadLeaders(c.env.DB, event, teamIds),
     // League table from the last sync: public data of the source, for everyone who sees the game
-    event.kind === "game" ? loadLeagueTable(c.env.DB, detail.teams.map((t) => t.id)) : null,
-    elsewhereSameDay(c.env.DB, event, ctx, detail.canManage),
+    event.kind === "game" ? loadLeagueTable(c.env.DB, teamIds) : null,
+    elsewhereSameDay(c.env.DB, event, ctx, isCoachOfAny(actor, teamIds)),
   ]);
-  const { creatorInCharge, ...infoView } = info;
+  const { creatorInCharge, people: organizerPeople, ...infoView } = info;
+  // Participants, leaders and organisers stand on one page: whoever shares a first name is told apart from all of them
+  const others = [...leaderPeople(loadedLeaders), ...organizerPeople];
+  const names = viewNames([...eventPeople(event, ctx), ...others]);
+  const nameOf = <T extends { id: number; name: string }>(p: T): T => ({ ...p, name: names.get(p.id) ?? p.name });
+  const detail = withDuties(toDetail(event, ctx, actor, now, others), duties, needed);
+  const leaders = loadedLeaders.map((l) => ({ ...l, name: names.get(l.personId) ?? l.name }));
+  if (infoView.organizers) {
+    const { creator, people } = infoView.organizers;
+    infoView.organizers = { ...infoView.organizers, creator: creator && nameOf(creator), people: people.map(nameOf) };
+  }
   const organizing = !!info.organizers && (creatorInCharge === actor.personId || info.organizers.people.some((p) => p.id === actor.personId));
   // Organisers without coach rights see who comes: with optional attendance who said yes, with registration per family the
   // families with their number (docs/dev/decisions.md, Special events: attendance modes). Never reasons.
   const forOrganizer = organizing && !detail.canManage;
   const families = detail.families ?? (forOrganizer ? familyOverview(ctx.families.get(event.id)) : null);
-  const optionalYes = forOrganizer && detail.optionalAttendance ? optionalYesNames(event, ctx) : null;
+  const optionalYes = forOrganizer && detail.optionalAttendance ? optionalYesNames(event, ctx, names) : null;
   // Outcome word at the result only where the league has a table
   const game = detail.game ? { ...detail.game, inTable: !!standings } : null;
   return c.json({ ...detail, game, families, optionalYes, ...infoView, organizing, modules, leaders: leaderEntries(leaders, event, ctx, actor, detail.canManage, now), standings, elsewhere });
@@ -184,29 +197,35 @@ function elsewhereSameDay(db: D1Database, event: EventRow, ctx: EventContext, ca
   });
 }
 
+type PersonColumns = { id: number; first_name: string; last_name: string | null };
+
 /** Creator and organisers of a special event; they manage the helper duties. */
 async function organizerInfo(db: D1Database, actor: Actor, eventId: number, kind: string, teamIds: number[], clubWide = false) {
   const managers = (await dutyManagers(db, [eventId])).get(eventId);
   // Club events have no team: admins and the organisers manage their helper duties
   const dutyManage = (teamIds.length > 0 || (clubWide && kind === "special")) && (kind === "game" || kind === "special") && mayManageDuties(actor, teamIds, managers);
-  if (kind !== "special") return { dutyManage, organizers: null };
-  const [creator, people] = await Promise.all([
-    first<{ id: number; name: string; in_charge: number }>(
+  if (kind !== "special") return { dutyManage, organizers: null, creatorInCharge: null, people: [] as NamedPerson[] };
+  const [creator, organizers] = await Promise.all([
+    first<PersonColumns & { in_charge: number }>(
       db,
-      `SELECT p.id, ${SHORT_NAME_SQL("p")} AS name, ${CREATOR_IN_CHARGE_SQL("e")} AS in_charge FROM events e JOIN persons p ON p.id = e.created_by WHERE e.id = ?`,
+      `SELECT p.id, p.first_name, p.last_name, ${CREATOR_IN_CHARGE_SQL("e")} AS in_charge FROM events e JOIN persons p ON p.id = e.created_by WHERE e.id = ?`,
       eventId,
     ),
-    all<{ id: number; name: string }>(
+    all<PersonColumns>(
       db,
-      `SELECT p.id, ${SHORT_NAME_SQL("p")} AS name FROM event_organizers o JOIN persons p ON p.id = o.person_id WHERE o.event_id = ? ORDER BY p.first_name, p.last_name`,
+      `SELECT p.id, p.first_name, p.last_name FROM event_organizers o JOIN persons p ON p.id = o.person_id WHERE o.event_id = ? ORDER BY p.first_name, p.last_name`,
       eventId,
     ),
   ]);
   // The creator stays named; the rights end with the role (CREATOR_IN_CHARGE_SQL)
   const creatorInCharge = creator?.in_charge === 1 ? creator.id : null;
+  const people = [...(creator ? [creator] : []), ...organizers].flatMap((p) => named(p.id, p.first_name, p.last_name));
+  const names = viewNames(people);
+  const ref = (p: PersonColumns) => ({ id: p.id, name: names.get(p.id)! });
   return {
     dutyManage,
-    organizers: { creator: creator ? { id: creator.id, name: creator.name } : null, people, editable: mayEditOrganizers(actor, teamIds, creatorInCharge) },
+    people,
+    organizers: { creator: creator ? ref(creator) : null, people: organizers.map(ref), editable: mayEditOrganizers(actor, teamIds, creatorInCharge) },
     creatorInCharge,
   };
 }
@@ -453,6 +472,8 @@ export async function respond(
 
   // Notifications: texts per recipient language
   const name = participant.person.firstName;
+  // Coaches read about many players: with two of the same first name, a letter of the last name tells them apart
+  const nameForCoaches = firstNames(eventPeople(event, ctx)).get(personId) ?? name;
   const actorName = actor.firstName;
   const training = event.kind === "training";
   const texts = () => ({
@@ -466,6 +487,7 @@ export async function respond(
       teams.map((tm) => tm.id),
       () => {
         const { when, what } = texts();
+        const name = nameForCoaches;
         return {
           title: t`Short-notice decline`,
           body: training ? t`${name} declined training on ${when} at short notice.` : t`${name} declined ${what} on ${when} at short notice.`,
@@ -984,6 +1006,35 @@ eventRoutes.patch("/events/:id", async (c) => {
     );
   }
   return c.json(toDetail(fresh, await loadEventContext(c.env.DB, [fresh]), actor, Date.now()));
+});
+
+const goals = z.number().int().min(0).max(999);
+const resultSchema = z.object({ home: goals, guest: goals }).nullable();
+
+/**
+ * Coaches and admins enter the result of a game that has started, so the team knows before the game schedule does (or
+ * without one, for games entered by hand); null takes it away again. A result from the game schedule is final: it
+ * replaces this one with the next sync (importGames) and cannot be changed here.
+ */
+eventRoutes.put("/events/:id/result", async (c) => {
+  const actor = requireActor(c);
+  const { result } = parse(z.object({ result: resultSchema }), await readJson(c.req.raw));
+  const { event } = await managedEvent(c.env.DB, actor, intParam(c, "id"));
+  if (event.kind !== "game") throw badRequest(t`Only games have a result.`);
+  if (event.cancelled_at) throw conflict(t`This game did not take place.`);
+  if (localToInstant(event.starts_at) > Date.now()) throw conflict(t`The result can be entered once the game has started.`);
+  const saved = await run(
+    c.env.DB,
+    `UPDATE events SET home_goals = ?, guest_goals = ?, result_manual = ?, updated_at = ?
+      WHERE id = ? AND (home_goals IS NULL OR result_manual = 1)`,
+    result?.home ?? null,
+    result?.guest ?? null,
+    result ? 1 : 0,
+    utcIso(),
+    event.id,
+  );
+  if (!saved.meta.changes) throw conflict(t`The official result is already there. It comes from the game schedule and cannot be changed here.`);
+  return c.json({ ok: true });
 });
 
 const REMIND_LOCK_MS = 15 * 60_000;

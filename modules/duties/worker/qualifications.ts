@@ -1,6 +1,7 @@
 // Qualifications approved by an admin (docs/dev/design.md, Qualifications): approvals per person, links that grant
 // one, and the list of open places of a duty type taken by the approved people from all teams (e.g. youth
 // referees). The link only approves persons who are already in the app (signed in: oneself or one's own child).
+import { withNames } from "../../../worker/domain/names";
 import { t } from "@lingui/core/macro";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -11,7 +12,7 @@ import { syncAutoGroups } from "../../../worker/domain/groups";
 import { dutyHubStub } from "../../../worker/duties/hub";
 import { relyingParty } from "../../../worker/auth/webauthn";
 import { randomToken, sha256Hex } from "../../../worker/lib/crypto";
-import { all, first, run, SHORT_NAME_SQL } from "../../../worker/lib/db";
+import { all, first, run } from "../../../worker/lib/db";
 import { revalidateChatAccess } from "../../../worker/domain/chat";
 import { badRequest, forbidden, notFound, parse, readJson, upgradeHeaders } from "../../../worker/lib/http";
 import { nowLocal, todayLocal, utcIso } from "../../../worker/lib/time";
@@ -248,13 +249,13 @@ qualificationRoutes.get("/duties/qualified/:typeId", async (c) => {
 qualificationRoutes.get("/duties/qualified/:typeId/people", async (c) => {
   const actor = requireActor(c);
   if (!actor.isAdmin && !actor.coachTeamIds.length) throw forbidden();
-  const people = await all<{ id: number; name: string }>(
+  const people = await all<{ id: number; first_name: string; last_name: string | null }>(
     c.env.DB,
-    `SELECT p.id, ${SHORT_NAME_SQL("p")} AS name FROM skill_grants g JOIN persons p ON p.id = g.person_id AND p.is_former = 0
-      WHERE g.duty_type_id = ? ORDER BY 2`,
+    `SELECT p.id, p.first_name, p.last_name FROM skill_grants g JOIN persons p ON p.id = g.person_id AND p.is_former = 0
+      WHERE g.duty_type_id = ? ORDER BY p.first_name, p.last_name`,
     intParam(c, "typeId"),
   );
-  return c.json({ people: people.map((p) => ({ personId: p.id, name: p.name, childId: null, childName: null })) });
+  return c.json({ people: withNames(people).map((p) => ({ personId: p.id, name: p.name, childId: null, childName: null })) });
 });
 
 qualificationRoutes.get("/duties/qualified/:typeId/live", async (c) => {
