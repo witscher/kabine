@@ -52,7 +52,7 @@
   "Club  [context: administration group]": "Verein",
   "Data and technology": "Daten und Technik",
   "Legal notice or privacy policy missing": "Impressum oder Datenschutzerklärung fehlt",
-  "Your club is the provider of this app and must link both.": "Dein Verein ist Anbieter dieser App und muss beides verlinken.",
+  "Your club is the provider of this app and should link both.": "Dein Verein ist Anbieter dieser App und sollte beides verlinken.",
   "{teamsWithoutCoach, plural, one {# team without a coach} other {# teams without a coach}}": "{teamsWithoutCoach, plural, one {# Mannschaft ohne Trainer} other {# Mannschaften ohne Trainer}}",
   "{mainTeams, plural, one {# player without a main team} other {# players without a main team}}": "{mainTeams, plural, one {# Spieler ohne Stammmannschaft} other {# Spieler ohne Stammmannschaft}}",
   "They play in several teams; until then only admins look after their access.": "Sie spielen in mehreren Mannschaften. Bis dahin kümmern sich nur Admins um ihren Zugang.",

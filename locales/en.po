@@ -5709,6 +5709,10 @@ msgstr "{label} by push"
 msgid "Away game"
 msgstr "Away game"
 
+#: src/pages/admin-home.tsx
+msgid "Your club is the provider of this app and should link both."
+msgstr "Your club is the provider of this app and should link both."
+
 #: src/faq.tsx
 msgid "The app syncs it by itself on a coach's device, after each game and once a week. If a game was moved or cancelled at short notice, tap <0>Sync now</0> under <1>Team → Settings → Schedule</1>. Moved and cancelled games are then announced to the team and the coaches."
 msgstr "The app syncs it by itself on a coach's device, after each game and once a week. If a game was moved or cancelled at short notice, tap <0>Sync now</0> under <1>Team → Settings → Schedule</1>. Moved and cancelled games are then announced to the team and the coaches."
@@ -7399,10 +7403,6 @@ msgstr "Nothing recorded yet."
 #: src/pages/special.tsx
 msgid "Remove {label}"
 msgstr "Remove {label}"
-
-#: src/pages/admin-home.tsx
-msgid "Your club is the provider of this app and must link both."
-msgstr "Your club is the provider of this app and must link both."
 
 #: src/pages/setup-wizard.tsx
 msgid "Skip for now"

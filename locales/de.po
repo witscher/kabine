@@ -6383,6 +6383,11 @@ msgid "Away game"
 msgstr "Auswärtsspiel"
 
 # ai
+#: src/pages/admin-home.tsx
+msgid "Your club is the provider of this app and should link both."
+msgstr "Dein Verein ist Anbieter dieser App und sollte beides verlinken."
+
+# ai
 #: src/faq.tsx
 msgid "The app syncs it by itself on a coach's device, after each game and once a week. If a game was moved or cancelled at short notice, tap <0>Sync now</0> under <1>Team → Settings → Schedule</1>. Moved and cancelled games are then announced to the team and the coaches."
 msgstr "Die App gleicht ihn selbst ab, auf dem Gerät eines Trainers, nach jedem Spiel und einmal pro Woche. Wurde ein Spiel kurzfristig verlegt oder abgesagt, unter <1>Team → Einstellungen → Spielplan</1> auf <0>Jetzt abgleichen</0> tippen. Verlegte und abgesagte Spiele melden sich dann bei der Mannschaft und den Trainern."
@@ -8295,11 +8300,6 @@ msgstr "Noch nichts eingetragen."
 #: src/pages/special.tsx
 msgid "Remove {label}"
 msgstr "{label} entfernen"
-
-# ai
-#: src/pages/admin-home.tsx
-msgid "Your club is the provider of this app and must link both."
-msgstr "Dein Verein ist Anbieter dieser App und muss beides verlinken."
 
 # ai
 #: src/pages/setup-wizard.tsx
@@ -19526,3 +19526,4 @@ msgstr "Offen"
 #: worker/routes/events.ts
 msgid "In one time block the end is before the start."
 msgstr "Bei einem Zeitblock liegt das Ende vor dem Beginn."
+

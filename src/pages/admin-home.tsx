@@ -292,7 +292,7 @@ function Todo({ teamsWithoutCoach, overview }: { teamsWithoutCoach: number; over
     );
   }
   if (legalLinksMissing(club))
-    row("/verwaltung/verein", "alert", t`Legal notice or privacy policy missing`, t`Your club is the provider of this app and must link both.`, true);
+    row("/verwaltung/verein", "alert", t`Legal notice or privacy policy missing`, t`Your club is the provider of this app and should link both.`, true);
   if (teamsWithoutCoach)
     row("/verwaltung/mannschaften?ohne=trainer", "whistle", plural(teamsWithoutCoach, { one: "# team without a coach", other: "# teams without a coach" }));
   if (mainTeams)
