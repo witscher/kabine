@@ -80,7 +80,7 @@ Services of the core a module calls (also in `worker/module-api.ts`):
 | `homeTakeover` | stands in for the whole start page while something is going on right now that concerns the person (the tournament on its day), decided from the data of the worker hook `eventPage`; "To the events" leads to the list, with a card back on top |
 | `newSpecialEvent` | a switch at the top of the form for a new special event (in-house tournament), with its own fields; saved once the event exists |
 | `calendarOptions` | rows under *Profile → My events* (the personal calendar), saved by the module |
-| `eventSection` | a section on the event page |
+| `eventSection` | a section on the event page; with `eventSectionFirst` at the top, if the event is what the module made of it |
 | `gameLinks` | links of a fixture module for a game (live ticker, game report) on the "In progress" card, the event page and pages of modules (a `GameRef`) |
 | `teamStats` | a view of its own on a team's statistics page next to Training and Games (the helper duties show helpers per family) |
 | `myStats` | a card per person and team on "My statistics" (the helper duties show the family's duties) |

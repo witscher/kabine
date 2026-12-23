@@ -821,6 +821,11 @@ msgid "Discard season change?"
 msgstr "Saisonwechsel verwerfen?"
 
 # ai
+#: modules/tournament/worker/routes.ts
+msgid "The event has begun or is cancelled. A trial run is only possible before."
+msgstr "Der Termin hat begonnen oder ist abgesagt. Ein Probelauf geht nur vorher."
+
+# ai
 #: src/help-texts.ts
 #: src/pages/team.tsx
 msgid "Whole team at games"
@@ -2082,6 +2087,11 @@ msgstr "Trainer sehen oben in der Terminübersicht, was noch zu tun ist: ein Spi
 #: shared/types.ts
 msgid "Nominations, reminders before games and stand-in requests"
 msgstr "Nominierungen, Erinnerungen vor Spielen und Aushilfe-Anfragen"
+
+# ai
+#: modules/tournament/app/checkin.tsx
+msgid "Make the schedule"
+msgstr "Spielplan erstellen"
 
 # ai
 #: src/pages/event.tsx
@@ -3944,6 +3954,11 @@ msgstr "Spieler/in"
 msgid "Please reload once, then you can continue."
 msgstr "Bitte einmal neu laden, dann geht es weiter."
 
+# ai
+#: modules/tournament/app/pages.tsx
+msgid "The trial run is discarded, check-in opens for everyone and they get a message."
+msgstr "Der Probelauf wird verworfen, der Check-in öffnet für alle, und sie bekommen eine Nachricht."
+
 #: src/pages/admin.tsx
 msgid "{months} months ago"
 msgstr "vor {months} Monaten"
@@ -5026,6 +5041,11 @@ msgstr "Gründe von Absagen stehen beim jeweiligen Termin."
 #: worker/chat/room.ts
 msgid "You can only read in this chat."
 msgstr "Du kannst in diesem Chat nur lesen."
+
+# ai
+#: modules/tournament/app/pages.tsx
+msgid "Fields, times and scoring"
+msgstr "Spielfelder, Zeiten und Wertung"
 
 #: src/avatar.tsx
 msgid "Profile picture preview"
@@ -7282,6 +7302,13 @@ msgstr "Freischalten kannst du nur dich selbst oder eines deiner Kinder."
 #: src/session.tsx
 msgid "The passkey was not created because the dialog was cancelled. Please tap again."
 msgstr "Der Passkey wurde nicht angelegt, weil der Dialog abgebrochen wurde. Bitte tippe noch einmal."
+
+# ai
+#: modules/tournament/app/card.tsx
+#: modules/tournament/app/pages.tsx
+#: modules/tournament/app/pages.tsx
+msgid "Trial run"
+msgstr "Probelauf"
 
 #: modules/duties/app/stats.tsx
 #: modules/duties/app/stats.tsx
@@ -10561,6 +10588,7 @@ msgstr "Noch nichts."
 
 # ai
 #: modules/tournament/app/card.tsx
+#: modules/tournament/app/pages.tsx
 msgid "Change settings"
 msgstr "Einstellungen ändern"
 
@@ -11103,6 +11131,11 @@ msgid "The data names no league"
 msgstr "Die Daten nennen keine Liga"
 
 # ai
+#: modules/tournament/app/pages.tsx
+msgid "Start the tournament?"
+msgstr "Turnier starten?"
+
+# ai
 #: worker/routes/club.ts
 msgid "Please choose one of the periods."
 msgstr "Bitte einen der Zeiträume wählen."
@@ -11131,6 +11164,11 @@ msgstr "Ungültige Auswahl."
 #: src/special-attendance.tsx
 msgid "Registration per family: please say how many of your family are coming."
 msgstr "Anmeldung je Familie: Gebt bitte an, wie viele aus eurer Familie kommen."
+
+# ai
+#: modules/tournament/worker/routes.ts
+msgid "Everyone at once is only possible in a trial run."
+msgstr "Alle auf einmal geht nur im Probelauf."
 
 # ai
 #: modules/sms/app/settings.tsx
@@ -12326,6 +12364,11 @@ msgid "For special events, all members see who accepted or declined. Only the le
 msgstr "Bei Sonderterminen sehen alle Mitglieder, wer zu- oder abgesagt hat. Gründe sehen nur die Verantwortlichen."
 
 # ai
+#: modules/tournament/app/card.tsx
+msgid "Continue the trial run"
+msgstr "Probelauf fortsetzen"
+
+# ai
 #: src/list-import.tsx
 msgid "Take back"
 msgstr "Zurückholen"
@@ -12343,6 +12386,11 @@ msgstr "Die ersten beiden jeder Gruppe spielen das Halbfinale."
 #: src/pages/help.tsx
 msgid "Something does not work, is unclear or you have an idea? Write your feedback on the app to us here. A screenshot often helps to understand a problem quickly."
 msgstr "Etwas funktioniert nicht, ist unklar oder du hast eine Idee? Schreib uns hier deine Rückmeldung zur App. Ein Screenshot hilft oft, ein Problem schnell zu verstehen."
+
+# ai
+#: modules/tournament/worker/routes.ts
+msgid "The tournament has already started."
+msgstr "Das Turnier hat schon begonnen."
 
 # ai
 #: worker/routes/mail.ts
@@ -12516,6 +12564,11 @@ msgstr "Nach dem Termin tragen Trainer die Anwesenheit ein: anwesend, entschuldi
 #: modules/tournament/app/parts.tsx
 msgid "Leave the end empty if there is no hurry. Teams, format and length of the games are suggested once everyone has checked in."
 msgstr "Lass das Ende leer, wenn es keine Eile gibt. Teams, Turnierform und Spieldauer schlägt die App vor, sobald alle eingecheckt sind."
+
+# ai
+#: modules/tournament/worker/routes.ts
+msgid "The teams are drawn already."
+msgstr "Die Teams sind schon ausgelost."
 
 # ai
 #: src/pages/join.tsx
@@ -13169,6 +13222,11 @@ msgstr "Helfer gesucht · {team}"
 #: modules/duties/app/helpers.tsx
 msgid "To the list"
 msgstr "Zur Liste"
+
+# ai
+#: modules/tournament/app/checkin.tsx
+msgid "Tap a name to swap it with someone of the same age. On the day everyone then sees the teams and gets a message."
+msgstr "Tippe auf einen Namen, um ihn mit jemandem im gleichen Alter zu tauschen. Am Turniertag sehen danach alle die Teams und bekommen eine Nachricht."
 
 #: src/pages/group.tsx
 msgid "Members of {teamName}"
@@ -14209,6 +14267,11 @@ msgstr "{team} hat zur selben Zeit einen Termin ({clock})."
 msgctxt "league table"
 msgid "Pts."
 msgstr "Pkt."
+
+# ai
+#: modules/tournament/app/pages.tsx
+msgid "End the trial run"
+msgstr "Probelauf beenden"
 
 # ai
 #: src/pages/event.tsx
@@ -16791,6 +16854,11 @@ msgstr "Person dauerhaft löschen"
 msgid "Response: declined"
 msgstr "Rückmeldung: abgesagt"
 
+# ai
+#: modules/tournament/app/pages.tsx
+msgid "Only the organisers see this, and nobody gets a message. In the end everything is discarded except the settings."
+msgstr "Nur die Organisatoren sehen das, und niemand bekommt eine Nachricht. Am Ende wird alles verworfen, nur die Einstellungen bleiben."
+
 #: src/duty-manage.tsx
 msgid "No one signed up yet."
 msgstr "Noch niemand eingetragen."
@@ -17304,6 +17372,8 @@ msgstr "Bestellt {ordered}"
 
 # ai
 #: modules/tournament/app/card.tsx
+#: modules/tournament/app/pages.tsx
+#: modules/tournament/app/pages.tsx
 msgid "Start the tournament"
 msgstr "Turnier starten"
 
@@ -18219,6 +18289,11 @@ msgstr "Ein Spieler oder Elternteil kommt nicht mehr in die App."
 #: src/pages/fixture-sync.tsx
 msgid "Sync paused: {name} is switched off"
 msgstr "Abgleich pausiert: {name} ist ausgeschaltet"
+
+# ai
+#: modules/tournament/app/pages.tsx
+msgid "Check in everyone invited"
+msgstr "Alle Eingeladenen einchecken"
 
 #: src/pages/home.tsx
 msgid "Your reason: “{reason}”"
@@ -19234,6 +19309,11 @@ msgstr "Dieser Dienstplan ist leer, oder es gibt ihn nicht."
 #: src/calendar.tsx
 msgid "Copy link"
 msgstr "Link kopieren"
+
+# ai
+#: modules/tournament/app/card.tsx
+msgid "Until the event begins you can play it through: only the organisers see that, and nobody gets a message."
+msgstr "Bis der Termin beginnt, kannst du es durchspielen: Das sehen nur die Organisatoren, und niemand bekommt eine Nachricht."
 
 #: src/pages/games.tsx
 msgid "{foreign} games already belong to another team and were skipped."
@@ -20619,3 +20699,4 @@ msgstr "Offen"
 #: worker/routes/events.ts
 msgid "In one time block the end is before the start."
 msgstr "Bei einem Zeitblock liegt das Ende vor dem Beginn."
+

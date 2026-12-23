@@ -23,5 +23,5 @@ export default defineWorkerModule({
   personLeaves: (db, personId) => [stmt(db, "DELETE FROM tournament_entries WHERE person_id = ?", personId)],
   exportTables: ["tournaments", "tournament_entries"],
   // Events go with the season and take their tournaments along; this also covers special events that stay
-  seasonChange: (db) => [stmt(db, "DELETE FROM tournaments WHERE phase <> 'setup'")],
+  seasonChange: (db) => [stmt(db, "DELETE FROM tournaments WHERE phase <> 'setup' AND rehearsal = 0")],
 });

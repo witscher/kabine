@@ -41,6 +41,10 @@
   font-size: 17px;
 }
 
+.card.tour-trial {
+  border: 2px dashed var(--accent);
+}
+
 .tour-group {
   display: flex;
   flex-direction: column;

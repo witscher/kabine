@@ -11,7 +11,7 @@ import type { TournamentAtEvent } from "../types";
 import { pathOf, SetupSheet } from "./parts";
 
 export function TournamentCard({ event, data, reload }: { event: EventDetail; data: unknown; reload: () => void }) {
-  const { phase, canManage, today, winner } = data as TournamentAtEvent;
+  const { phase, canManage, rehearsal, today, winner } = data as TournamentAtEvent;
   const [open, setOpen] = useState(false);
   const { route } = useLocation();
   const changed = () => {
@@ -43,6 +43,7 @@ export function TournamentCard({ event, data, reload }: { event: EventDetail; da
             : today
               ? t`Everything is ready. With the start, check-in opens for everyone.`
               : t`Everything is ready. You start the tournament on the day of the event, then check-in opens.`}
+          {rehearsal ? ` ${t`Until the event begins you can play it through: only the organisers see that, and nobody gets a message.`}` : null}
         </p>
       ) : phase === "ended" ? (
         <p>{winner ? t`Winner: ${winner}` : t`The tournament is over.`}</p>
@@ -61,6 +62,19 @@ export function TournamentCard({ event, data, reload }: { event: EventDetail; da
           }}
         >
           <Trans>Start the tournament</Trans>
+        </Button>
+      ) : null}
+      {rehearsal ? (
+        <Button
+          variant="coach"
+          onClick={async () => {
+            if (rehearsal === "possible") await api.post(`${pathOf(event.id)}/rehearse`);
+            invalidate(pathOf(event.id));
+            invalidate("/events");
+            route(page);
+          }}
+        >
+          {rehearsal === "possible" ? t`Trial run` : t`Continue the trial run`}
         </Button>
       ) : null}
       {canManage && phase === "setup" ? (

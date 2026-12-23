@@ -34,6 +34,7 @@ interface Row {
   setup: string;
   plan: string | null;
   games: string | null;
+  rehearsal: number;
   version: number;
 }
 
@@ -42,6 +43,8 @@ export interface Tournament {
   setup: Setup;
   plan: TeamPlan | null;
   games: Game[] | null;
+  /** Plan, games and entries are only the organisers' try before the event */
+  rehearsal: boolean;
   version: number;
 }
 
@@ -50,11 +53,12 @@ const read = (r: Row): Tournament => ({
   setup: JSON.parse(r.setup) as Setup,
   plan: r.plan ? (JSON.parse(r.plan) as TeamPlan) : null,
   games: r.games ? (JSON.parse(r.games) as Game[]) : null,
+  rehearsal: r.rehearsal === 1,
   version: r.version,
 });
 
 export async function loadTournament(db: D1Database, eventId: number): Promise<Tournament | null> {
-  const row = await first<Row>(db, "SELECT event_id, phase, setup, plan, games, version FROM tournaments WHERE event_id = ?", eventId);
+  const row = await first<Row>(db, "SELECT event_id, phase, setup, plan, games, rehearsal, version FROM tournaments WHERE event_id = ?", eventId);
   return row && read(row);
 }
 
@@ -172,8 +176,15 @@ export const isToday = (event: EventRow, now = Date.now()): boolean => {
   return local >= `${date}T00:00` && local < `${addDays(date, 1)}T${OVER_AT}`;
 };
 
-/** Running as stored, but the event was cancelled or its night is over: ended. */
+/** The organisers can try the tournament out until the event begins; then only the real one counts. */
+export const mayRehearse = (event: EventRow, now = Date.now()): boolean => !event.cancelled_at && nowLocal(now) < event.starts_at.slice(0, 16);
+
+/**
+ * Running as stored, but the event was cancelled or its night is over: ended. A rehearsal is over when the event begins,
+ * as if there had been none.
+ */
 export function phaseNow(event: EventRow, tour: Tournament, now = Date.now()): Phase {
+  if (tour.rehearsal) return mayRehearse(event, now) ? tour.phase : "setup";
   const running = tour.phase === "checkin" || tour.phase === "games";
   return running && (event.cancelled_at || !isToday(event, now)) ? "ended" : tour.phase;
 }
@@ -193,12 +204,19 @@ export function defaultSetup(event: EventRow): Setup {
 /** Ids of guests among the names: below zero, so they never meet a person's. */
 const nameId = (e: EntryRow) => e.person_id ?? -e.id;
 
+/** The tournament as this person may know it: of a rehearsal others see nothing, and nobody once it is over. */
+export function seenBy(scope: Scope, tour: Tournament): Tournament {
+  return tour.rehearsal && (!scope.canManage || !mayRehearse(scope.event)) ? { ...tour, phase: "setup", plan: null, games: null } : tour;
+}
+
 export async function tournamentView(db: D1Database, actor: Actor, scope: Scope): Promise<TournamentView> {
   const { event, canManage, players } = scope;
-  const tour = await loadTournament(db, event.id);
+  const stored = await loadTournament(db, event.id);
+  const tour = stored && seenBy(scope, stored);
   if (!tour && !canManage) throw notFound(t`There is no tournament at this event.`);
   const [entries, classes, declined] = await Promise.all([
-    tour ? loadEntries(db, event.id) : [],
+    // Before the start there are none, except those of a rehearsal this person must not see
+    tour && tour.phase !== "setup" ? loadEntries(db, event.id) : [],
     ageClasses(db, actor.versions),
     // Who said no is for coaches and admins; an organiser without a team only sees who is not here
     tour && isCoachOfAny(actor, scope.teamIds) ? all<{ person_id: number }>(db, "SELECT person_id FROM responses WHERE event_id = ? AND status = 'no'", event.id) : [],
@@ -218,6 +236,7 @@ export async function tournamentView(db: D1Database, actor: Actor, scope: Scope)
     endsAt: event.ends_at,
     sport: ownClubSport(),
     phase,
+    rehearsal: !!tour?.rehearsal && phase !== "setup",
     today: isToday(event) && !event.cancelled_at,
     canManage,
     setup: tour?.setup ?? defaultSetup(event),
@@ -246,9 +265,15 @@ export interface Change {
   setup?: Setup;
   plan?: TeamPlan | null;
   games?: Game[] | null;
+  rehearsal?: boolean;
   /** Tournament teams by entry id */
   teams?: Map<number, number | null>;
+  /** Nobody is checked in any more */
+  clear?: boolean;
 }
+
+/** Away with everything that was only tried out. */
+export const FRESH = { plan: null, games: null, rehearsal: false, clear: true } as const;
 
 /**
  * Changes a tournament. Two devices at once: the second one finds another version, reads again and decides anew (at most
@@ -264,11 +289,12 @@ export async function change(env: Env, eventId: number, decide: (tour: Tournamen
     const statements = [
       stmt(
         env.DB,
-        "UPDATE tournaments SET phase = ?, setup = ?, plan = ?, games = ?, version = version + 1 WHERE event_id = ? AND version = ?",
+        "UPDATE tournaments SET phase = ?, setup = ?, plan = ?, games = ?, rehearsal = ?, version = version + 1 WHERE event_id = ? AND version = ?",
         after.phase,
         JSON.stringify(after.setup),
         json(after.plan),
         json(after.games),
+        after.rehearsal ? 1 : 0,
         eventId,
         tour.version,
       ),
@@ -285,6 +311,7 @@ export async function change(env: Env, eventId: number, decide: (tour: Tournamen
         ),
       );
     }
+    if (next.clear) statements.push(stmt(env.DB, "DELETE FROM tournament_entries WHERE event_id = ? AND changes() = 1", eventId));
     const [res] = await env.DB.batch(statements);
     if (res!.meta.changes) return after;
   }
@@ -352,14 +379,14 @@ export const random = (): number => crypto.getRandomValues(new Uint32Array(1))[0
 
 /**
  * The running tournament that concerns this person, for home: who may play (or a child) and has not declined, or who
- * runs it. Without a running tournament one read of a nearly always empty index.
+ * runs it. A rehearsal never stands there. Without a running tournament one read of a nearly always empty index.
  */
 export async function runningFor(db: D1Database, actor: Actor, now = Date.now()): Promise<RunningTournament | null> {
   const today = todayLocal(now);
   const rows = await all<{ event_id: number; phase: Phase }>(
     db,
     `SELECT t.event_id, t.phase FROM tournaments t CROSS JOIN events e ON e.id = t.event_id
-      WHERE t.phase IN ('checkin', 'games') AND e.cancelled_at IS NULL AND e.starts_at >= ? AND e.starts_at < ? ORDER BY e.starts_at`,
+      WHERE t.phase IN ('checkin', 'games') AND t.rehearsal = 0 AND e.cancelled_at IS NULL AND e.starts_at >= ? AND e.starts_at < ? ORDER BY e.starts_at`,
     `${addDays(today, -1)}T00:00`,
     `${addDays(today, 1)}T00:00`,
   );
@@ -390,7 +417,12 @@ export async function atEvent(db: D1Database, actor: Actor, event: EventRow, tea
   if (!tour && (!canManage || event.cancelled_at || event.starts_at.slice(0, 10) < todayLocal())) return null;
   const { plan, games } = tour ?? {};
   const [winner] = plan && games && tour ? podium(plan.format, games, allTables(plan.format, plan.names.length, games, tour.setup.rules, plan.lots)) : [];
-  return { phase: tour && phaseNow(event, tour), canManage, today: isToday(event) && !event.cancelled_at, winner: winner != null ? plan!.names[winner]! : null };
+  const today = isToday(event) && !event.cancelled_at;
+  if (tour && (tour.rehearsal || tour.phase === "setup")) {
+    const rehearsal = !canManage || !mayRehearse(event) ? null : tour.rehearsal ? "running" : "possible";
+    return { phase: "setup", canManage, rehearsal, today, winner: null };
+  }
+  return { phase: tour && phaseNow(event, tour), canManage, rehearsal: null, today, winner: winner != null ? plan!.names[winner]! : null };
 }
 
 /** Hourly: names, check-ins and teams of tournaments a week ago; the results stay with the event. */

@@ -144,10 +144,10 @@ export function EventPage({ id }: { id: string }) {
       </section>
     ) : null;
   const leaders = <Leaders event={event} onAbsence={() => setAbsenceOpen(true)} onChanged={reload} />;
-  const moduleSections = modules.map((m) => {
+  const sectionsOf = (atTop: boolean) => modules.map((m) => {
     const Section = m.eventSection;
     const data = event.modules[m.manifest.id];
-    return Section && data != null ? <Section key={m.manifest.id} event={event} data={data} reload={reload} /> : null;
+    return Section && data != null && (m.eventSectionFirst?.(data) ?? false) === atTop ? <Section key={m.manifest.id} event={event} data={data} reload={reload} /> : null;
   });
 
   return (
@@ -198,6 +198,7 @@ export function EventPage({ id }: { id: string }) {
 
         {canRestore ? <RestoreButton event={event} onChanged={reload} /> : null}
         <AttendanceModeNotice event={event} />
+        {sectionsOf(true)}
         {coach ? (
           <>
             {preparing ? <GamePreparation event={event} onChanged={reload} /> : gameInfo}
@@ -209,7 +210,7 @@ export function EventPage({ id }: { id: string }) {
             {preparing ? gameInfo : null}
             {standings}
             {leaders}
-            {moduleSections}
+            {sectionsOf(false)}
             <CoachDetails event={event} onChanged={reload} />
           </>
         ) : (
@@ -221,7 +222,7 @@ export function EventPage({ id }: { id: string }) {
             {family}
             {own}
             {leaders}
-            {moduleSections}
+            {sectionsOf(false)}
             {event.counts && !event.participants ? <TeamCounts counts={event.counts} /> : null}
             {event.families ? <FamilyOverviewCard families={event.families} respondBy={event.respondBy} /> : null}
             {event.optionalYes ? <OptionalYesCard event={event} /> : null}

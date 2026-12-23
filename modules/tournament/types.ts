@@ -46,6 +46,8 @@ export interface TournamentView {
   sport: string;
   /** null: no tournament set up yet (only organisers get this) */
   phase: Phase | null;
+  /** Only the organisers' try before the event: nobody else gets any of it, and it is thrown away */
+  rehearsal: boolean;
   /** The event is today: it can be started or taken up again */
   today: boolean;
   canManage: boolean;
@@ -70,8 +72,11 @@ export interface RunningTournament {
 
 /** Data on the event page (hook eventDetail). */
 export interface TournamentAtEvent {
+  /** During a rehearsal "setup", also for organisers */
   phase: Phase | null;
   canManage: boolean;
+  /** Organisers before the event: they can try it out, or are doing so */
+  rehearsal: "possible" | "running" | null;
   today: boolean;
   winner: string | null;
 }

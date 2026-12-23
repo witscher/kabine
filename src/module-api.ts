@@ -152,6 +152,8 @@ export interface AppModule {
   };
   /** A section on the event page, from `event.modules[<id>]` (worker hook eventDetail). */
   eventSection?: ComponentType<{ event: EventDetail; data: unknown; reload: () => void }>;
+  /** The section goes to the top: the event is what the module made of it (a tournament). Otherwise near the end. */
+  eventSectionFirst?: (data: unknown) => boolean;
   /**
    * A view of its own on a team's statistics page (coaches and admins), next to Training and Games, e.g. helper
    * duties per family. `shown` decides from the core figures whether the team has it.

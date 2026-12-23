@@ -4,6 +4,7 @@ Ein vereinsinternes Turnier bei einem Sondertermin, zum Beispiel das Weihnachtst
 
 - **Für wen:** Spielerinnen und Spieler der eingeladenen Mannschaften, ihre Eltern und die Organisatoren: Trainer dieser Mannschaften, Admins und wer den Termin angelegt hat oder dort als Organisator eingetragen ist.
 - **Turnierformen:** jeder gegen jeden (einmal, mit Rückspiel oder mit Finale), zwei Gruppen mit Finale, mit Spielen um jeden Platz oder mit Halbfinale, vier Gruppen mit Halbfinale. 2 bis 16 Teams auf bis zu 6 Feldern. Anzahl der Teams und Spieldauer lassen sich anpassen.
+- **Probelauf:** Bis der Termin beginnt, können die Organisatoren das ganze Turnier durchspielen: Leute einchecken (auch alle auf einmal), auslosen, Ergebnisse eintragen. Niemand sonst sieht etwas davon, und niemand bekommt eine Nachricht. Ab dem Beginn des Termins gilt nichts davon mehr; gelöscht wird es, wenn der Probelauf endet oder das Turnier startet. Nur die Einstellungen bleiben.
 - **Wertung:** Punkte für Sieg, Unentschieden und Niederlage, zuerst Tordifferenz oder direkter Vergleich und auf Wunsch eine Grenze für hohe Siege. Pro Turnier einstellbar, auch noch während es läuft.
 - **Teams:** ausgelost, Altersklassen sowie Mädchen und Jungen (aus weiblichen und männlichen Mannschaften) gleichmäßig verteilt. Die Organisatoren sehen zuerst einen Entwurf, können tauschen und den Teams Namen geben. Wer später kommt, landet in einem der kleinsten Teams.
 - **Gäste:** Organisatoren tragen Leute, die nicht in der App sind, mit dem Vornamen ein.

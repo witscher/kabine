@@ -106,6 +106,48 @@ test("Beim Anlegen eines Sondertermins genügt ein Haken", async () => {
   await expect(sheet.getByRole("group", { name: "Spielfelder" })).toContainText("2");
   await expect(sheet.getByLabel("Erstes Spiel")).toHaveValue("14:30");
   await expect(sheet.getByLabel("Feld frei bis")).toHaveValue("18:00");
+  await sheet.getByRole("button", { name: "Schließen" }).click();
+});
+
+test("Probelauf vor dem Termin: Trainer spielt alles durch, die Mutter merkt nichts davon", async () => {
+  const { page } = coach;
+  const url = page.url();
+  const card = page.getByRole("region", { name: "Turnier" });
+  // At the top, before the responses
+  await expect(page.locator(".content section").first()).toHaveAttribute("aria-label", "Turnier");
+  await shot(page, "0-trial-card");
+  await card.getByRole("button", { name: "Probelauf" }).click();
+  await expect(page).toHaveURL(/\/turnier\/\d+$/);
+  const banner = page.getByRole("region", { name: "Probelauf" });
+  await expect(banner).toContainText("niemand bekommt eine Nachricht");
+  await page.getByRole("button", { name: "Alle Eingeladenen einchecken" }).click();
+  await expect(page.getByText(`Check-in ist offen · ${KIDS.length} Leute sind da`)).toBeVisible();
+  await shot(page, "0-trial-checkin");
+  // Fields and times can still be tried out
+  await page.getByRole("button", { name: "Turnier verwalten" }).click();
+  await page.getByRole("button", { name: /^Einstellungen ändern/ }).click();
+  const setup = page.getByRole("dialog", { name: "Turnier einrichten" });
+  await setup.getByRole("group", { name: "Spielfelder" }).getByRole("button", { name: "Mehr" }).click();
+  await setup.getByRole("button", { name: "Speichern" }).click();
+  await expect(setup).toHaveCount(0);
+  await page.getByRole("button", { name: "Teams auslosen" }).click();
+  await page.getByRole("dialog", { name: "Teams auslosen" }).getByRole("button", { name: "Teams auslosen" }).click();
+  await page.getByRole("button", { name: "Spielplan erstellen" }).click();
+  await expect(page.getByRole("group", { name: "Ansicht" })).toBeVisible();
+  await expect(banner).toBeVisible();
+  await shot(page, "0-trial-games");
+
+  // For the mother it has not started, and home shows her the events
+  await mother.page.goto("/");
+  await expect(mother.page.getByRole("heading", { name: "Hallo Maren" })).toBeVisible();
+  await mother.page.goto(new URL(page.url()).pathname);
+  await expect(mother.page.getByText("Das Turnier hat noch nicht begonnen")).toBeVisible();
+
+  await banner.getByRole("button", { name: "Probelauf beenden" }).click();
+  await expect(page).toHaveURL(url);
+  await expect(card.getByRole("button", { name: "Probelauf", exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Einstellungen ändern" }).click();
+  await expect(page.getByRole("dialog", { name: "Turnier einrichten" }).getByRole("group", { name: "Spielfelder" })).toContainText("3");
 });
 
 test("Turnier einrichten und starten: drei Angaben genügen", async () => {

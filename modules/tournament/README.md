@@ -4,6 +4,7 @@ An in-house tournament at a special event, such as the Christmas tournament of a
 
 - **For whom:** players of the invited teams, their parents, and the organisers: coaches of these teams, admins, whoever created the event or is named as its organiser.
 - **Formats:** everyone against everyone (once, twice or with a final), two groups with a final, with games for every place or with semi-finals, four groups with semi-finals. 2 to 16 teams on up to 6 fields. The organiser can change the number of teams and the length of the games.
+- **Trial run:** until the event begins the organisers can play the whole tournament through: check people in (also everyone at once), draw teams, enter results. Nobody else sees any of it and nobody gets a message. Once the event begins none of it counts any more; it is deleted when the trial run ends or the tournament starts. Only the settings stay.
 - **Scoring:** points for win, draw and loss, goal difference or direct comparison first, and an optional limit for high wins. Set per tournament, also changeable while it runs.
 - **Teams:** drawn at random, with ages and (from girls' and boys' teams) girls and boys spread evenly. Organisers see the draft first, can swap people and name the teams. Whoever comes late joins one of the smallest teams.
 - **Guests:** organisers add people who are not in the app, by first name.

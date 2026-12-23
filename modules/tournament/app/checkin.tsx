@@ -272,10 +272,12 @@ export function Draft({ view, act, onRedraw }: { view: TournamentView; act: Act;
       <section class="card card-pad stack-sm" aria-label={t`Draft`}>
         <h2 class="section-title tour-title">{formatName(plan.format)}</h2>
         <p class="small muted">
-          <Trans>Only the organisers see this. Tap a name to swap it with someone of the same age.</Trans>
+          {view.rehearsal
+            ? t`Tap a name to swap it with someone of the same age. On the day everyone then sees the teams and gets a message.`
+            : t`Only the organisers see this. Tap a name to swap it with someone of the same age.`}
         </p>
         <Button variant="primary" block icon="check" onClick={() => act(api.post(`${path}/confirm`))}>
-          <Trans>Show everyone, make the schedule</Trans>
+          {view.rehearsal ? t`Make the schedule` : t`Show everyone, make the schedule`}
         </Button>
         <div class="btn-row">
           <Button onClick={() => act(api.post(`${path}/draw`, { format: plan.format, teams: plan.names.length, minutes: plan.minutes }))}>

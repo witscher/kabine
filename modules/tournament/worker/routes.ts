@@ -4,9 +4,10 @@ import { t } from "@lingui/core/macro";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { type AppEnv, intParam, requireActor } from "../../../worker/app";
+import { isCoachOfAny } from "../../../worker/auth/actor";
 import { notifyPersons } from "../../../worker/domain/notify";
 import { liveHubStub } from "../../../worker/duties/hub";
-import { all, run } from "../../../worker/lib/db";
+import { all, list, run } from "../../../worker/lib/db";
 import { badRequest, conflict, forbidden, lineText, notFound, parse, readJson, upgradeHeaders } from "../../../worker/lib/http";
 import { isTime, nowLocal } from "../../../worker/lib/time";
 import { drawTeams, shuffled, swapPartner, teamForLatecomer } from "../shared/draw";
@@ -18,14 +19,17 @@ import {
   change,
   channel,
   entrants,
+  FRESH,
   isToday,
   loadEntries,
   loadTournament,
+  mayRehearse,
   ownPlayers,
   phaseNow,
   random,
   requireManage,
   requireScope,
+  seenBy,
   type Scope,
   tellAll,
   tellTeams,
@@ -39,6 +43,9 @@ type Ctx = Context<AppEnv>;
 const NOT_RUNNING = () => conflict(t`The tournament is not running.`, "not_running");
 const LATER_GAME = () => conflict(t`Then other teams would play in a later game that already has a result. Delete that result first.`, "later_game");
 const NO_TEAMS = () => conflict(t`No teams have been drawn yet.`, "no_teams");
+
+const declinedAt = async (db: D1Database, eventId: number) =>
+  new Set((await all<{ person_id: number }>(db, "SELECT person_id FROM responses WHERE event_id = ? AND status = 'no'", eventId)).map((r) => r.person_id));
 
 async function open(c: Ctx) {
   const actor = requireActor(c);
@@ -89,7 +96,10 @@ routes.put("/tournament/:id/setup", async (c) => {
   const created = await run(c.env.DB, "INSERT OR IGNORE INTO tournaments (event_id, setup) VALUES (?, ?)", scope.event.id, JSON.stringify(setup));
   // Once there is a schedule only the scoring still changes; fields and times are in it
   if (!created.meta.changes) {
-    await change(c.env, scope.event.id, ({ setup: before, plan, games }) => {
+    await change(c.env, scope.event.id, (tour) => {
+      const { setup: before, plan, games } = tour;
+      // A rehearsal that is over has no say any more
+      if (tour.rehearsal && phaseNow(scope.event, tour) === "setup") return { ...FRESH, phase: "setup", setup };
       if (!plan || !games) return { setup };
       const tables = (rules: Rules) => allTables(plan.format, plan.names.length, games, rules, plan.lots);
       if (laterGameChanged(games, games, tables(before.rules), tables(setup.rules))) throw LATER_GAME();
@@ -105,12 +115,13 @@ routes.post("/tournament/:id/start", async (c) => {
   if (!isToday(scope.event)) throw conflict(t`The tournament can be started on the day of the event.`, "not_today");
   let first = false;
   await change(c.env, scope.event.id, (tour) => {
-    first = tour.phase === "setup";
+    first = tour.phase === "setup" || tour.rehearsal;
+    if (tour.rehearsal) return { ...FRESH, phase: "checkin" };
     return tour.phase === "ended" ? { phase: tour.games ? "games" : "checkin" } : first ? { phase: "checkin" } : {};
   });
   if (first) {
     const { event, teamIds } = scope;
-    const declined = new Set((await all<{ person_id: number }>(c.env.DB, "SELECT person_id FROM responses WHERE event_id = ? AND status = 'no'", event.id)).map((r) => r.person_id));
+    const declined = await declinedAt(c.env.DB, event.id);
     const title = event.title ?? "";
     c.executionCtx.waitUntil(
       notifyPersons(
@@ -125,9 +136,22 @@ routes.post("/tournament/:id/start", async (c) => {
   return done(c, scope);
 });
 
+/** Before the event the organisers play it through: the same steps, but nobody else sees or hears of it. */
+routes.post("/tournament/:id/rehearse", async (c) => {
+  const { scope } = await openAsManager(c);
+  if (!mayRehearse(scope.event)) throw conflict(t`The event has begun or is cancelled. A trial run is only possible before.`, "too_late");
+  await change(c.env, scope.event.id, (tour) => {
+    if (tour.rehearsal) return {};
+    if (tour.phase !== "setup") throw conflict(t`The tournament has already started.`, "started");
+    return { ...FRESH, phase: "checkin", rehearsal: true };
+  });
+  return done(c, scope);
+});
+
+/** The end; of a rehearsal nothing stays but the settings. */
 routes.post("/tournament/:id/end", async (c) => {
   const { scope } = await openAsManager(c);
-  await change(c.env, scope.event.id, () => ({ phase: "ended" }));
+  await change(c.env, scope.event.id, (tour) => (tour.rehearsal ? { ...FRESH, phase: "setup" } : { phase: "ended" }));
   return done(c, scope);
 });
 
@@ -164,7 +188,7 @@ async function joinTeam(c: Ctx, scope: Scope, entryId: number): Promise<void> {
 
 async function requireRunning(c: Ctx, scope: Scope): Promise<Tournament> {
   const tour = await loadTournament(c.env.DB, scope.event.id);
-  if (!tour || !isRunning(scope, tour)) throw NOT_RUNNING();
+  if (!tour || !isRunning(scope, seenBy(scope, tour))) throw NOT_RUNNING();
   return tour;
 }
 
@@ -182,6 +206,25 @@ routes.post("/tournament/:id/entries", async (c) => {
     actor.personId,
   );
   if (res.meta.changes) await joinTeam(c, scope, res.meta.last_row_id);
+  return done(c, scope);
+});
+
+/** Rehearsal only: everyone invited at once, so there is something to draw. Without those who declined, for whoever may know that. */
+routes.post("/tournament/:id/entries/all", async (c) => {
+  const { actor, scope } = await openAsManager(c);
+  const declined = isCoachOfAny(actor, scope.teamIds) ? await declinedAt(c.env.DB, scope.event.id) : new Set<number>();
+  const tour = await requireRunning(c, scope);
+  if (!tour.rehearsal) throw conflict(t`Everyone at once is only possible in a trial run.`, "no_rehearsal");
+  if (tour.plan) throw conflict(t`The teams are drawn already.`, "teams_drawn");
+  // Asked again in the statement: the tournament may really start at this moment
+  await run(
+    c.env.DB,
+    `INSERT OR IGNORE INTO tournament_entries (event_id, person_id, added_by)
+     SELECT t.event_id, j.value, ?1 FROM tournaments t, json_each(?2) j WHERE t.event_id = ?3 AND t.rehearsal = 1`,
+    actor.personId,
+    list([...scope.players.keys()].filter((p) => !declined.has(p))),
+    scope.event.id,
+  );
   return done(c, scope);
 });
 
@@ -208,12 +251,14 @@ routes.post("/tournament/:id/guests", async (c) => {
 
 routes.delete("/tournament/:id/entries/:entryId", async (c) => {
   const { actor, scope } = await open(c);
+  // First of all, so nobody learns from the answer who is in a rehearsal
+  const running = scope.canManage ? null : await requireRunning(c, scope);
   const entry = (await loadEntries(c.env.DB, scope.event.id)).find((e) => e.id === intParam(c, "entryId"));
   if (!entry) return done(c, scope);
-  if (!scope.canManage) {
+  if (running) {
     if (entry.person_id == null || !ownPlayers(actor, scope).includes(entry.person_id)) throw forbidden(t`You can only act for yourself or your children.`);
     // A drawn team would lose somebody without the organisers knowing
-    if ((await requireRunning(c, scope)).plan) throw conflict(t`The teams are being drawn. Please tell an organiser.`, "teams_drawn");
+    if (running.plan) throw conflict(t`The teams are being drawn. Please tell an organiser.`, "teams_drawn");
   }
   await run(c.env.DB, "DELETE FROM tournament_entries WHERE id = ?", entry.id);
   return done(c, scope);
@@ -302,7 +347,7 @@ routes.post("/tournament/:id/confirm", async (c) => {
     const { games } = planGames(tour.plan.format, tour.plan.names.length, tour.setup.fields);
     return { phase: "games", games: games.map((g): Game => ({ ...g, startsAt: plusMinutes(start, g.slot * length), score: null })), ...(teams.size ? { teams } : {}) };
   });
-  if (first) c.executionCtx.waitUntil(tellTeams(c.env, scope, confirmed, [actor.accountId]));
+  if (first && !confirmed.rehearsal) c.executionCtx.waitUntil(tellTeams(c.env, scope, confirmed, [actor.accountId]));
   return done(c, scope);
 });
 

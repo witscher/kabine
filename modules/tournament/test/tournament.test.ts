@@ -69,6 +69,87 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("Trial run", () => {
+  beforeEach(async () => {
+    id = await special(3);
+    pushes = [];
+    await call("/setup", setup, coachCookie, "PUT");
+  });
+
+  it("organisers play it through before the event; nobody else sees or hears anything", async () => {
+    await exec("INSERT INTO responses (event_id, person_id, status, responded_at) VALUES (?, ?, 'no', '2026-01-01')", id, kids[1]);
+    expect((await call("/rehearse", {}, monaCookie)).status).toBe(403);
+    expect((await call("/rehearse", {})).body).toMatchObject({ phase: "checkin", rehearsal: true, entries: [] });
+    expect((await call("/entries/all", {}, monaCookie)).status).toBe(403);
+    // Everyone but Ida, who declined
+    const all = (await call("/entries/all", {})).body;
+    expect(all.entries).toHaveLength(7);
+    expect(all.missing).toMatchObject([{ personId: kids[1], declined: true }]);
+    await call("/draw", { format: "league", teams: 3, minutes: 10 });
+    expect((await call("/entries/all", {})).body.error?.code).toBe("teams_drawn");
+    const view = (await call("/confirm", {})).body;
+    expect(view).toMatchObject({ phase: "games", rehearsal: true });
+    expect(view.games![0]!.startsAt).toBe(`${addDays(todayLocal(), 3)}T00:05`);
+    expect((await call(`/games/${view.games![0]!.no}`, { score: [3, 1] }, coachCookie, "PUT")).body.games![0]!.score).toEqual([3, 1]);
+
+    // A mother: not started, as before
+    expect((await call("", undefined, monaCookie)).body).toMatchObject({ phase: "setup", rehearsal: false, plan: null, games: null, entries: [], missing: null, mine: [{ entryId: null }] });
+    expect((await call("/entries", { personId: kids[0] }, monaCookie)).body.error?.code).toBe("not_running");
+    const kim = view.entries.find((e) => e.name.startsWith("Kim"))!;
+    expect((await call(`/entries/${kim.id}`, undefined, monaCookie, "DELETE")).body.error?.code).toBe("not_running");
+    const card = async (cookie: string) => (await api<{ modules: Record<string, unknown> }>(`/events/${id}`, { cookie })).body.modules.tournament;
+    expect(await card(monaCookie)).toMatchObject({ phase: "setup", rehearsal: null, winner: null });
+    expect(await card(coachCookie)).toMatchObject({ phase: "setup", rehearsal: "running", winner: null });
+    expect(pushes).toHaveLength(0);
+
+    // The end: only the settings stay, and it can begin anew
+    expect((await call("/end", {})).body).toMatchObject({ phase: "setup", rehearsal: false, setup, plan: null, games: null, entries: [] });
+    expect(await rows("SELECT * FROM tournament_entries")).toHaveLength(0);
+    expect(await card(coachCookie)).toMatchObject({ rehearsal: "possible" });
+  });
+
+  it("on the day the real start begins empty and tells everyone; home never shows a trial run", async () => {
+    await call("/rehearse", {});
+    await call("/entries/all", {});
+    await call("/draw", { format: "league", teams: 3, minutes: 10 });
+    await call("/confirm", {});
+    expect((await call("/start", {})).body.error?.code).toBe("not_today");
+    await exec("UPDATE events SET starts_at = ?, ends_at = NULL WHERE id = ?", `${todayLocal()}T23:59`, id);
+    const home = async (cookie: string) => (await api<{ modules: Record<string, unknown> }>("/events?limit=10&teams=all", { cookie })).body.modules?.tournament ?? null;
+    expect(await home(coachCookie)).toBeNull();
+    expect((await call("/start", {})).body).toMatchObject({ phase: "checkin", rehearsal: false, plan: null, games: null, entries: [] });
+    await vi.waitFor(() => expect(pushes).toHaveLength(1));
+    expect(await home(monaCookie)).toMatchObject({ eventId: id });
+    // Now it is real
+    expect((await call("/entries/all", {})).body.error?.code).toBe("no_rehearsal");
+    expect((await call("/rehearse", {})).body.error?.code).toBe("started");
+  });
+
+  it("is over when the event begins: as if there had been none", async () => {
+    await call("/rehearse", {});
+    await call("/entries/all", {});
+    await call("/draw", { format: "league", teams: 3, minutes: 10 });
+    await call("/confirm", {});
+    await exec("UPDATE events SET starts_at = ? WHERE id = ?", `${todayLocal()}T00:00`, id);
+    expect((await call("")).body).toMatchObject({ phase: "setup", rehearsal: false, plan: null, games: null, entries: [] });
+    expect((await call("/entries", { personId: kids[0] })).body.error?.code).toBe("not_running");
+    // Fields can be set again, although the trial run had a schedule
+    expect((await call("/setup", { ...setup, fields: 3 }, coachCookie, "PUT")).body).toMatchObject({ phase: "setup", setup: { fields: 3 } });
+    expect((await call("/rehearse", {})).body.error?.code).toBe("too_late");
+    expect((await call("/start", {})).body).toMatchObject({ phase: "checkin", rehearsal: false, entries: [] });
+  });
+
+  it("an organiser without a team does not learn from it who declined", async () => {
+    const orga = await person("Olga", { lastName: "Orga" });
+    await member(orga, await team("mC", "mC", { gender: "m" }));
+    await exec("INSERT INTO event_organizers (event_id, person_id) VALUES (?, ?)", id, orga);
+    await exec("INSERT INTO responses (event_id, person_id, status, responded_at) VALUES (?, ?, 'no', '2026-01-01')", id, kids[1]);
+    const cookie = await loginAs(orga);
+    await call("/rehearse", {}, cookie);
+    expect((await call("/entries/all", {}, cookie)).body.entries).toHaveLength(8);
+  });
+});
+
 describe("Set up and start", () => {
   it("off: nothing answers; on: organisers set it up, others see nothing before", async () => {
     await saveClub(env.DB, { modules: { ...DEFAULT_MODULES, tournament: false } });
@@ -320,5 +401,13 @@ describe("Upgrade", () => {
     await exec("INSERT INTO tournaments (event_id, setup) VALUES (?, '{}')", event.id);
     expect(await one("SELECT phase, version FROM tournaments")).toEqual({ phase: "setup", version: 1 });
     await expect(exec("INSERT INTO tournament_entries (event_id) VALUES (?)", event.id)).rejects.toThrow();
+  });
+
+  it("a tournament from before the trial run is none", async () => {
+    await upgradeFrom("202612261100_tournament_rehearsal.sql");
+    await exec("INSERT INTO events (kind, title, starts_at) VALUES ('special', 'Sommerfest', '2026-07-01T15:00')");
+    await exec("INSERT INTO tournaments (event_id, phase, setup) SELECT id, 'games', '{}' FROM events");
+    await migrateRest();
+    expect(await one("SELECT phase, rehearsal FROM tournaments")).toEqual({ phase: "games", rehearsal: 0 });
   });
 });

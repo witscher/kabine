@@ -2,6 +2,7 @@
 // from check-in to the winner. Changes of others arrive over the live channel.
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
+import { useLocation } from "preact-iso";
 import { useState } from "preact/hooks";
 import { api, errorMessage } from "../../../src/api";
 import { Icon } from "../../../src/icons";
@@ -26,7 +27,7 @@ export function TournamentHome({ data, toEvents }: { data: unknown; toEvents: ()
 }
 
 type Tab = "games" | "table" | "teams";
-type Open = "people" | "draw" | "menu" | "rules" | "shift" | null;
+type Open = "people" | "draw" | "menu" | "rules" | "setup" | "shift" | null;
 
 function Tournament({ eventId, toEvents }: { eventId: number; toEvents?: () => void }) {
   const { data: view, error, reload, mutate } = useQuery<TournamentView>(pathOf(eventId), { refreshMs: 2_000 });
@@ -92,6 +93,8 @@ function Tournament({ eventId, toEvents }: { eventId: number; toEvents?: () => v
         {error && !view ? <ErrorBox error={error} onRetry={reload} /> : null}
         {!view && !error ? <Spinner /> : null}
 
+        {view?.rehearsal ? <TrialRun view={view} act={quiet} /> : null}
+
         {view && (view.phase === null || view.phase === "setup") ? (
           <Empty title={t`The tournament has not started yet`} icon="clock">
             {canManage ? (
@@ -108,6 +111,11 @@ function Tournament({ eventId, toEvents }: { eventId: number; toEvents?: () => v
           <>
             <OwnCheckIn view={view} act={quiet} />
             {canManage && view.plan ? <Draft view={view} act={quiet} onRedraw={() => setOpen("draw")} /> : null}
+            {view.rehearsal && !view.plan && view.missing?.some((m) => !m.declined) ? (
+              <Button block onClick={() => quiet(api.post(`${pathOf(eventId)}/entries/all`))}>
+                <Trans>Check in everyone invited</Trans>
+              </Button>
+            ) : null}
             {canManage && !view.plan ? (
               <div class="btn-row">
                 <Button icon="plus" onClick={() => setOpen("people")}>
@@ -160,9 +168,53 @@ function Tournament({ eventId, toEvents }: { eventId: number; toEvents?: () => v
       {view && open === "people" ? <AddPeopleSheet view={view} act={quiet} onClose={() => setOpen(null)} /> : null}
       {view && open === "draw" ? <DrawSheet view={view} act={act} onClose={() => setOpen(null)} /> : null}
       {view && open === "rules" ? <SetupSheet eventId={eventId} only="rules" onClose={() => setOpen(null)} onSaved={mutate} /> : null}
+      {view && open === "setup" ? <SetupSheet eventId={eventId} onClose={() => setOpen(null)} onSaved={mutate} /> : null}
       {view && open === "shift" ? <ShiftSheet view={view} act={act} onClose={() => setOpen(null)} /> : null}
       {view && open === "menu" ? <Menu view={view} act={quiet} go={setOpen} /> : null}
     </main>
+  );
+}
+
+/** Always in sight during a trial run, so nobody takes it for the real thing. */
+function TrialRun({ view, act }: { view: TournamentView; act: Act }) {
+  const { route } = useLocation();
+  const path = pathOf(view.eventId);
+  return (
+    <section class="card card-pad stack-sm tour-trial" aria-label={t`Trial run`}>
+      <strong>
+        <Trans>Trial run</Trans>
+      </strong>
+      <p class="small">
+        <Trans>Only the organisers see this, and nobody gets a message. In the end everything is discarded except the settings.</Trans>
+      </p>
+      <div class="btn-row">
+        <Button
+          size="sm"
+          onClick={async () => {
+            await act(api.post(`${path}/end`));
+            route(`/termine/${view.eventId}`, true);
+          }}
+        >
+          <Trans>End the trial run</Trans>
+        </Button>
+        {view.today ? (
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={async () => {
+              const ok = await confirmDialog({
+                title: t`Start the tournament?`,
+                message: t`The trial run is discarded, check-in opens for everyone and they get a message.`,
+                confirmLabel: t`Start the tournament`,
+              });
+              if (ok) await act(api.post(`${path}/start`));
+            }}
+          >
+            <Trans>Start the tournament</Trans>
+          </Button>
+        ) : null}
+      </div>
+    </section>
   );
 }
 
@@ -189,17 +241,20 @@ function Menu({ view, act, go }: { view: TournamentView; act: Act; go: (o: Open)
     <Sheet open onClose={() => go(null)} title={t`Manage the tournament`}>
       <ul class="list tour-list">
         {running && view.plan ? row(t`Check in others`, t`Whoever comes late joins one of the smallest teams.`, () => go("people")) : null}
-        {row(t`Scoring`, rulesLine(view.setup.rules, view.sport), () => go("rules"))}
+        {/* Fields and times are in the schedule once there is one */}
+        {view.games
+          ? row(t`Scoring`, rulesLine(view.setup.rules, view.sport), () => go("rules"))
+          : row(t`Change settings`, t`Fields, times and scoring`, () => go("setup"))}
         {running && view.games ? row(t`Move the games`, t`If you are running late or take a break.`, () => go("shift")) : null}
         {view.games ? row(t`Delete all results`, t`Teams and schedule stay.`, () => ask(t`Delete all results?`, t`All results entered so far are gone. Teams and schedule stay.`, t`Delete all results`, reset("results")), true) : null}
         {view.plan ? row(t`Draw new teams`, t`Everyone stays checked in.`, () => ask(t`Draw new teams?`, t`Teams, schedule and results are gone. Everyone stays checked in.`, t`Draw new teams`, reset("teams")), true) : null}
-        {running
+        {running && !view.rehearsal
           ? row(t`End the tournament`, t`The start page shows the events again. The results stay at the event.`, () =>
               ask(t`End the tournament?`, t`The start page shows the events again for everyone. The results stay at the event.`, t`End the tournament`, () => api.post<TournamentView>(`${path}/end`), false),
             )
           : null}
         {!running && view.today ? row(t`Continue the tournament`, t`If you ended it by mistake.`, () => (go(null), act(api.post(`${path}/start`)))) : null}
-        {row(t`Delete the tournament`, t`With check-ins, teams and results.`, () => ask(t`Delete the tournament?`, t`Check-ins, teams, schedule and results are gone. The event stays.`, t`Delete the tournament`, reset("all")), true)}
+        {view.rehearsal ? null : row(t`Delete the tournament`, t`With check-ins, teams and results.`, () => ask(t`Delete the tournament?`, t`Check-ins, teams, schedule and results are gone. The event stays.`, t`Delete the tournament`, reset("all")), true)}
       </ul>
     </Sheet>
   );

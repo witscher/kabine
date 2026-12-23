@@ -1,10 +1,10 @@
-// App part of the tournament module: the switch in the form for a new special event, the card on the event page, the tournament itself as a page and, while it runs, in
-// place of the start page.
+// App part of the tournament module: the switch in the form for a new special event, the card on the event page, the
+// tournament itself as a page and, while it runs, in place of the start page.
 import { t } from "@lingui/core/macro";
 import { defineAppModule } from "../../../src/module-api";
 import { lazyPage } from "../../../src/update";
 import manifest from "../module";
-import type { RunningTournament } from "../types";
+import type { RunningTournament, TournamentAtEvent } from "../types";
 import { TournamentCard } from "./card";
 import { checkNew, NewTournament, saveNew } from "./parts";
 import "./tournament.css";
@@ -22,4 +22,5 @@ export default defineAppModule({
   },
   newSpecialEvent: { fields: NewTournament, check: checkNew, save: saveNew },
   eventSection: TournamentCard,
+  eventSectionFirst: (data) => (data as TournamentAtEvent).phase !== null,
 });
