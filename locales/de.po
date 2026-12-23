@@ -257,6 +257,11 @@ msgstr "Ankündigung von {author}, Optionen"
 msgid "Needed for a duty I am approved for (e.g. youth referee)"
 msgstr "Gesucht für einen Dienst, für den ich freigegeben bin (z. B. Jugendschiedsrichter)"
 
+# ai
+#: shared/changelog.ts
+msgid "Special events can ask everyone for a yes or no, with one tap and no reason. Whoever has not answered is reminded 7 and 2 days before."
+msgstr "Sondertermine können alle um eine Zusage oder Absage bitten, mit einem Tipp und ohne Grund. Wer noch nicht geantwortet hat, wird 7 und 2 Tage vorher erinnert."
+
 #: src/pages/chat.tsx
 msgid "Message from {author}, options"
 msgstr "Nachricht von {author}, Optionen"
@@ -921,6 +926,11 @@ msgstr "Wieder automatisch"
 #: modules/polls/app/pages.tsx
 msgid "Everyone has ordered."
 msgstr "Alle haben bestellt."
+
+# ai
+#: shared/changelog.ts
+msgid "Once a game has started, you can enter the result on its page. If the game schedule brings one later, that one counts."
+msgstr "Sobald ein Spiel begonnen hat, kannst du auf seiner Seite das Ergebnis eintragen. Bringt der Spielplan später eines mit, gilt dieses."
 
 # ai
 #: modules/polls/app/pages.tsx
@@ -3143,6 +3153,11 @@ msgstr "Freigegeben"
 msgid "Dark: nominated. The others take part but do not play."
 msgstr "Dunkel: nominiert. Die anderen sind dabei, spielen aber nicht."
 
+# ai
+#: shared/changelog.ts
+msgid "Special events you already created with optional attendance now ask everyone for an answer too, with reminders. A last day to respond can be set."
+msgstr "Sondertermine, die ihr schon mit freiwilliger Teilnahme angelegt habt, bitten jetzt auch alle um eine Antwort und erinnern. Ein letzter Tag für die Rückmeldung lässt sich festlegen."
+
 #: src/pages/admin.tsx
 msgid "the access with all devices and notifications"
 msgstr "der Zugang mit allen Geräten und Benachrichtigungen"
@@ -5168,6 +5183,11 @@ msgstr "Diese Person gehört nicht zu dieser Mannschaft."
 #: src/waiting.tsx
 msgid "Almost there"
 msgstr "Fast geschafft"
+
+# ai
+#: shared/changelog.ts
+msgid "Results can appear sooner, because coaches can enter them. \"Win\", \"Draw\" or \"Loss\" now also shows for games without a league table."
+msgstr "Ergebnisse können früher da sein, weil Trainer sie eintragen können. „Sieg“, „Unentschieden“ oder „Niederlage“ steht jetzt auch bei Spielen ohne Tabelle."
 
 # ai
 #: src/special-attendance.tsx
@@ -9717,6 +9737,11 @@ msgid "Info for helpers (optional)"
 msgstr "Infos für Helfer (optional)"
 
 # ai
+#: shared/changelog.ts
+msgid "Coaches can record that someone came late. It counts as present; only you, your parents and the coaches see it."
+msgstr "Trainer können eintragen, dass jemand verspätet kam. Das zählt als anwesend; nur du, deine Eltern und die Trainer sehen es."
+
+# ai
 #: src/howto.tsx
 msgid "Turn on"
 msgstr "Einschalten"
@@ -11436,6 +11461,11 @@ msgstr "Es gibt schon Stimmen: „Eine Stimme je Familie“ bleibt, wie es ist."
 #: src/pages/admin.tsx
 msgid "For example when it may not be the person's own. A mobile number for sign-in codes is removed too. A new address can be entered when the link is opened."
 msgstr "Zum Beispiel, wenn sie nicht die eigene der Person sein könnte. Eine Handynummer für Anmeldecodes wird ebenfalls entfernt. Beim Öffnen des Links lässt sich eine neue Adresse eingeben."
+
+# ai
+#: shared/changelog.ts
+msgid "Helper duties are simpler: one duty plan says which duties a game gets and who helps, in one sentence per duty. What you set up before stays."
+msgstr "Helferdienste sind einfacher: Ein Dienstplan legt fest, welche Dienste ein Spiel bekommt und wer hilft, mit einem Satz je Dienst. Was ihr eingerichtet habt, bleibt."
 
 #: modules/duties/worker/notify.ts
 msgid "You can sign off or change your entry in the app: {link}"
@@ -14379,6 +14409,11 @@ msgstr "{count, plural, one {# Person ist da} other {# Leute sind da}}"
 msgid "Parent link for {firstName}"
 msgstr "Elternlink für {firstName}"
 
+# ai
+#: shared/changelog.ts
+msgid "Your event page now starts with who is in and who is missing. Move, edit, cancel and delete are in the menu at the top right, and before a game a short list says what is still to do."
+msgstr "Deine Terminseite beginnt jetzt damit, wer dabei ist und wer fehlt. Verschieben, Bearbeiten, Absagen und Löschen stehen im Menü oben rechts, und vor einem Spiel sagt eine kurze Liste, was noch zu tun ist."
+
 #: worker/routes/squad.ts
 msgid "Accepted training {day}"
 msgstr "Training {day} zugesagt"
@@ -15045,6 +15080,11 @@ msgstr "Ohne Rolle"
 #: src/respond.tsx
 msgid "Decline at short notice"
 msgstr "Kurzfristig absagen"
+
+# ai
+#: shared/changelog.ts
+msgid "The administration has a search, shows what is still missing and lists the events of all teams."
+msgstr "Die Verwaltung hat eine Suche, zeigt, was noch fehlt, und listet die Termine aller Mannschaften."
 
 #: modules/duties/worker/notify.ts
 msgid "Your helper duty in {days} days"
@@ -16602,6 +16642,11 @@ msgstr "Dein Trainer muss deinen Zugang noch bestätigen."
 msgid "{yes} yes"
 msgstr "{yes} Ja"
 
+# ai
+#: shared/changelog.ts
+msgid "New module (beta): tournament. For your own club or with other clubs: check-in on the phone, teams, schedule, results and tables, and a trial run beforehand. Switch it on under Administration → Modules."
+msgstr "Neues Modul (Beta): Turnier. Vereinsintern oder mit anderen Vereinen: Check-in am Handy, Mannschaften, Spielplan, Ergebnisse und Tabellen, vorher auf Wunsch ein Probelauf. Einschalten unter Verwaltung → Module."
+
 #: modules/carpools/worker/routes.ts
 msgid "You cannot ride with yourself."
 msgstr "Mit sich selbst kann man nicht mitfahren."
@@ -16652,6 +16697,11 @@ msgstr "Diese Person gehört nicht zu den Mannschaften dieser Trainingszeit."
 #: src/pages/profile.tsx
 msgid "SMS"
 msgstr "SMS"
+
+# ai
+#: shared/changelog.ts
+msgid "Chats can delete messages by themselves after 7 to 180 days. Until you choose a period under Administration → Club, everything stays as it was."
+msgstr "Chats können Nachrichten nach 7 bis 180 Tagen selbst löschen. Bis ihr unter Verwaltung → Verein einen Zeitraum wählt, bleibt alles wie bisher."
 
 # ai
 #: src/result-entry.tsx
@@ -19216,6 +19266,11 @@ msgstr "Erinnerung: {label} morgen"
 msgid "Item {n}: sizes (optional)"
 msgstr "Artikel {n}: Größen (optional)"
 
+# ai
+#: shared/changelog.ts
+msgid "After this update players and parents see each other's first names only; letters of the last name are added when two people share one. Admins can choose first name and initial or full names under Administration → Club."
+msgstr "Nach diesem Update sehen Spieler und Eltern voneinander nur noch den Vornamen; haben zwei denselben, kommen Buchstaben des Nachnamens dazu. Admins können unter Verwaltung → Verein auf Vorname mit Anfangsbuchstabe oder volle Namen umstellen."
+
 #: worker/auth/owner.ts
 msgid "This access is protected and can only be changed by its owner."
 msgstr "Dieser Zugang ist geschützt und kann nur vom Inhaber selbst geändert werden."
@@ -19712,6 +19767,11 @@ msgid "This team is in the list already."
 msgstr "Diese Mannschaft steht schon in der Liste."
 
 # ai
+#: shared/changelog.ts
+msgid "Attendance after an event: tap a name and choose. New is \"Late\": it counts as present and has its own number in the statistics."
+msgstr "Anwesenheit nach dem Termin: Tippe auf einen Namen und wähle aus. Neu ist „Verspätet“: Es zählt als anwesend und hat in der Statistik eine eigene Zahl."
+
+# ai
 #: src/help-texts.ts
 msgid "Lukas was injured for two weeks and entered as away long-term. Of the other 6 trainings he came to 6: he is at 100 %, not at 75 %."
 msgstr "Lukas war zwei Wochen verletzt und als dauerhaft abwesend eingetragen. Von den übrigen 6 Trainings war er bei 6: Er steht bei 100 %, nicht bei 75 %."
@@ -19873,6 +19933,11 @@ msgstr "Winken"
 #: src/pages/plans.tsx
 msgid "A holiday plan takes precedence in its period. After that this plan applies again."
 msgstr "Ein Ferienplan hat in seinem Zeitraum Vorrang. Danach gilt wieder dieser Plan."
+
+# ai
+#: shared/changelog.ts
+msgid "Games you create by hand can be edited, cancelled and marked as a friendly. The place can also be free text, such as \"Barbecue area at the lake\", also for special events."
+msgstr "Von Hand angelegte Spiele kannst du bearbeiten, absagen und als Freundschaftsspiel kennzeichnen. Als Ort geht auch freier Text, zum Beispiel „Grillplatz am See“, ebenso bei Sonderterminen."
 
 # ai
 #: src/pages/profile.tsx
@@ -21255,3 +21320,4 @@ msgstr "Offen"
 #: worker/routes/events.ts
 msgid "In one time block the end is before the start."
 msgstr "Bei einem Zeitblock liegt das Ende vor dem Beginn."
+

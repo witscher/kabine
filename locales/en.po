@@ -233,6 +233,10 @@ msgstr "Announcement from {author}, options"
 msgid "Needed for a duty I am approved for (e.g. youth referee)"
 msgstr "Needed for a duty I am approved for (e.g. youth referee)"
 
+#: shared/changelog.ts
+msgid "Special events can ask everyone for a yes or no, with one tap and no reason. Whoever has not answered is reminded 7 and 2 days before."
+msgstr "Special events can ask everyone for a yes or no, with one tap and no reason. Whoever has not answered is reminded 7 and 2 days before."
+
 #: src/pages/chat.tsx
 msgid "Message from {author}, options"
 msgstr "Message from {author}, options"
@@ -821,6 +825,10 @@ msgstr "Automatic again"
 #: modules/polls/app/pages.tsx
 msgid "Everyone has ordered."
 msgstr "Everyone has ordered."
+
+#: shared/changelog.ts
+msgid "Once a game has started, you can enter the result on its page. If the game schedule brings one later, that one counts."
+msgstr "Once a game has started, you can enter the result on its page. If the game schedule brings one later, that one counts."
 
 #: modules/polls/app/pages.tsx
 msgid "Participants see who answered what, with names as the club shows them."
@@ -2804,6 +2812,10 @@ msgstr "Approved"
 msgid "Dark: nominated. The others take part but do not play."
 msgstr "Dark: nominated. The others take part but do not play."
 
+#: shared/changelog.ts
+msgid "Special events you already created with optional attendance now ask everyone for an answer too, with reminders. A last day to respond can be set."
+msgstr "Special events you already created with optional attendance now ask everyone for an answer too, with reminders. A last day to respond can be set."
+
 #: src/pages/admin.tsx
 msgid "the access with all devices and notifications"
 msgstr "the access with all devices and notifications"
@@ -4594,6 +4606,10 @@ msgstr "This person does not belong to this team."
 #: src/waiting.tsx
 msgid "Almost there"
 msgstr "Almost there"
+
+#: shared/changelog.ts
+msgid "Results can appear sooner, because coaches can enter them. \"Win\", \"Draw\" or \"Loss\" now also shows for games without a league table."
+msgstr "Results can appear sooner, because coaches can enter them. \"Win\", \"Draw\" or \"Loss\" now also shows for games without a league table."
 
 #: src/special-attendance.tsx
 msgid "no answer"
@@ -8605,6 +8621,10 @@ msgstr "+ Create new location"
 msgid "Info for helpers (optional)"
 msgstr "Info for helpers (optional)"
 
+#: shared/changelog.ts
+msgid "Coaches can record that someone came late. It counts as present; only you, your parents and the coaches see it."
+msgstr "Coaches can record that someone came late. It counts as present; only you, your parents and the coaches see it."
+
 #: src/howto.tsx
 msgid "Turn on"
 msgstr "Turn on"
@@ -10119,6 +10139,10 @@ msgstr "There are votes already: “One vote per family” stays as it is."
 #: src/pages/admin.tsx
 msgid "For example when it may not be the person's own. A mobile number for sign-in codes is removed too. A new address can be entered when the link is opened."
 msgstr "For example when it may not be the person's own. A mobile number for sign-in codes is removed too. A new address can be entered when the link is opened."
+
+#: shared/changelog.ts
+msgid "Helper duties are simpler: one duty plan says which duties a game gets and who helps, in one sentence per duty. What you set up before stays."
+msgstr "Helper duties are simpler: one duty plan says which duties a game gets and who helps, in one sentence per duty. What you set up before stays."
 
 #: modules/duties/worker/notify.ts
 msgid "You can sign off or change your entry in the app: {link}"
@@ -12738,6 +12762,10 @@ msgstr "{count, plural, one {# person is there} other {# people are there}}"
 msgid "Parent link for {firstName}"
 msgstr "Parent link for {firstName}"
 
+#: shared/changelog.ts
+msgid "Your event page now starts with who is in and who is missing. Move, edit, cancel and delete are in the menu at the top right, and before a game a short list says what is still to do."
+msgstr "Your event page now starts with who is in and who is missing. Move, edit, cancel and delete are in the menu at the top right, and before a game a short list says what is still to do."
+
 #: worker/routes/squad.ts
 msgid "Accepted training {day}"
 msgstr "Accepted training {day}"
@@ -13328,6 +13356,10 @@ msgstr "No role"
 #: src/respond.tsx
 msgid "Decline at short notice"
 msgstr "Decline at short notice"
+
+#: shared/changelog.ts
+msgid "The administration has a search, shows what is still missing and lists the events of all teams."
+msgstr "The administration has a search, shows what is still missing and lists the events of all teams."
 
 #: modules/duties/worker/notify.ts
 msgid "Your helper duty in {days} days"
@@ -14714,6 +14746,10 @@ msgstr "Your coach still has to confirm your access."
 msgid "{yes} yes"
 msgstr "{yes} yes"
 
+#: shared/changelog.ts
+msgid "New module (beta): tournament. For your own club or with other clubs: check-in on the phone, teams, schedule, results and tables, and a trial run beforehand. Switch it on under Administration → Modules."
+msgstr "New module (beta): tournament. For your own club or with other clubs: check-in on the phone, teams, schedule, results and tables, and a trial run beforehand. Switch it on under Administration → Modules."
+
 #: modules/carpools/worker/routes.ts
 msgid "You cannot ride with yourself."
 msgstr "You cannot ride with yourself."
@@ -14759,6 +14795,10 @@ msgstr "This person does not belong to the teams of this training time."
 #: src/pages/profile.tsx
 msgid "SMS"
 msgstr "SMS"
+
+#: shared/changelog.ts
+msgid "Chats can delete messages by themselves after 7 to 180 days. Until you choose a period under Administration → Club, everything stays as it was."
+msgstr "Chats can delete messages by themselves after 7 to 180 days. Until you choose a period under Administration → Club, everything stays as it was."
 
 #: src/result-entry.tsx
 msgid "Remove result"
@@ -17051,6 +17091,10 @@ msgstr "Reminder: {label} tomorrow"
 msgid "Item {n}: sizes (optional)"
 msgstr "Item {n}: sizes (optional)"
 
+#: shared/changelog.ts
+msgid "After this update players and parents see each other's first names only; letters of the last name are added when two people share one. Admins can choose first name and initial or full names under Administration → Club."
+msgstr "After this update players and parents see each other's first names only; letters of the last name are added when two people share one. Admins can choose first name and initial or full names under Administration → Club."
+
 #: worker/auth/owner.ts
 msgid "This access is protected and can only be changed by its owner."
 msgstr "This access is protected and can only be changed by its owner."
@@ -17491,6 +17535,10 @@ msgstr "In Safari, tap <0>Share</0> at the bottom, then <1>Add to Home Screen</1
 msgid "This team is in the list already."
 msgstr "This team is in the list already."
 
+#: shared/changelog.ts
+msgid "Attendance after an event: tap a name and choose. New is \"Late\": it counts as present and has its own number in the statistics."
+msgstr "Attendance after an event: tap a name and choose. New is \"Late\": it counts as present and has its own number in the statistics."
+
 #: src/help-texts.ts
 msgid "Lukas was injured for two weeks and entered as away long-term. Of the other 6 trainings he came to 6: he is at 100 %, not at 75 %."
 msgstr "Lukas was injured for two weeks and entered as away long-term. Of the other 6 trainings he came to 6: he is at 100 %, not at 75 %."
@@ -17634,6 +17682,10 @@ msgstr "Waving"
 #: src/pages/plans.tsx
 msgid "A holiday plan takes precedence in its period. After that this plan applies again."
 msgstr "A holiday plan takes precedence in its period. After that this plan applies again."
+
+#: shared/changelog.ts
+msgid "Games you create by hand can be edited, cancelled and marked as a friendly. The place can also be free text, such as \"Barbecue area at the lake\", also for special events."
+msgstr "Games you create by hand can be edited, cancelled and marked as a friendly. The place can also be free text, such as \"Barbecue area at the lake\", also for special events."
 
 #: src/pages/profile.tsx
 msgid "You now see the app like other parents."
