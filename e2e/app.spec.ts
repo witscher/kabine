@@ -2918,6 +2918,29 @@ test("Sondertermine: ohne Anwesenheit, Rückmeldung erforderlich und Anmeldung j
   await expect(waiting).not.toContainText("Ida");
 });
 
+test("Rückmeldung bis: die Karte auf der Startseite nennt die Frist, bis geantwortet ist; ein Datum nach dem Termin geht nicht", async () => {
+  const c = coach.page;
+  await c.goto("/team/1/termin-neu");
+  await c.getByLabel("Titel").fill("Mannschaftsabend");
+  await c.getByLabel("Datum").fill("2099-08-05");
+  await c.getByLabel(/^Rückmeldung bis/).fill("2099-08-06");
+  await c.getByRole("button", { name: "Termin anlegen" }).click();
+  await expect(c.getByText("Die Frist für die Rückmeldung darf nicht nach dem Termin liegen.")).toBeVisible();
+
+  // The very next event, so it is the big card
+  const soon = new Date(Date.now() + 10 * 60_000).toLocaleString("sv-SE", { timeZone: "Europe/Berlin" }).slice(0, 16).replace(" ", "T");
+  const res = await c.request.post("/api/events", { data: { title: "Mannschaftsabend", startsAt: soon, teamIds: [1], optionalAttendance: true, respondBy: soon.slice(0, 10) } });
+  expect(res.ok()).toBe(true);
+  const { id } = (await res.json()) as { id: number };
+  const p = player.page;
+  await p.goto("/");
+  await expect(p.getByText(/^Bitte antworte bis /)).toBeVisible();
+  if (process.env.E2E_SHOTS) await p.screenshot({ path: `${process.env.E2E_SHOTS}/respond-by-home.png` });
+  await p.getByRole("button", { name: "Bin dabei" }).first().click();
+  await expect(p.getByText(/^Bitte antworte bis /)).toHaveCount(0);
+  expect((await c.request.delete(`/api/events/${id}`)).ok()).toBe(true);
+});
+
 test("Sondertermin mit Anmeldung je Familie: Zahl je Familie statt Zusage, Warnung beim Umstellen, Trainer sieht Familien", async () => {
   const c = coach.page;
   await c.goto("/team/1/termin-neu");

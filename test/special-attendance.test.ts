@@ -3,8 +3,9 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { shortDateIn } from "../shared/dates";
-import { isRelevantEvent } from "../shared/relevance";
-import { sendDeadlineReminders, sendResponseReminders } from "../worker/cron";
+import { isOwnEvent, isRelevantEvent } from "../shared/relevance";
+import type { EventSummary } from "../shared/types";
+import { handleScheduled, sendDeadlineReminders, sendResponseReminders } from "../worker/cron";
 import type { PushJob } from "../worker/domain/notify";
 import { addDays, localToInstant, todayLocal } from "../worker/lib/time";
 import { api, eventIn, exec, freshDb, guardian, loginAs, member, migrateRest, one, person, rows, season, team, upgradeFrom } from "./helpers";
@@ -208,6 +209,28 @@ describe("without attendance and response required", () => {
     await patch(id, { respondBy: day(2) });
     await patch(id, { noAttendance: true });
     expect(await by()).toBeNull();
+  });
+
+  it("the hourly run sends these reminders, once, and none for a cancelled event", async () => {
+    const id = (await special({ optionalAttendance: true }, 10)).body.id as number;
+    const gone = (await special({ optionalAttendance: true, title: "Kinoabend" }, 10)).body.id as number;
+    await api(`/events/${gone}/cancel`, { cookie: coachCookie, body: { reason: "Regen" } });
+    const at = localToInstant(`${addDays(todayLocal(), 3)}T17:00`);
+    pushes.length = 0;
+    await handleScheduled(env, at);
+    await handleScheduled(env, at + 3_600_000);
+    expect((await pushesFor(mona)).filter((p) => p.title === "Bitte gib Bescheid").map((p) => p.url)).toEqual([`/termine/${id}`]);
+  });
+
+  it("start page: an open question is the next own event, a no is not", async () => {
+    const id = (await special({ optionalAttendance: true, respondBy: addDays(todayLocal(), 1) })).body.id as number;
+    const cookie = await loginAs(mona);
+    const next = async () => ((await api("/events?limit=20", { cookie })).body.events as EventSummary[]).find(isOwnEvent)?.id ?? null;
+    expect(await next()).toBe(id);
+    await api(`/events/${id}/responses`, { cookie, body: { personId: kim, status: "no" } });
+    expect(await next()).toBeNull();
+    await api(`/events/${id}/responses`, { cookie, body: { personId: kim, status: "yes" } });
+    expect(await next()).toBe(id);
   });
 
   it("response required: no reminder right after the invitation, and move notices reach everyone invited", async () => {
