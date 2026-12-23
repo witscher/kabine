@@ -77,6 +77,7 @@ Services of the core a module calls (also in `worker/module-api.ts`):
 | `eventsTabDot` | the dot on the Events tab while such a card is there |
 | `eventCardLine` | a line on event cards on the start page |
 | `homeList` | buttons after the team buttons on home, query parameters for the page, rows sorted into the list, a view of its own (`takeover`), a large card in time order with the card of the next event (`card`, which can cover rows of other modules); a plain function with the data of the worker hook `eventPage` |
+| `homeTakeover` | stands in for the whole start page while something is going on right now that concerns the person (the tournament on its day), decided from the data of the worker hook `eventPage`; "To the events" leads to the list, with a card back on top |
 | `calendarOptions` | rows under *Profile → My events* (the personal calendar), saved by the module |
 | `eventSection` | a section on the event page |
 | `gameLinks` | links of a fixture module for a game (live ticker, game report) on the "In progress" card, the event page and pages of modules (a `GameRef`) |
@@ -104,6 +105,7 @@ Explanations of a module's settings go behind an info button (docs/dev/design.md
 | `gameday` | Home game day | off (beta) | `modules/gameday/` |
 | `mascot` | Club mascot | off (beta) | `modules/mascot/` (pictures for other code through the hook `mascot`) |
 | `sams` | Game schedule from SAMS | off (beta) | `modules/sams/` (fixture connector for volleyball, fetched by the server, syncs weekly by itself) |
+| `tournament` | Tournament | off (beta) | `modules/tournament/` |
 
 ## Adding a module
 

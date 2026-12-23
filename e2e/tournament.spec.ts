@@ -1,0 +1,227 @@
+// A tournament from setting it up to the winner, with two phones: the coach and a mother who only looks at home.
+// Independent of the other files: its own invented people, team and sessions, written straight into the local database.
+import { execFileSync } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
+import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
+
+test.describe.configure({ mode: "serial" });
+
+const ADMIN = 901;
+const COACH = 902;
+const MOTHER = 903;
+const FIRST_KID = 910;
+const TEAM = 91;
+const EVENT = 9101;
+const KIDS = ["Alma", "Bela", "Carlo", "Dana", "Emil", "Fina", "Gero", "Hedi", "Ilja", "Jule", "Kira", "Levi", "Mats", "Nora", "Ole", "Paula", "Quirin", "Ronja", "Sina", "Till", "Uma", "Vito", "Wanda", "Yara"];
+
+function sql(command: string) {
+  execFileSync("npx", ["wrangler", "d1", "execute", "DB", "--local", "--persist-to", ".wrangler/e2e-state", "--command", command], {
+    stdio: "pipe",
+    env: { ...process.env, CI: "1" },
+  });
+}
+
+const tokens = new Map<number, string>();
+
+interface User {
+  context: BrowserContext;
+  page: Page;
+}
+
+async function as(browser: Browser, personId: number): Promise<User> {
+  const context = await browser.newContext();
+  await context.addInitScript(() => localStorage.setItem("kabine-push-asked", "1"));
+  const page = await context.newPage();
+  await page.goto("/datenschutz");
+  await page.evaluate((cookie) => {
+    (globalThis as unknown as { document: { cookie: string } }).document.cookie = cookie;
+  }, `__Host-kabine_session=${tokens.get(personId)!}; Path=/; Secure; SameSite=Lax`);
+  return { context, page };
+}
+
+const shot = async (page: Page, name: string) => {
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/tournament-${name}.png`, fullPage: true });
+};
+
+let coach: User;
+let mother: User;
+
+test.beforeAll(async ({ browser }) => {
+  const now = new Date();
+  const expires = new Date(now.getTime() + 7 * 86_400_000).toISOString();
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(now);
+  const statements = [
+    `INSERT INTO persons (id, first_name, last_name, is_admin, admin_email) VALUES (${ADMIN}, 'Tilo', 'Turm', 1, 'tilo@example.org')`,
+    `INSERT INTO persons (id, first_name, last_name) VALUES (${COACH}, 'Cora', 'Coach'), (${MOTHER}, 'Maren', 'Muster')`,
+    `INSERT INTO persons (id, first_name, last_name, birth_year) VALUES ${KIDS.map((n, i) => `(${FIRST_KID + i}, '${n}', 'Muster', 2014)`).join(", ")}`,
+    `INSERT INTO teams (id, name, age_class_code, gender) VALUES (${TEAM}, 'xT', 'wD', 'x')`,
+    `INSERT INTO team_memberships (person_id, team_id, role) VALUES (${COACH}, ${TEAM}, 'coach'), ${KIDS.map((_, i) => `(${FIRST_KID + i}, ${TEAM}, 'player')`).join(", ")}`,
+    `INSERT INTO guardianships (guardian_id, child_id) VALUES (${MOTHER}, ${FIRST_KID})`,
+    // The whole day, so it is "today" whenever the test runs
+    `INSERT INTO events (id, kind, title, starts_at, ends_at, optional_attendance) VALUES (${EVENT}, 'special', 'Weihnachtsturnier', '${today}T00:05', NULL, 1)`,
+    `INSERT INTO event_teams (event_id, team_id) VALUES (${EVENT}, ${TEAM})`,
+  ];
+  for (const id of [ADMIN, COACH, MOTHER]) {
+    const token = randomBytes(32).toString("base64url");
+    tokens.set(id, token);
+    const hash = createHash("sha256").update(token).digest("hex");
+    statements.push(`INSERT INTO accounts (id, person_id, webauthn_user_id) VALUES (${id}, ${id}, 'e2e-tournament-${id}')`);
+    statements.push(
+      `INSERT INTO sessions (id, account_id, created_at, expires_at, extended_at, device_label) VALUES ('${hash}', ${id}, '${now.toISOString()}', '${expires}', '${now.toISOString()}', 'E2E')`,
+    );
+  }
+  sql(statements.join("; "));
+  const admin = await as(browser, ADMIN);
+  await admin.page.goto("/profil");
+  await admin.page.evaluate(() => fetch("/api/admin/club", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ modules: { tournament: true } }) }));
+  await admin.context.close();
+  coach = await as(browser, COACH);
+  mother = await as(browser, MOTHER);
+});
+
+test.afterAll(async () => {
+  for (const u of [coach, mother]) await u?.context.close();
+});
+
+test("Turnier einrichten und starten: drei Angaben genügen", async () => {
+  const { page } = coach;
+  await page.goto(`/termine/${EVENT}`);
+  const card = page.getByRole("region", { name: "Turnier" });
+  await card.getByRole("button", { name: "Turnier einrichten" }).click();
+  const sheet = page.getByRole("dialog", { name: "Turnier einrichten" });
+  await expect(sheet.getByText("Sieg 2, Unentschieden 1, Niederlage 0 Punkte.")).toBeVisible();
+  await shot(page, "1-setup");
+  await sheet.getByText("Wertung").click();
+  await sheet.getByRole("group", { name: "Punkte für einen Sieg" }).getByRole("button", { name: "Mehr" }).click();
+  await shot(page, "1-setup-open");
+  await sheet.getByRole("button", { name: "Speichern" }).click();
+  await expect(card.getByText("Alles ist vorbereitet.")).toBeVisible();
+  await shot(page, "2-card");
+  // The mother sees it is coming, but cannot start it
+  await mother.page.goto(`/termine/${EVENT}`);
+  await expect(mother.page.getByText("Am Turniertag checkst du hier in der App ein")).toBeVisible();
+  await expect(mother.page.getByRole("button", { name: "Turnier starten" })).toHaveCount(0);
+
+  await card.getByRole("button", { name: "Turnier starten" }).click();
+  await expect(page).toHaveURL(new RegExp(`/turnier/${EVENT}$`));
+  await expect(page.getByText("Check-in ist offen · 0 Leute sind da")).toBeVisible();
+});
+
+test("Das Turnier steht auf der Startseite, ein Tipp genügt zum Einchecken", async () => {
+  const { page } = mother;
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Weihnachtsturnier" })).toBeVisible();
+  await shot(page, "3-home");
+  await page.getByRole("button", { name: /^Alma.* ist da$/ }).click();
+  await expect(page.getByText(/^Alma.* ist eingecheckt$/)).toBeVisible();
+  // To the events and back
+  await page.getByRole("button", { name: "Zu den Terminen" }).click();
+  await expect(page.getByRole("heading", { name: "Hallo Maren" })).toBeVisible();
+  await shot(page, "4-events");
+  await page.getByRole("button", { name: /Das Turnier läuft/ }).click();
+  await expect(page.getByText(/^Alma.* ist eingecheckt$/)).toBeVisible();
+
+  // Live on the coach's phone, who checks in the others and a guest
+  await expect(coach.page.getByText("Check-in ist offen · 1 Person ist da")).toBeVisible();
+  await coach.page.getByRole("button", { name: "Andere einchecken" }).click();
+  const sheet = coach.page.getByRole("dialog", { name: "Andere einchecken" });
+  await sheet.getByLabel("Name suchen").or(sheet.getByRole("textbox")).first().fill("bela");
+  await sheet.getByRole("button", { name: /^Bela.* einchecken$/ }).click();
+  await expect(sheet.getByText("Niemand gefunden.")).toBeVisible();
+  await sheet.getByRole("textbox").first().fill("");
+  await shot(coach.page, "5-people");
+  await sheet.getByRole("button", { name: /Gast/ }).click();
+  const guest = coach.page.getByRole("dialog", { name: "Gast hinzufügen" });
+  await guest.getByLabel("Vorname").fill("Gustav");
+  await guest.getByRole("button", { name: "Hinzufügen" }).click();
+  await expect(sheet).toBeVisible();
+  await coach.page.evaluate(
+    async ([event, first, count]) => {
+      for (let i = 2; i < count; i++) {
+        await fetch(`/api/tournament/${event}/entries`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ personId: first + i }) });
+      }
+    },
+    [EVENT, FIRST_KID, KIDS.length] as const,
+  );
+  await expect(sheet.getByText("Alle Eingeladenen sind da.")).toBeVisible();
+  await sheet.getByRole("button", { name: "Schließen" }).click();
+  await expect(coach.page.getByText("Check-in ist offen · 25 Leute sind da")).toBeVisible();
+  await shot(coach.page, "6-checkin");
+});
+
+test("Vorschläge, Auslosung, Tauschen; alle sehen ihr Team", async () => {
+  const { page } = coach;
+  await page.getByRole("button", { name: "Teams auslosen" }).click();
+  const sheet = page.getByRole("dialog", { name: "Teams auslosen" });
+  await expect(sheet.getByRole("radio")).toHaveCount(3);
+  await shot(page, "7-suggestions");
+  // Something else: six teams, two groups and one final
+  await sheet.getByText("Selbst anpassen").click();
+  const teams = sheet.getByRole("group", { name: "Anzahl Teams" });
+  while ((await teams.locator(".stepper-value").innerText()).trim() !== "6") await teams.getByRole("button", { name: "Mehr" }).click();
+  await sheet.getByRole("radio", { name: /Zwei Gruppen und ein Finale/ }).click();
+  await shot(page, "8-adjust");
+  await sheet.getByRole("button", { name: "Teams auslosen" }).click();
+
+  await expect(page.getByRole("region", { name: "Entwurf" })).toBeVisible();
+  await page.getByRole("button", { name: "Team 1 umbenennen" }).click();
+  const rename = page.getByRole("dialog", { name: "Name des Teams" });
+  await rename.getByRole("textbox").fill("Die Wölfe");
+  await rename.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("region", { name: "Die Wölfe" })).toBeVisible();
+  await shot(page, "9-draft");
+  // Nobody else sees the draft
+  await expect(mother.page.getByText("Die Wölfe")).toHaveCount(0);
+  await page.getByRole("button", { name: "Allen zeigen und Spielplan erstellen" }).click();
+  await expect(page.getByRole("list", { name: "Spiele" }).getByRole("listitem")).toHaveCount(7);
+  // On the other phone by itself, within a few seconds
+  await expect(mother.page.getByText(/Nächstes Spiel um/)).toBeVisible({ timeout: 15_000 });
+  await shot(mother.page, "10-own-team");
+});
+
+test("Ergebnisse, Tabelle, Finale und Turniersieger", async () => {
+  const { page } = coach;
+  const games = page.getByRole("list", { name: "Spiele" });
+  const enter = async (nth: number, home: string, guest: string) => {
+    await games.getByRole("listitem").nth(nth).getByRole("button").click();
+    const sheet = page.getByRole("dialog", { name: "Ergebnis" });
+    await sheet.getByRole("textbox").first().fill(home);
+    await sheet.getByRole("textbox").last().fill(guest);
+    if (nth === 2) await shot(page, "11-result");
+    await sheet.getByRole("button", { name: "Speichern" }).click();
+    await expect(sheet).toHaveCount(0);
+  };
+  await expect(games.getByRole("listitem").last().getByRole("button")).toHaveCount(0);
+  for (const [i, [home, guest]] of [["5", "3"], ["4", "4"], ["2", "6"], ["7", "1"], ["3", "2"], ["1", "4"]].entries()) await enter(i, home!, guest!);
+  await page.getByRole("button", { name: "Tabelle" }).click();
+  await expect(page.getByRole("region", { name: "Gruppe B" })).toBeVisible();
+  await shot(page, "12-tables");
+  await page.getByRole("group", { name: "Ansicht" }).getByRole("button", { name: "Spiele" }).click();
+
+  // The final needs a winner
+  await games.getByRole("listitem").last().getByRole("button").click();
+  const sheet = page.getByRole("dialog", { name: "Ergebnis" });
+  await sheet.getByRole("textbox").first().fill("5");
+  await sheet.getByRole("textbox").last().fill("5");
+  await expect(sheet.getByText(/braucht einen Sieger/)).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Speichern" })).toBeDisabled();
+  await sheet.getByRole("textbox").last().fill("6");
+  await sheet.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("region", { name: "Turniersieger" })).toBeVisible();
+  await shot(page, "13-winner");
+  await expect(mother.page.getByRole("region", { name: "Turniersieger" })).toBeVisible({ timeout: 15_000 });
+  await mother.page.getByRole("group", { name: "Ansicht" }).getByRole("button", { name: "Teams" }).click();
+  await shot(mother.page, "14-teams");
+
+  await page.getByRole("button", { name: "Turnier verwalten" }).click();
+  await shot(page, "15-menu");
+  await page.getByRole("button", { name: /^Turnier beenden/ }).click();
+  await page.getByRole("dialog", { name: "Turnier beenden?" }).getByRole("button", { name: "Turnier beenden" }).click();
+  await expect(page.getByText("Das Turnier ist beendet.")).toBeVisible();
+  // Home shows the events again, the event the winner
+  await mother.page.goto("/");
+  await expect(mother.page.getByRole("heading", { name: "Hallo Maren" })).toBeVisible();
+  await mother.page.goto(`/termine/${EVENT}`);
+  await expect(mother.page.getByText(/^Turniersieger: /)).toBeVisible();
+  await shot(mother.page, "16-event");
+});

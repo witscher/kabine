@@ -1,0 +1,243 @@
+/* Tournament module: large and calm, for a phone in a loud sports hall. */
+.section-title.tour-title {
+  margin: 0;
+}
+
+.tour-to-events {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1.5px solid var(--grey);
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.tour-hero .icon-btn {
+  color: #fff;
+}
+.tour-hero a.icon-btn {
+  margin-left: -12px;
+}
+
+.tour-here {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 4px 6px 4px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--ok-tint);
+  color: var(--ok);
+}
+.tour-here strong {
+  flex: 1;
+  font-size: 17px;
+}
+
+.tour-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tour-from {
+  margin-left: 6px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.tour-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+}
+.tour-step .stepper {
+  flex-shrink: 0;
+}
+.tour-step .stepper-value {
+  min-width: 3ch;
+}
+
+.tour-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tour-fold {
+  border: 1.5px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+}
+.tour-fold summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.tour-fold summary::-webkit-details-marker {
+  display: none;
+}
+.tour-fold summary > span:first-child {
+  display: flex;
+  flex-direction: column;
+}
+.tour-fold-word {
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.tour-fold[open] summary {
+  margin-bottom: 12px;
+}
+.tour-fold[open] .tour-fold-word {
+  display: none;
+}
+
+.tour-variant {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tour-variant.on {
+  border-color: var(--black);
+  background: var(--yellow-tint);
+}
+.tour-variant .main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tour-late {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.tour-list {
+  border: 1px solid var(--line);
+}
+
+.tour-team-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tour-team-head h3 {
+  margin: 0;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.tour-team-head .icon-btn {
+  margin-left: auto;
+}
+
+.card.tour-winner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 18px;
+  background: var(--yellow);
+  color: var(--black);
+  text-align: center;
+}
+.tour-winner .kicker {
+  color: inherit;
+}
+.tour-winner strong {
+  font-family: var(--font-cond);
+  font-weight: 800;
+  font-size: 34px;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.tour-own-name {
+  font-family: var(--font-cond);
+  font-weight: 800;
+  font-size: 30px;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.tour-time {
+  align-self: flex-start;
+  min-width: 46px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tour-side {
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tour-side.open {
+  font-weight: 400;
+  color: var(--text-2);
+}
+.tour-side.won {
+  font-weight: 800;
+}
+.tour-score {
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  min-width: 28px;
+  text-align: right;
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.tour-enter {
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.tour-games .tour-mine,
+.tour-games button.tour-mine:hover {
+  background: var(--yellow-tint);
+}
+.tour-games .tour-next {
+  box-shadow: inset 4px 0 0 var(--black);
+}
+
+.tour-score-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 10px;
+  font-weight: 700;
+}
+.tour-score-fields > span {
+  padding-bottom: 12px;
+  font-size: 24px;
+}
+.tour-score-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}

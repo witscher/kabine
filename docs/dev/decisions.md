@@ -596,3 +596,18 @@ A box "Friendly" for games created by hand (`events.friendly`), asked for by the
 - **Only games created by hand.** Games from a schedule belong to a competition; the source does not say otherwise.
 - **It says what the game is, and hides the league table.** Squad, reminders, helper duties, result and statistics work as for every game: a friendly takes the same evening and the same people.
 - **Changing only the mark is saved quietly**, it changes nothing for anyone's plans.
+
+## Tournament (December 2026)
+
+Module `modules/tournament/`, plan in `docs/dev/plan-tournament.md`. The maintainer's guideline: able to do a lot, asking for little.
+
+- **Everyone who sees the event sees who is there and in which team.** Decided by the maintainer: in-house tournaments, people know each other, and finding out who plays with whom is part of it. Names follow the club's setting. Only the draft stays with the organisers, so nobody tells a child a team that changes a minute later.
+- **No code for the check-in.** An organiser starts the tournament, from then on one can check in. Whoever does so without being there stands out in the hall.
+- **Three answers, then suggestions.** Fields, first game, end. Number of teams, format and length of the games depend on who really came, so they are asked last and suggested first: all combinations are computed in the app (`shared/suggest.ts`) and the best three different formats shown. The server only computes the chosen one, because of the CPU limit of the free plan.
+- **The organisers are those who manage the event's helper duties** (`mayManageDuties`); no further role. Parents check in all their children, whatever the limits for the child's own access say: the child stands next to them. Someone who declined may still come.
+- **The tournament stands in for the start page** (new hook `homeTakeover`), because on that day nobody looks for an event in a list. "To the events" is one tap away. It ends with the organiser, at the latest at 4 am, so nobody is stuck with it.
+- **Schedule and tables are computed, not stored.** Stored are format, teams, times and results; tables and who reaches the final follow from them in app and worker with the same code. A result that would put other teams into a later game that has been played is refused.
+- **One JSON row per tournament with a version.** Everyone reads the tournament as a whole, and two organisers entering results at the same moment both succeed (read, decide, write if the version is unchanged, else again).
+- **Live over the existing Durable Object class** (`liveHubStub`): a new class would need a change in every club's `wrangler.jsonc`. Phones of participants reload at a random moment within eight seconds, so a full hall does not ask at once.
+- **A push when the teams are confirmed**, asked for by the maintainer: only about people who checked in, to their own access and their parents', one per access with the team and first game of each. Not only to the device used for the check-in: a coach checks in many, and a child's phone is often not the one that did it.
+- **Names go after seven days.** The results stay with the event and name only teams.

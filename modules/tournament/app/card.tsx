@@ -1,0 +1,72 @@
+// The tournament on the event page: organisers set it up and start it here, everyone else finds the way to it.
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
+import { useLocation } from "preact-iso";
+import { useState } from "preact/hooks";
+import type { EventDetail } from "../../../shared/types";
+import { api } from "../../../src/api";
+import { invalidate } from "../../../src/store";
+import { Button } from "../../../src/ui";
+import type { TournamentAtEvent } from "../types";
+import { pathOf, SetupSheet } from "./parts";
+
+export function TournamentCard({ event, data, reload }: { event: EventDetail; data: unknown; reload: () => void }) {
+  const { phase, canManage, today, winner } = data as TournamentAtEvent;
+  const [open, setOpen] = useState(false);
+  const { route } = useLocation();
+  const changed = () => {
+    invalidate("/events");
+    reload();
+  };
+  const page = `/turnier/${event.id}`;
+  const running = phase === "checkin" || phase === "games";
+  return (
+    <section class="card card-pad stack-sm" aria-label={t`Tournament`}>
+      <h2 class="section-title tour-title">
+        <Trans>Tournament</Trans>
+      </h2>
+      {phase === null ? (
+        <p class="small muted">
+          <Trans>Is this an in-house tournament? The app takes over check-in, teams, schedule and tables.</Trans>
+        </p>
+      ) : phase === "setup" ? (
+        <p class="small muted">
+          {!canManage
+            ? t`On the day you check in here in the app, then the teams are drawn.`
+            : today
+              ? t`Everything is ready. With the start, check-in opens for everyone.`
+              : t`Everything is ready. You start the tournament on the day of the event, then check-in opens.`}
+        </p>
+      ) : phase === "ended" ? (
+        <p>{winner ? t`Winner: ${winner}` : t`The tournament is over.`}</p>
+      ) : (
+        <p class="small muted">{phase === "checkin" ? t`Check-in is open.` : t`The games are running.`}</p>
+      )}
+      {phase === "setup" && canManage && today ? (
+        <Button
+          variant="primary"
+          block
+          onClick={async () => {
+            await api.post(`${pathOf(event.id)}/start`);
+            invalidate(pathOf(event.id));
+            invalidate("/events");
+            route(page);
+          }}
+        >
+          <Trans>Start the tournament</Trans>
+        </Button>
+      ) : null}
+      {canManage && (phase === null || phase === "setup") ? (
+        <Button variant="coach" onClick={() => setOpen(true)}>
+          {phase === null ? t`Set up the tournament` : t`Change settings`}
+        </Button>
+      ) : null}
+      {running || phase === "ended" ? (
+        <a class={`btn ${running ? "btn-primary" : ""}`} href={page}>
+          {running ? t`To the tournament` : t`Results and tables`}
+        </a>
+      ) : null}
+      {open ? <SetupSheet eventId={event.id} onClose={() => setOpen(false)} onSaved={changed} /> : null}
+    </section>
+  );
+}

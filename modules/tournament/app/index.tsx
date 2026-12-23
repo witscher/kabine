@@ -1,0 +1,23 @@
+// App part of the tournament module: the card on the event page, the tournament itself as a page and, while it runs, in
+// place of the start page.
+import { t } from "@lingui/core/macro";
+import { defineAppModule } from "../../../src/module-api";
+import { lazyPage } from "../../../src/update";
+import manifest from "../module";
+import type { RunningTournament } from "../types";
+import { TournamentCard } from "./card";
+import "./tournament.css";
+
+const pages = () => import("./pages");
+const HomeView = lazyPage(() => pages().then((m) => m.TournamentHome));
+
+export default defineAppModule({
+  manifest,
+  routes: [{ path: "/turnier/:id", page: lazyPage(() => pages().then((m) => m.TournamentPage)) }],
+  homeTakeover: {
+    active: (data) => !!data,
+    view: HomeView,
+    back: (data) => ({ title: (data as RunningTournament).title, sub: t`The tournament is running. Back to it` }),
+  },
+  eventSection: TournamentCard,
+});

@@ -48,6 +48,8 @@ export const RESTORE_TABLES: Record<Exclude<RestoreCategory, "club">, readonly s
     "duty_notifications",
     "carpool_offers",
     "carpool_requests",
+    "tournaments",
+    "tournament_entries",
   ],
   chats: ["chat_optouts", "chat_mutes", "chat_state", "chat_reads", "chat_mentions"],
 };
