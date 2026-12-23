@@ -169,7 +169,7 @@ export function AdminPage() {
             <div role="alert">
               <Notice kind="warn">
                 <Trans>
-                  The legal notice or privacy policy of your club is missing. Your club is the provider of this app and must link both:{" "}
+                  The legal notice or privacy policy of your club is missing. Your club is the provider of this app and should link both:{" "}
                   <a href="/verwaltung/verein">enter the links</a>.
                 </Trans>
               </Notice>

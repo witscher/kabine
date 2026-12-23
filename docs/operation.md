@@ -12,7 +12,7 @@ Training plans, coaches and staff are set again after the change. Holidays and p
 
 Under *Administration → Club* an admin chooses:
 
-- **How names are shown** to other parents and players, for example in the chat, the helper plan and carpools: first name only (default), first name and initial, or first and last name. If two people in a list have the same first name, letters of the last name tell them apart. Coaches and admins still see full names in their own lists. With first and last name, the club's privacy policy has to say so. In the chat a new choice shows for each person once they open the chat again.
+- **How names are shown** to other parents and players, for example in the chat, the helper plan and carpools: first name only (default), first name and initial, or first and last name. If two people in a list have the same first name, letters of the last name tell them apart. Coaches and admins still see full names in their own lists. With first and last name, the club's privacy policy should say so. In the chat a new choice shows for each person once they open the chat again.
 - **Delete chat messages** after 7, 14, 30, 60, 90 or 180 days, or only at the season change. It happens every night, for all team chats and for everyone; deleted messages cannot be brought back. New clubs start with 30 days. A club that used Kabine before this setting existed keeps its messages until an admin chooses a period.
 
 ## Backup
@@ -252,7 +252,7 @@ Options: `--origin https://app.your-club.org` when the app's address is not know
 1. Open the link right away on the device that should get access.
 2. *Administration → Persons*: check every admin and remove the role of anyone who does not belong. Make sure there are at least two trusted admins again.
 3. After compromised accesses also: check who has access to the Cloudflare account and which API tokens exist, change the secrets (see Secrets below), look at the Worker's recent deployments, and disable the accounts of compromised people in the app.
-4. Tell the board. If personal data may have been seen by unauthorised people, the club as controller has to assess it and, where required, report it to the data protection authority within 72 hours (Art. 33 GDPR).
+4. Tell the board. If personal data may have been seen by unauthorised people, the club as controller should assess it. Where the GDPR applies, such a breach may have to be reported to the data protection authority within 72 hours (Art. 33 GDPR).
 
 ## Uninstalling
 

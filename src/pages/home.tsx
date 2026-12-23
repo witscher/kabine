@@ -343,7 +343,7 @@ function EventRow({ event }: { event: EventSummary }) {
           {game && event.game?.isHome ? <HomeTag /> : null}
           {label}
         </div>
-        {result ? <ResultLine home={result.homeGoals!} guest={result.guestGoals!} isHome={result.isHome} inTable={!!result.inTable} /> : null}
+        {result ? <ResultLine home={result.homeGoals!} guest={result.guestGoals!} isHome={result.isHome} showWord={!!result.outcomeWord} /> : null}
         {cancelled ? (
           <div class="sub">
             <span class="cancel-tag">

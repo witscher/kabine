@@ -2667,11 +2667,6 @@ msgid "The settings apply to all your devices. Whether a device gets notificatio
 msgstr "Die Einstellungen gelten für alle deine Geräte. Ob ein Gerät überhaupt Benachrichtigungen bekommt, legst du im Profil fest."
 
 # ai
-#: src/result-entry.tsx
-msgid "As soon as the game schedule brings the official result, it replaces yours."
-msgstr "Sobald der Spielplan das offizielle Ergebnis bringt, ersetzt es deine Eingabe."
-
-# ai
 #: src/pages/home.tsx
 msgid "{name}, {from} to {to}: no training for {teams}."
 msgstr "{name}, {from} bis {to}: kein Training für {teams}."
@@ -4813,6 +4808,11 @@ msgstr "Morgen ist Heimspieltag!"
 #: worker/domain/email-login.ts
 msgid "here is your code to set up your access:"
 msgstr "hier ist dein Code, um deinen Zugang einzurichten:"
+
+# ai
+#: src/pages/admin.tsx
+msgid "The legal notice or privacy policy of your club is missing. Your club is the provider of this app and should link both: <0>enter the links</0>."
+msgstr "Impressum oder Datenschutzerklärung deines Vereins fehlen. Dein Verein ist Anbieter dieser App und sollte beides verlinken: <0>Links eintragen</0>."
 
 # ai
 #: modules/gameday/module.ts
@@ -8288,11 +8288,6 @@ msgid "Once a day the app asks kabine.dev for the newest version number and tell
 msgstr "Einmal am Tag fragt die App bei kabine.dev nach der neuesten Versionsnummer und sagt den Admins mit einem Hinweis und einer Push-Nachricht Bescheid. Über deinen Verein und seine Leute wird nichts gesendet."
 
 # ai
-#: src/pages/admin.tsx
-msgid "The legal notice or privacy policy of your club is missing. Your club is the provider of this app and must link both: <0>enter the links</0>."
-msgstr "Impressum oder Datenschutzerklärung deines Vereins fehlen. Dein Verein ist Anbieter dieser App und muss beides verlinken: <0>Links eintragen</0>."
-
-# ai
 #: modules/gameday/app/index.tsx
 msgid "Message the day before, from how many teams"
 msgstr "Hinweis am Vortag, ab wie vielen Mannschaften"
@@ -10503,6 +10498,11 @@ msgstr "Es fahren mit. Wen du nicht mehr mitnehmen kannst, hier abwählen; die F
 #: worker/routes/events.ts
 msgid "{name} is not there"
 msgstr "{name} ist nicht da"
+
+# ai
+#: src/pages/club-settings.tsx
+msgid "Other parents and players then see the last names of children too. Your club's privacy policy should say so."
+msgstr "Dann sehen auch andere Eltern und Spieler die Nachnamen von Kindern. Das sollte in der Datenschutzerklärung deines Vereins stehen."
 
 #: worker/routes/chat.ts
 msgid "You cannot mute yourself."
@@ -15141,11 +15141,6 @@ msgid "{game}. Still free: {open}"
 msgstr "{game}. Noch frei: {open}"
 
 # ai
-#: src/pages/club-settings.tsx
-msgid "It must also cover this app; the Kabine documentation has a template. The notes on the app itself are already in the app under privacy."
-msgstr "Sie muss auch diese App abdecken; die Kabine-Dokumentation hat eine Vorlage. Die Hinweise zur App selbst stehen schon in der App unter Datenschutz."
-
-# ai
 #: modules/gameday/app/list.tsx
 msgid "Home game day · {day}"
 msgstr "Heimspieltag · {day}"
@@ -15489,11 +15484,6 @@ msgstr "Noch niemand eingetragen."
 #: src/faq.tsx
 msgid "What is a passkey and is it safe?"
 msgstr "Was ist ein Passkey und ist das sicher?"
-
-# ai
-#: src/pages/club-settings.tsx
-msgid "Other parents and players then see the last names of children too. Your club's privacy policy has to say so."
-msgstr "Dann sehen auch andere Eltern und Spieler die Nachnamen von Kindern. Das muss in der Datenschutzerklärung deines Vereins stehen."
 
 #: src/pages/join.tsx
 #: src/pages/join.tsx
@@ -17038,6 +17028,11 @@ msgid "{nextDate} · {nextTeams} teams · no message the day before"
 msgstr "{nextDate} · {nextTeams} Mannschaften · kein Hinweis am Vortag"
 
 # ai
+#: src/pages/club-settings.tsx
+msgid "It should also cover this app; the Kabine documentation has a template. The notes on the app itself are already in the app under privacy."
+msgstr "Sie sollte auch diese App abdecken; die Kabine-Dokumentation hat eine Vorlage. Die Hinweise zur App selbst stehen schon in der App unter Datenschutz."
+
+# ai
 #: src/duty-manage.tsx
 msgid "For example the meeting point or what to bring. Whoever is signed up sees “New info”; the reminder before the event mentions it. No notification of its own."
 msgstr "Zum Beispiel Treffpunkt oder was mitzubringen ist. Wer eingetragen ist, sieht „Neue Info“; die Erinnerung vor dem Termin weist darauf hin. Keine eigene Benachrichtigung."
@@ -17641,6 +17636,11 @@ msgstr "SUCHEN NOCH"
 #: src/pages/profile.tsx
 msgid "{teamName} (without parents)"
 msgstr "{teamName} (ohne Eltern)"
+
+# ai
+#: src/result-entry.tsx
+msgid "If the game schedule brings an official result later, it replaces yours."
+msgstr "Bringt der Spielplan später ein offizielles Ergebnis, ersetzt es deine Eingabe."
 
 #: src/pages/team.tsx
 msgid "Special events and own games"

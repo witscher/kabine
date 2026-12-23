@@ -9,6 +9,6 @@
   "Result removed": "Ergebnis entfernt",
   "Guest": "Gast",
   "Enter the sets won, e.g. 3 and 1.": "Trage die gewonnenen Sätze ein, z. B. 3 und 1.",
-  "As soon as the game schedule brings the official result, it replaces yours.": "Sobald der Spielplan das offizielle Ergebnis bringt, ersetzt es deine Eingabe.",
-  "Remove result": "Ergebnis entfernen"
+  "Remove result": "Ergebnis entfernen",
+  "If the game schedule brings an official result later, it replaces yours.": "Bringt der Spielplan später ein offizielles Ergebnis, ersetzt es deine Eingabe."
 }

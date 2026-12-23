@@ -134,7 +134,7 @@ function FanRowLink({ game }: { game: FanGame }) {
         </div>
         {/* Played: the score with the outcome instead of time and venue (those are on the game page) */}
         {game.result && !cancelled ? (
-          <ResultLine home={game.result.home} guest={game.result.guest} isHome={game.isHome} inTable={!!game.game?.inTable} />
+          <ResultLine home={game.result.home} guest={game.result.guest} isHome={game.isHome} showWord={!!game.game?.outcomeWord} />
         ) : (
           <div class="sub">
             {cancelled ? (

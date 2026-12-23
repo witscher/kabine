@@ -62,7 +62,7 @@ function ResultSheet({ event, onClose, onDone }: { event: EventDetail; onClose: 
       ) : null}
       {g.source ? (
         <p class="muted">
-          <Trans>As soon as the game schedule brings the official result, it replaces yours.</Trans>
+          <Trans>If the game schedule brings an official result later, it replaces yours.</Trans>
         </p>
       ) : null}
       <Button variant="primary" size="lg" block disabled={!home || !guest} onClick={() => save({ home: Number(home), guest: Number(guest) })}>

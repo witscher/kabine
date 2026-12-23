@@ -1665,6 +1665,12 @@ test("Ergebnis in der Liste: groß mit Wort, für Spieler unter 14 mit dem Gesic
   await mascotSwitch.click();
   await expect(mascotSwitch).toHaveAttribute("aria-checked", "false");
   await page.request.put("/api/teams/1/games/source", { data: { link: null } });
+
+  // Without a source there is no league table; from D youth on the word stays
+  await row.click();
+  await expect(page.locator(".result-page").getByRole("img", { name: "Sieg" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Tabelle/ })).toHaveCount(0);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/result-no-table.png` });
 });
 
 test("handball.net: Spielplan gleicht sich beim Öffnen der App von selbst ab, höchstens einmal pro Woche", async () => {

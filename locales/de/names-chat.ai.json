@@ -22,7 +22,7 @@
   "First name and initial: Lina B.": "Vorname und erster Buchstabe: Lina B.",
   "First and last name: Lina Berger": "Vor- und Nachname: Lina Berger",
   "After someone leaves the club, all their data is deleted at the next season change at the latest.": "Nach einem Austritt werden alle Daten der Person spätestens beim nächsten Saisonwechsel gelöscht.",
-  "Other parents and players then see the last names of children too. Your club's privacy policy has to say so.": "Dann sehen auch andere Eltern und Spieler die Nachnamen von Kindern. Das muss in der Datenschutzerklärung deines Vereins stehen.",
+  "Other parents and players then see the last names of children too. Your club's privacy policy should say so.": "Dann sehen auch andere Eltern und Spieler die Nachnamen von Kindern. Das sollte in der Datenschutzerklärung deines Vereins stehen.",
   "Only at the season change": "Erst beim Saisonwechsel",
   "{0, plural, one {Chat messages are deleted after # day, at the latest at the season change.} other {Chat messages are deleted after # days, at the latest at the season change.}}": "{0, plural, one {Chatnachrichten werden nach # Tag gelöscht, spätestens beim Saisonwechsel.} other {Chatnachrichten werden nach # Tagen gelöscht, spätestens beim Saisonwechsel.}}",
   "{days, plural, one {{who} had chat messages deleted after # day} other {{who} had chat messages deleted after # days}}": "{days, plural, one {{who} lässt Chatnachrichten nach # Tag löschen} other {{who} lässt Chatnachrichten nach # Tagen löschen}}",

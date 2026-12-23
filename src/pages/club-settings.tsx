@@ -279,7 +279,7 @@ export function ClubProfileForm({
             value={privacyUrl}
             onInput={setPrivacyUrl}
             placeholder="https://"
-            hint={t`It must also cover this app; the Kabine documentation has a template. The notes on the app itself are already in the app under privacy.`}
+            hint={t`It should also cover this app; the Kabine documentation has a template. The notes on the app itself are already in the app under privacy.`}
           />
           <Field label={t`Additional privacy notes (optional)`}>
             {(id) => (
@@ -499,7 +499,7 @@ export function PeopleSection(props: {
       </Field>
       {props.nameStyle === "full" ? (
         <Notice kind="warn">
-          <Trans>Other parents and players then see the last names of children too. Your club's privacy policy has to say so.</Trans>
+          <Trans>Other parents and players then see the last names of children too. Your club's privacy policy should say so.</Trans>
         </Notice>
       ) : null}
       <Field label={t`Delete chat messages`} hint={t`Every night, in all team chats and for everyone. Deleted messages cannot be brought back.`}>
