@@ -7,7 +7,7 @@ import type { EventDetail } from "../../../shared/types";
 import { type DutyBlock, EventDutyManager, forChild } from "../../../src/duty-manage";
 import { Icon } from "../../../src/icons";
 import { invalidate } from "../../../src/store";
-import { Button, CoachMark } from "../../../src/ui";
+import { Button } from "../../../src/ui";
 import { markInfoSeen } from "./helper-info";
 
 interface DutyEventDetail {
@@ -85,7 +85,6 @@ function PastHelpers({ eventId, blocks, canManage, onChanged }: { eventId: numbe
             <Trans>Did someone step in at short notice or not come after all? Add here who helped.</Trans>
           </p>
           <Button size="sm" variant="coach" onClick={() => setOpen(true)}>
-            <CoachMark />
             <Trans>Add helpers</Trans>
           </Button>
         </>
