@@ -493,6 +493,9 @@ const loaded: Record<When, number> = { upcoming: PAGE, past: PAGE };
 
 const byStart = (list: EventSummary[]) => byStartTime([...new Map(list.map((e) => [e.id, e])).values()]);
 
+/** Asked for the events while a module stands in for home (homeTakeover); until the app is opened again. */
+let eventsWanted = false;
+
 export function HomePage() {
   useDocumentTitle(t`Events`);
   const me = useMe();
@@ -517,6 +520,12 @@ export function HomePage() {
   };
   const setPick = (next: Omit<ListPick, "modules">) => updatePick((p) => ({ ...p, ...next }));
   const [declineFor, setDeclineFor] = useState<{ event: EventSummary; p: MyParticipation } | null>(null);
+  const [toEvents, setToEvents] = useState(eventsWanted);
+  const showEvents = (on: boolean) => {
+    eventsWanted = on;
+    setToEvents(on);
+    window.scrollTo(0, 0);
+  };
 
   // Children only as far as parents are involved in their teams
   const children = me.children.filter((c) => c.parentsInCharge);
@@ -673,6 +682,15 @@ export function HomePage() {
     </div>
   ) : null;
 
+  // Something is going on right now (a tournament): it stands in for the page until one asks for the events
+  const nowOn = when === "upcoming" && shown ? modules.find((m) => m.homeTakeover?.active(shown.modules?.[m.manifest.id])) : undefined;
+  const nowData = nowOn ? shown?.modules?.[nowOn.manifest.id] : undefined;
+  if (nowOn && !toEvents) {
+    const View = nowOn.homeTakeover!.view;
+    return <View data={nowData} toEvents={() => showEvents(true)} />;
+  }
+  const nowBack = nowOn?.homeTakeover!.back(nowData);
+
   const firstName = me.person.firstName;
   const childNames = joinNames(children.map((c) => c.firstName));
   // Under the greeting: what the list shows
@@ -728,6 +746,15 @@ export function HomePage() {
       </header>
 
       <div class="content">
+        {nowBack ? (
+          <button type="button" class="card dark list-row now-back" onClick={() => showEvents(false)}>
+            <span class="main">
+              <span class="title">{nowBack.title}</span>
+              <span class="sub">{nowBack.sub}</span>
+            </span>
+            <Icon name="chevron" size={20} />
+          </button>
+        ) : null}
         {/* What waits for the person comes first (modules/<id>/app, homeCards), e.g. an open poll */}
         {modules.map((m) => (m.homeCards ? <m.homeCards key={m.manifest.id} /> : null))}
         <NewsCard />

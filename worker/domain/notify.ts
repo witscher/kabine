@@ -87,15 +87,16 @@ export async function recipientsForPersons(
   return [...new Set((await recipientPairs(db, personIds, topic, teamIds)).map((r) => r.account_id))];
 }
 
-interface RecipientPair {
+export interface RecipientPair {
   account_id: number;
+  person_id: number;
   first_name: string;
   /** 1: the person is the account's own person, 0: a child of the account */
   self: number;
 }
 
-/** Like recipientsForPersons, with the persons each account gets the push for. */
-async function recipientPairs(db: D1Database, personIds: number[], topic: NotificationTopic, teamIds: readonly number[]): Promise<RecipientPair[]> {
+/** Like recipientsForPersons, with the persons each account gets the push for (for enqueuePushEach). */
+export async function recipientPairs(db: D1Database, personIds: number[], topic: NotificationTopic, teamIds: readonly number[]): Promise<RecipientPair[]> {
   if (!personIds.length) return [];
   return all<RecipientPair>(
     db,
@@ -110,7 +111,7 @@ async function recipientPairs(db: D1Database, personIds: number[], topic: Notifi
           JOIN accounts a ON a.person_id = g.guardian_id
          WHERE ${parentsInChargeSql("t.person_id", "SELECT value FROM json_each(?3)")}
       )
-      SELECT DISTINCT pr.account_id, p.first_name, a.person_id = pr.person_id AS self
+      SELECT DISTINCT pr.account_id, pr.person_id, p.first_name, a.person_id = pr.person_id AS self
         FROM pairs pr JOIN accounts a ON a.id = pr.account_id JOIN persons p ON p.id = pr.person_id
        WHERE a.disabled_at IS NULL
          AND NOT EXISTS (

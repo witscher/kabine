@@ -628,6 +628,16 @@ a.list-row:hover {
   background: #faf9f5;
 }
 
+/* Home: back to what is going on right now (homeTakeover in src/module-api.ts) */
+button.now-back,
+button.now-back:hover {
+  background: var(--black);
+  border-radius: var(--radius);
+}
+button.now-back .sub {
+  color: var(--on-dark-2);
+}
+
 .list-row .main {
   flex: 1;
   min-width: 0;

@@ -121,6 +121,16 @@ export interface AppModule {
    * hook eventPage. A plain function, called on every render: no hooks inside, components in `node` may use them.
    */
   homeList?: (ctx: HomeListContext) => HomeListPart | null;
+  /**
+   * Stands in for the whole start page while something is going on right now that concerns the person (a tournament on
+   * its day), with data from the worker hook eventPage; `active` decides from it. `toEvents` shows the events, with a
+   * card `back` on top of them until the app is opened again. Only under "Upcoming", the first active module wins.
+   */
+  homeTakeover?: {
+    active: (data: unknown) => boolean;
+    view: ComponentType<{ data: unknown; toEvents: () => void }>;
+    back: (data: unknown) => { title: string; sub: string };
+  };
   /** Rows (`<li>`) in Profile → My events, the personal calendar, saved by the module itself (worker hook calendarItems). */
   calendarOptions?: ComponentType;
   /** A section on the event page, from `event.modules[<id>]` (worker hook eventDetail). */

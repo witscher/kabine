@@ -40,9 +40,12 @@ export class DutyHub extends DurableObject<Env> {
   }
 }
 
-/** In the EU like the chat rooms; locally (workerd) without jurisdiction. */
-export function dutyHubStub(env: Env, teamId: number) {
-  const name = `duties:${teamId}`;
+/**
+ * The object behind a live channel, by name. The object knows nothing about its channel, so modules use the same class
+ * for theirs ("tournament:12"): a new class would need a migration in every club's wrangler.jsonc. In the EU like the
+ * chat rooms; locally (workerd) without jurisdiction.
+ */
+export function liveHubStub(env: Env, name: string) {
   try {
     const eu = env.DUTY_HUB.jurisdiction("eu");
     return eu.get(eu.idFromName(name));
@@ -52,17 +55,22 @@ export function dutyHubStub(env: Env, teamId: number) {
   }
 }
 
+export const dutyHubStub = (env: Env, teamId: number) => liveHubStub(env, `duties:${teamId}`);
+
+/** Tell everyone connected to a channel to reload. */
+export async function notifyLive(env: Env, name: string): Promise<void> {
+  try {
+    await liveHubStub(env, name).fetch("https://duties.internal/notify", { method: "POST" });
+  } catch (err) {
+    console.warn("Live channel", err);
+  }
+}
+
 /** Live channel of the club events (as CLUB_KEY in worker/domain/duties.ts; team ids are > 0, lists of approved people < 0). */
 const CLUB_KEY = 0;
 
 /** Tell everyone who has the team's helper plan open to reload. */
-export async function notifyDutyChange(env: Env, teamId: number): Promise<void> {
-  try {
-    await dutyHubStub(env, teamId).fetch("https://duties.internal/notify", { method: "POST" });
-  } catch (err) {
-    console.warn("Helper plan live", err);
-  }
-}
+export const notifyDutyChange = (env: Env, teamId: number): Promise<void> => notifyLive(env, `duties:${teamId}`);
 
 /** All live channels of an event: its teams, for club events (no team) the club. */
 export function notifyDutyHubs(env: Env, teamIds: readonly number[], waitUntil: (p: Promise<unknown>) => void): void {
