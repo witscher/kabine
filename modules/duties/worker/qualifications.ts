@@ -217,7 +217,7 @@ qualificationRoutes.get("/duties/qualified/:typeId", async (c) => {
   const events = await all<EventRow>(
     db,
     `SELECT e.id, e.kind, e.starts_at, e.ends_at, e.is_home, e.home_team, e.guest_team, e.title, e.cancelled_at, e.duty_hidden, e.external_ref, e.helper_notes,
-            l.name AS location_name, t.id AS team_id, t.name AS team_name
+            COALESCE(e.place, l.name) AS location_name, t.id AS team_id, t.name AS team_name
        FROM events e
        JOIN teams t ON t.id = (SELECT et.team_id FROM event_teams et WHERE et.event_id = e.id ORDER BY et.team_id LIMIT 1)
        LEFT JOIN locations l ON l.id = e.location_id

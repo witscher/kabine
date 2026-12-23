@@ -398,9 +398,9 @@ For games in the next three days without a meeting time, the team's coaches get 
 
 There are two kinds. Games without handball4all (friendlies, tournaments) stay games with squad, meeting point, helper duties and game statistics. Special events (photo shoot, party) invite everyone in the team, like a training.
 
-Team → Create event first asks "Game" or "Special event". A new game ends after the playing time of the age group and notifies the players of the team (parents by the usual rules). Administration has only special events, because they can apply to several teams or the whole club.
+Team → Create event first asks "Game" or "Special event". A new game ends after the playing time of the age group and notifies the players of the team (parents by the usual rules). Administration → Events → + asks the same; there the team of the game is chosen, and a special event can apply to several teams or the whole club.
 
-A special event has an edit sheet with title, date, time, place and info (instead of "Move"). If date, time or place change, everyone is notified; title and info alone are saved silently. Trainings keep "Move". How those invited respond is one question with four answers (`src/special-attendance.tsx`), because the modes exclude each other.
+A special event has an edit sheet with title, date, time, place and info (instead of "Move"). The place is one of the venues or free text for this event only (`src/place-field.tsx`), also for games created by hand. If date, time or place change, everyone is notified; title and info alone are saved silently. Trainings keep "Move". How those invited respond is one question with three answers, and registration per family is a box under "whoever wants to come says yes" (`src/special-attendance.tsx`), because the modes exclude each other.
 
 Administration → Events (`/verwaltung/sondertermine`, `GET /api/admin/events`) lists the trainings, games and special events of all teams by day, upcoming or past, 30 at a time, with filters by team, venue and kind. Admins without a team see the same list on their start page.
 

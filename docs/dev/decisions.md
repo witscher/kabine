@@ -567,3 +567,12 @@ Clubs found the helper duties too complex: "who helps" sat on the duty type, "he
 - **Taking turns by distance** instead of list order after the last block: with several lists or games entered late, the old rule could give one team two turns in a row.
 - **Prior knowledge is asked at the first sign-up** instead of sending people to their profile first.
 - **Left out on purpose:** templates for special events, a preview of the coming turns, "all teams" as a choice, team staff as helpers.
+
+## Free text as the place of an event (December 2026)
+
+Special events and friendlies often take place somewhere that comes up once: a barbecue area, another club's ground. Entering each as a venue filled the list everyone chooses from.
+
+- **Text on the event** (`events.place`), not a hidden row in `locations`: every list, filter, plan and import of venues would have had to leave such rows out, and somebody would have had to clean them up. The text goes with the event.
+- **A venue or text, never both** (`worker/domain/event-place.ts`). An app from before the update only knows venues: a venue it sends replaces the text, "no venue" keeps it.
+- **Not for trainings** (their venue comes from the plan, and the plan checks for clashes) and not for games from a schedule.
+- **No address and no map** for the text. Whoever needs directions enters a venue.

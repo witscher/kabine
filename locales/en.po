@@ -743,6 +743,10 @@ msgstr "Reason (required)"
 msgid "{name} now also plays for {teamName}."
 msgstr "{name} now also plays for {teamName}."
 
+#: worker/routes/events.ts
+msgid "A training takes place at one of the venues."
+msgstr "A training takes place at one of the venues."
+
 #: src/pages/list-import.tsx
 #: src/pages/setup-wizard.tsx
 msgid "Choose export file"
@@ -3341,10 +3345,6 @@ msgstr "Address missing"
 msgid "Price"
 msgstr "Price"
 
-#: src/special-attendance.tsx
-msgid "For example for the summer party"
-msgstr "For example for the summer party"
-
 #: src/result-entry.tsx
 msgid "Result removed"
 msgstr "Result removed"
@@ -4110,6 +4110,7 @@ msgid "Stay in their team unless something else is chosen."
 msgstr "Stay in their team unless something else is chosen."
 
 #: src/list-import.tsx
+#: src/pages/special.tsx
 msgid "Please choose"
 msgstr "Please choose"
 
@@ -5426,10 +5427,6 @@ msgstr "Parent link"
 #: src/pages/privacy.tsx
 msgid "What data does the app store?"
 msgstr "What data does the app store?"
-
-#: src/special-attendance.tsx
-msgid "Families register with a number of people"
-msgstr "Families register with a number of people"
 
 #: src/list-import.tsx
 msgid "exists already, members are added"
@@ -8020,6 +8017,7 @@ msgstr "one vote per family"
 
 #: src/all-events.tsx
 #: src/pages/admin.tsx
+#: src/pages/special.tsx
 msgctxt "filter"
 msgid "Team"
 msgstr "Team"
@@ -9426,6 +9424,10 @@ msgstr "declined"
 #: src/pages/team.tsx
 msgid "Please enter valid numbers (deadlines 0 to 168 hours)."
 msgstr "Please enter valid numbers (deadlines 0 to 168 hours)."
+
+#: src/place-field.tsx
+msgid "Another place (enter it)"
+msgstr "Another place (enter it)"
 
 #: src/pages/chat.tsx
 msgid "This chat does not exist or you have no access."
@@ -10923,6 +10925,10 @@ msgstr "Game against {opponent}"
 msgid "New info on {label} on {date} at {meetAt}."
 msgstr "New info on {label} on {date} at {meetAt}."
 
+#: src/place-field.tsx
+msgid "Name or address of the place"
+msgstr "Name or address of the place"
+
 #: modules/carpools/app/card.tsx
 #: modules/carpools/app/card.tsx
 #: modules/polls/app/pages.tsx
@@ -11588,6 +11594,10 @@ msgstr "Delete group {teamName}?"
 msgid "Only one is possible: without attendance, optional attendance or registration per family."
 msgstr "Only one is possible: without attendance, optional attendance or registration per family."
 
+#: src/place-field.tsx
+msgid "e.g. barbecue area at the lake"
+msgstr "e.g. barbecue area at the lake"
+
 #: modules/gameday/app/pages.tsx
 msgid "Message the day before"
 msgstr "Message the day before"
@@ -11613,10 +11623,6 @@ msgstr "{fresh, plural, one {Add # player} other {Add # players}}"
 #: modules/fans/worker/index.ts
 msgid "You follow {team} as a fan."
 msgstr "You follow {team} as a fan."
-
-#: src/pages/admin.tsx
-msgid "Tap an event to edit, cancel or delete it. You create games by hand in the team (Team → Create event)."
-msgstr "Tap an event to edit, cancel or delete it. You create games by hand in the team (Team → Create event)."
 
 #: src/pages/join.tsx
 msgid "Someone else wants to set up their access on this device? Sign out in the profile first, then open the link again."
@@ -11721,6 +11727,10 @@ msgstr "Notifications for {firstName}"
 #: worker/domain/email-login.ts
 msgid "{code} is your sign-in code for {app}"
 msgstr "{code} is your sign-in code for {app}"
+
+#: src/pages/admin-home.tsx
+msgid "Game or special event, for every team"
+msgstr "Game or special event, for every team"
 
 #: src/pages/join.tsx
 msgid "Your previous passkeys and sessions will be signed out, and the e-mail address and mobile number of your access are removed. You can enter a new address here. If you subscribed to the calendar, subscribe to it again in your profile afterwards."
@@ -11846,6 +11856,10 @@ msgstr "{actorName} ({teamName}) asks {playerName} to help out in the game on {w
 msgid "Search person"
 msgstr "Search person"
 
+#: src/special-attendance.tsx
+msgid "Families register together"
+msgstr "Families register together"
+
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
 msgid "Add person"
@@ -11884,6 +11898,8 @@ msgstr "Undo cancellation"
 msgid "Short-notice decline"
 msgstr "Short-notice decline"
 
+#: src/pages/admin-home.tsx
+#: src/pages/admin.tsx
 #: src/pages/special.tsx
 #: src/pages/special.tsx
 #: src/pages/special.tsx
@@ -14084,8 +14100,6 @@ msgstr "Delete for good"
 msgid "synced"
 msgstr "synced"
 
-#: src/pages/admin-home.tsx
-#: src/pages/admin.tsx
 #: src/pages/group.tsx
 msgid "Create special event"
 msgstr "Create special event"
@@ -15800,6 +15814,10 @@ msgstr "{who} made {team} the main team of {person}"
 msgid "Profile picture saved."
 msgstr "Profile picture saved."
 
+#: src/special-attendance.tsx
+msgid "One registration per family with the number of people, for example for the summer party"
+msgstr "One registration per family with the number of people, for example for the summer party"
+
 #: modules/carpools/app/card.tsx
 msgid "Free seats"
 msgstr "Free seats"
@@ -16721,6 +16739,7 @@ msgstr "You already have a calendar link. For security reasons the app does not 
 msgid "To link another child, e.g. a sibling, ask the coach for a new parent link."
 msgstr "To link another child, e.g. a sibling, ask the coach for a new parent link."
 
+#: src/pages/admin.tsx
 #: src/pages/group.tsx
 msgid "Tap an event to edit, cancel or delete it."
 msgstr "Tap an event to edit, cancel or delete it."
@@ -17139,10 +17158,6 @@ msgstr "I'm driving"
 msgid "are looking for a ride ({seats})"
 msgstr "are looking for a ride ({seats})"
 
-#: src/pages/admin-home.tsx
-msgid "For one or more teams or the whole club"
-msgstr "For one or more teams or the whole club"
-
 #: src/pages/team.tsx
 msgctxt "abbreviated"
 msgid "Born {year}"
@@ -17268,9 +17283,7 @@ msgstr "Nothing is shown in its place then."
 msgid "Every night, in all team chats and for everyone. Deleted messages cannot be brought back."
 msgstr "Every night, in all team chats and for everyone. Deleted messages cannot be brought back."
 
-#: worker/routes/events.ts
-#: worker/routes/events.ts
-#: worker/routes/manual-games.ts
+#: worker/domain/event-place.ts
 msgid "Unknown location."
 msgstr "Unknown location."
 

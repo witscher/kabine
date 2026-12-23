@@ -8,6 +8,7 @@ import { type AppEnv, intParam, requireActor } from "../app";
 import { isCoachOf } from "../auth/actor";
 import { loadClub } from "../domain/club";
 import { managedEvent } from "../domain/duties";
+import { eventPlace, placeFields } from "../domain/event-place";
 import { teamGameMinutes } from "../domain/events";
 import { requireTeam } from "../domain/groups";
 import { notifyPersons, shortDate, shortTime } from "../domain/notify";
@@ -32,7 +33,7 @@ const manualGameSchema = z.object({
   isHome: z.boolean(),
   date: z.string().refine(isDate, { error: () => t`Invalid date.` }),
   time: z.string().refine(isTime, { error: () => t`Invalid time.` }),
-  locationId: z.number().int().positive().nullable().optional(),
+  ...placeFields,
 });
 
 /** Game not from a game schedule (friendlies, tournaments, Bambinis, Minis). The team is notified. */
@@ -44,15 +45,16 @@ manualGameRoutes.post("/duties/teams/:id/games", async (c) => {
   const input = parse(manualGameSchema, await readJson(c.req.raw));
   const startsAt = `${input.date}T${input.time}`;
   if (startsAt <= nowLocal()) throw badRequest(t`The game must be in the future.`);
-  if (input.locationId != null && !(await first(c.env.DB, "SELECT 1 AS ok FROM locations WHERE id = ?", input.locationId))) throw badRequest(t`Unknown location.`);
+  const where = await eventPlace(c.env.DB, input);
   const own = (await loadClub(c.env.DB)).name;
   const row = await first<{ id: number }>(
     c.env.DB,
-    `INSERT INTO events (kind, starts_at, ends_at, location_id, home_team, guest_team, is_home)
-     VALUES ('game', ?, ?, ?, ?, ?, ?) RETURNING id`,
+    `INSERT INTO events (kind, starts_at, ends_at, location_id, place, home_team, guest_team, is_home)
+     VALUES ('game', ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
     startsAt,
     addMinutesLocal(startsAt, await teamGameMinutes(c.env.DB, teamId)),
-    input.locationId ?? null,
+    where.locationId,
+    where.place,
     input.isHome ? own : input.opponent,
     input.isHome ? input.opponent : own,
     input.isHome ? 1 : 0,
@@ -61,7 +63,7 @@ manualGameRoutes.post("/duties/teams/:id/games", async (c) => {
   c.executionCtx.waitUntil(notifyDutyChange(c.env, teamId));
 
   const team = await first<{ name: string }>(c.env.DB, "SELECT name FROM teams WHERE id = ?", teamId);
-  const loc = input.locationId ? await first<{ name: string }>(c.env.DB, "SELECT name FROM locations WHERE id = ?", input.locationId) : null;
+  const loc = where.locationId ? await first<{ name: string }>(c.env.DB, "SELECT name FROM locations WHERE id = ?", where.locationId) : null;
   const players = await all<{ person_id: number }>(
     c.env.DB,
     `SELECT tm.person_id FROM team_memberships tm JOIN persons p ON p.id = tm.person_id
@@ -69,7 +71,7 @@ manualGameRoutes.post("/duties/teams/:id/games", async (c) => {
     teamId,
   );
   const opponent = input.opponent;
-  const place = loc?.name;
+  const place = where.place ?? loc?.name;
   c.executionCtx.waitUntil(
     notifyPersons(
       c.env,

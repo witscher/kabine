@@ -185,6 +185,9 @@ export interface LocationRef {
   kind: "hall" | "custom" | "external";
 }
 
+/** Where an event takes place: a venue, or free text for this event only (then without id, address and map). */
+export type EventPlace = Omit<LocationRef, "id"> & { id: number | null };
+
 export type EventKind = "training" | "game" | "special";
 
 /** Effective status of a person for an event. */
@@ -285,7 +288,7 @@ export interface EventSummary {
   shortTitle: string;
   startsAt: string;
   endsAt: string | null;
-  location: LocationRef | null;
+  location: EventPlace | null;
   teams: TeamRef[];
   /** Special event of a training group (e.g. goalkeeper training): under the chip "Training" instead of "Other" */
   asTraining: boolean;

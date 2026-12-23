@@ -52,7 +52,7 @@ export function AdminPage() {
   // Found by the search, but without a line of their own: they are part of another page
   const parts: Item[] = [
     { href: "/verwaltung/gruppen", icon: "users", title: t`Groups`, sub: t`Only chat and special events, e.g. coaching team` },
-    { href: "/verwaltung/termin-neu", icon: "plus", title: t`Create special event`, sub: t`For one or more teams or the whole club` },
+    { href: "/verwaltung/termin-neu", icon: "plus", title: t`Create event`, sub: t`Game or special event, for every team` },
     { href: "/verwaltung/verein", icon: "link", title: t`Group invitation links`, sub: t`Switch team links on or off for the whole club` },
   ];
   return (

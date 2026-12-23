@@ -34,6 +34,8 @@ export interface EventRow {
   starts_at: string;
   ends_at: string | null;
   location_id: number | null;
+  /** Free text instead of a venue (worker/domain/event-place.ts) */
+  place: string | null;
   notes: string | null;
   rule_id: number | null;
   rule_date: string | null;
@@ -76,7 +78,7 @@ export interface EventRow {
   cancelled_by_last: string | null;
 }
 
-export const EVENT_COLUMNS = `e.*, l.name AS loc_name, l.address AS loc_address, l.map_url AS loc_map_url, l.kind AS loc_kind,
+export const EVENT_COLUMNS = `e.*, COALESCE(e.place, l.name) AS loc_name, l.address AS loc_address, l.map_url AS loc_map_url, l.kind AS loc_kind,
          tp.decline_hours AS plan_decline_hours,
          cp.first_name AS cancelled_by_first, cp.last_name AS cancelled_by_last`;
 
@@ -826,7 +828,7 @@ export function toSummary(e: EventRow, ctx: EventContext, actor: Actor, now: num
     startsAt: e.starts_at,
     endsAt: e.ends_at,
     location:
-      e.location_id != null && e.loc_name
+      e.loc_name
         ? { id: e.location_id, name: e.loc_name, address: e.loc_address, mapUrl: e.loc_map_url, kind: e.loc_kind ?? "custom" }
         : null,
     teams: teamRefs,

@@ -37,8 +37,8 @@
   "As for training": "Wie beim Training",
   "Only whoever wants to come says yes": "Nur wer mag, sagt zu",
   "Nobody is expected or reminded": "Niemand wird erwartet oder erinnert",
-  "Families register with a number of people": "Familien melden sich mit Personenzahl an",
-  "For example for the summer party": "Zum Beispiel fürs Sommerfest",
+  "Families register together": "Familien melden sich gemeinsam an",
+  "One registration per family with the number of people, for example for the summer party": "Eine Anmeldung je Familie mit Personenzahl, zum Beispiel fürs Sommerfest",
   "No answer needed": "Keine Antwort nötig",
   "Whoever wants to just comes along": "Wer mag, kommt einfach",
   "How do those invited respond?": "Wie antworten die Eingeladenen?",
@@ -47,5 +47,9 @@
   "Opponent, start of play and venue come from the game schedule and cannot be changed here.": "Gegner, Spielbeginn und Ort kommen aus dem Spielplan und lassen sich hier nicht ändern.",
   "Only games have an opponent.": "Nur Spiele haben einen Gegner.",
   "{oldLabel} on {date} is now: {label}.": "{oldLabel} am {date} ist jetzt: {label}.",
-  "Only special events and games created by hand can be deleted. Please cancel trainings and games from a schedule instead.": "Nur Sondertermine und von Hand angelegte Spiele lassen sich löschen. Trainings und Spiele aus einem Spielplan bitte absagen."
+  "Only special events and games created by hand can be deleted. Please cancel trainings and games from a schedule instead.": "Nur Sondertermine und von Hand angelegte Spiele lassen sich löschen. Trainings und Spiele aus einem Spielplan bitte absagen.",
+  "A training takes place at one of the venues.": "Ein Training findet an einem der eingetragenen Orte statt.",
+  "Another place (enter it)": "Anderer Ort (selbst eingeben)",
+  "Name or address of the place": "Name oder Adresse des Ortes",
+  "e.g. barbecue area at the lake": "z. B. Grillplatz am See"
 }

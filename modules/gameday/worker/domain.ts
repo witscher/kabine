@@ -81,7 +81,7 @@ function homeGamesFrom(db: D1Database, versions: CacheVersions, today: string): 
     (
       await all<{ id: number; starts_at: string; team_id: number; hall: string | null }>(
         db,
-        `SELECT e.id, e.starts_at, et.team_id, l.name AS hall
+        `SELECT e.id, e.starts_at, et.team_id, COALESCE(e.place, l.name) AS hall
            FROM events e JOIN event_teams et ON et.event_id = e.id JOIN teams t ON t.id = et.team_id AND t.kind = 'team'
            LEFT JOIN locations l ON l.id = e.location_id
           WHERE e.kind = 'game' AND e.is_home = 1 AND e.cancelled_at IS NULL AND e.starts_at >= ?

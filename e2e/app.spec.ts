@@ -135,6 +135,33 @@ test("Admin legt einen Sondertermin für eine Mannschaft an", async () => {
   await expect(page).toHaveURL(/\/termine\/\d+/);
 });
 
+test("Admin legt ein Freundschaftsspiel mit freiem Ort über die Terminverwaltung an", async () => {
+  const { page } = admin;
+  await page.goto("/verwaltung/termin-neu");
+  await page.getByRole("button", { name: "Spiel", exact: true }).click();
+  // The club has one team so far, so the form does not ask for it
+  await page.getByLabel("Gegner oder Turnier").fill("SG Muster");
+  await page.getByLabel("Datum").fill("2099-07-01");
+  await page.getByLabel("Spielbeginn").fill("15:00");
+  await page.getByLabel(/\(optional\)$/).first().selectOption({ label: "Anderer Ort (selbst eingeben)" });
+  await page.getByLabel("Name oder Adresse des Ortes").fill("Sportpark am See");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/admin-game.png`, fullPage: true });
+  await page.getByRole("button", { name: "Spiel anlegen" }).click();
+  await expect(page).toHaveURL(/\/termine\/\d+/);
+  await expect(page.getByText("Sportpark am See").first()).toBeVisible();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/admin-game-page.png` });
+
+  // The edit sheet knows the text; one of the venues replaces it
+  await eventMenu(page, /^Bearbeiten/);
+  const sheet = page.getByRole("dialog", { name: "Spiel bearbeiten" });
+  await expect(sheet.getByLabel("Name oder Adresse des Ortes")).toHaveValue("Sportpark am See");
+  await sheet.getByRole("button", { name: "Schließen" }).click();
+  // Gone again, so that the other tests find the schedule as it was
+  const id = /\/termine\/(\d+)/.exec(page.url())![1];
+  const gone = await page.request.delete(`/api/events/${id}`, { headers: { origin: new URL(page.url()).origin } });
+  expect(gone.ok()).toBe(true);
+});
+
 test("Trainer bekommt einen persönlichen Link vom Admin", async ({ browser }) => {
   const { page } = admin;
   await page.goto("/verwaltung/personen");
@@ -2830,8 +2857,19 @@ test("Sondertermine: ohne Anwesenheit, freiwillige Teilnahme und Anmeldung je Fa
   await c.goto("/team/1/termin-neu");
   await c.getByLabel("Titel").fill("Kick-off Sammelalbum");
   await c.getByLabel("Datum").fill("2099-08-01");
-  // One question, four answers; without a choice everyone is expected
+  // One question, three answers; without a choice everyone is expected
   await expect(c.getByRole("radio", { name: /Alle kommen/ })).toBeChecked();
+  // The box for families always shows: ticking it takes "whoever wants to", another answer unticks it
+  const families = c.getByRole("checkbox", { name: /Familien melden sich gemeinsam an/ });
+  await expect(families).not.toBeChecked();
+  await families.check();
+  await expect(c.getByRole("radio", { name: /Nur wer mag, sagt zu/ })).toBeChecked();
+  if (process.env.E2E_SHOTS) {
+    await families.scrollIntoViewIfNeeded();
+    await c.screenshot({ path: `${process.env.E2E_SHOTS}/attendance-choice.png` });
+  }
+  await c.getByRole("radio", { name: /Alle kommen/ }).check();
+  await expect(families).not.toBeChecked();
   await c.getByRole("radio", { name: /Nur wer mag, sagt zu/ }).check();
   await c.getByRole("radio", { name: /Keine Antwort nötig/ }).check();
   await expect(c.getByRole("radio", { name: /Nur wer mag, sagt zu/ })).not.toBeChecked();
@@ -2871,7 +2909,8 @@ test("Sondertermin mit Anmeldung je Familie: Zahl je Familie statt Zusage, Warnu
   // Switching an existing event: warning in the edit sheet
   await eventMenu(c, /^Bearbeiten/);
   const sheet = c.getByRole("dialog", { name: "Termin bearbeiten" });
-  await sheet.getByRole("radio", { name: /Familien melden sich/ }).check();
+  await sheet.getByRole("checkbox", { name: /Familien melden sich gemeinsam an/ }).check();
+  await expect(sheet.getByRole("radio", { name: /Nur wer mag, sagt zu/ })).toBeChecked();
   await expect(sheet).toContainText("Alle Eingeladenen bekommen beim Speichern eine Benachrichtigung");
   await sheet.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(c.getByText("Anmeldung je Familie: Gebt bitte an, wie viele aus eurer Familie kommen.")).toBeVisible();

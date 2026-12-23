@@ -49,7 +49,7 @@ export async function listAllEvents(db: D1Database, actor: Actor, f: AllEventsFi
   }
   const rows = await all<Row>(
     db,
-    `${ids}SELECT e.id, e.kind, e.title, e.starts_at, e.ends_at, e.club_wide, e.cancelled_at, e.home_team, e.guest_team, e.is_home, l.name AS loc_name
+    `${ids}SELECT e.id, e.kind, e.title, e.starts_at, e.ends_at, e.club_wide, e.cancelled_at, e.home_team, e.guest_team, e.is_home, COALESCE(e.place, l.name) AS loc_name
        FROM ${from} LEFT JOIN locations l ON l.id = e.location_id
       WHERE ${where} ORDER BY e.starts_at${dir}, e.id${dir} LIMIT ${param(f.limit + 1)}`,
     ...params,

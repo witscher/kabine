@@ -35,6 +35,7 @@ import { CREATOR_IN_CHARGE_SQL, dutyManagers, ensureEventDuties, loadDutyTypes, 
 import { notifyDutyHubs } from "../duties/hub";
 import { loadCoachHints } from "../domain/coach-hints";
 import { loadEventPage } from "../domain/event-page";
+import { eventPlace, placeFields } from "../domain/event-place";
 import { elsewhereFor } from "../domain/elsewhere";
 import { loadLeagueTable } from "../domain/league-table";
 import { absenceChangeable, leaderAccounts, leaderEntries, leaderPeople, loadLeaders } from "../domain/leaders";
@@ -763,7 +764,7 @@ const updateSchema = z.object({
   title: lineText().min(1).max(80).optional(),
   startsAt: z.string().refine(isLocalDateTime, { error: () => t`Invalid time` }).optional(),
   endsAt: z.string().refine(isLocalDateTime, { error: () => t`Invalid time` }).nullable().optional(),
-  locationId: z.number().int().positive().nullable().optional(),
+  ...placeFields,
   notes: z.string().trim().max(1000).nullable().optional(),
   meetingPoint: z.string().trim().max(200).nullable().optional(),
   meetingTime: z.string().refine(isTime, { error: () => t`Invalid time` }).nullable().optional(),
@@ -868,7 +869,7 @@ eventRoutes.patch("/events/:id", async (c) => {
   const { event, ctx, teams } = await managedEvent(c.env.DB, actor, intParam(c, "id"));
   const startsAt = input.startsAt ?? event.starts_at;
   const manualGame = isManualGame(event);
-  if (event.kind === "game" && !manualGame && [input.startsAt, input.endsAt, input.locationId, input.opponent, input.isHome].some((v) => v !== undefined)) {
+  if (event.kind === "game" && !manualGame && [input.startsAt, input.endsAt, input.locationId, input.place, input.opponent, input.isHome].some((v) => v !== undefined)) {
     throw badRequest(t`Opponent, start of play and venue come from the game schedule and cannot be changed here.`, "schedule_game");
   }
   const shift = startsAt === event.starts_at ? 0 : minutesBetween(event.starts_at, startsAt);
@@ -883,12 +884,11 @@ eventRoutes.patch("/events/:id", async (c) => {
   const modes = attendanceModes(modeInput, event);
   if (!manualGame && (input.opponent !== undefined || input.isHome !== undefined)) throw badRequest(t`Only games have an opponent.`);
   const pairing = manualGame ? await changedPairing(c.env.DB, event, input) : null;
-  if (input.locationId != null) {
-    const loc = await first(c.env.DB, "SELECT 1 AS ok FROM locations WHERE id = ?", input.locationId);
-    if (!loc) throw badRequest(t`Unknown location.`);
-  }
+  if (event.kind === "training" && input.place) throw badRequest(t`A training takes place at one of the venues.`);
+  const where = await eventPlace(c.env.DB, input, event);
+  const placeChanged = where.locationId !== event.location_id || where.place !== event.place;
   const moved =
-    startsAt !== event.starts_at || (input.locationId !== undefined && input.locationId !== event.location_id) || endsAt !== event.ends_at;
+    startsAt !== event.starts_at || placeChanged || endsAt !== event.ends_at;
   if (moved && localToInstant(event.starts_at) <= Date.now()) throw conflict(t`Past events cannot be moved.`);
   // Not into the past either (the app's date picker prevents it; this is for direct calls)
   if (startsAt !== event.starts_at && startsAt <= nowLocal()) throw badRequest(t`The event must be in the future.`);
@@ -900,14 +900,15 @@ eventRoutes.patch("/events/:id", async (c) => {
   const blocks = event.kind !== "game" && (shift || dueAfter !== dueAfterNew) ? await all<{ id: number; starts_at: string; ends_at: string }>(c.env.DB, "SELECT id, starts_at, ends_at FROM event_duties WHERE event_id = ?", event.id) : [];
   const update = stmt(
     c.env.DB,
-    `UPDATE events SET title = ?, starts_at = ?, ends_at = ?, location_id = ?, notes = ?, meeting_point = ?, meeting_time = ?,
+    `UPDATE events SET title = ?, starts_at = ?, ends_at = ?, location_id = ?, place = ?, notes = ?, meeting_point = ?, meeting_time = ?,
        coach_notes = ?, decline_hours = ?, is_detached = ?, no_attendance = ?, optional_attendance = ?, family_attendance = ?,
        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
      WHERE id = ?`,
     input.title ?? event.title,
     startsAt,
     endsAt,
-    input.locationId === undefined ? event.location_id : input.locationId,
+    where.locationId,
+    where.place,
     input.notes === undefined ? event.notes : input.notes,
     input.meetingPoint === undefined ? event.meeting_point : input.meetingPoint,
     input.meetingTime === undefined ? event.meeting_time : input.meetingTime,
@@ -980,7 +981,7 @@ eventRoutes.patch("/events/:id", async (c) => {
       { teamIds: teams.map((tm) => tm.id), exclude: [actor.accountId] },
     );
     // Others (fans) only care about the start and the venue, not the end or the meeting point
-    if (!event.cancelled_at && (fresh.starts_at !== event.starts_at || fresh.location_id !== event.location_id)) {
+    if (!event.cancelled_at && (fresh.starts_at !== event.starts_at || placeChanged)) {
       await moduleEventChanged(c.env, changeOf("moved", event, teams, fresh.starts_at, actor));
     }
   }
@@ -1083,7 +1084,7 @@ const specialSchema = z.object({
   title: lineText().min(1, { error: () => t`Please enter a title.` }).max(80),
   startsAt: z.string().refine(isLocalDateTime, { error: () => t`Invalid start` }),
   endsAt: z.string().refine(isLocalDateTime, { error: () => t`Invalid end` }).nullable().optional(),
-  locationId: z.number().int().positive().nullable().optional(),
+  ...placeFields,
   notes: z.string().trim().max(1000).nullable().optional(),
   teamIds: z.array(z.number().int().positive()).max(30).default([]),
   clubWide: z.boolean().default(false),
@@ -1130,7 +1131,7 @@ eventRoutes.post("/events", async (c) => {
   if (input.endsAt && input.endsAt <= input.startsAt) throw badRequest(t`The end must be after the start.`);
   const modes = attendanceModes(input, { no_attendance: 0, optional_attendance: 0, family_attendance: 0 });
   const db = c.env.DB;
-  if (input.locationId != null && !(await first(db, "SELECT 1 AS ok FROM locations WHERE id = ?", input.locationId))) throw badRequest(t`Unknown location.`);
+  const where = await eventPlace(db, input);
   if (teamIds.length && (await all<{ id: number }>(db, "SELECT id FROM teams WHERE id IN (SELECT value FROM json_each(?))", JSON.stringify(teamIds))).length !== teamIds.length) {
     throw badRequest(t`Unknown team.`, "unknown_team");
   }
@@ -1140,13 +1141,14 @@ eventRoutes.post("/events", async (c) => {
   const [inserted] = await db.batch<{ id: number }>([
     stmt(
       db,
-      `INSERT INTO events (kind, title, starts_at, ends_at, location_id, notes, club_wide, decline_hours, created_by,
+      `INSERT INTO events (kind, title, starts_at, ends_at, location_id, place, notes, club_wide, decline_hours, created_by,
                            no_attendance, optional_attendance, family_attendance)
-       VALUES ('special', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+       VALUES ('special', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
       input.title,
       input.startsAt,
       input.endsAt ?? null,
-      input.locationId ?? null,
+      where.locationId,
+      where.place,
       input.notes ?? null,
       input.clubWide ? 1 : 0,
       input.declineHours ?? null,

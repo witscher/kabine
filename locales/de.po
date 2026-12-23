@@ -827,6 +827,11 @@ msgid "{name} now also plays for {teamName}."
 msgstr "{name} spielt jetzt auch in der {teamName}."
 
 # ai
+#: worker/routes/events.ts
+msgid "A training takes place at one of the venues."
+msgstr "Ein Training findet an einem der eingetragenen Orte statt."
+
+# ai
 #: src/pages/list-import.tsx
 #: src/pages/setup-wizard.tsx
 msgid "Choose export file"
@@ -3727,11 +3732,6 @@ msgid "Price"
 msgstr "Preis"
 
 # ai
-#: src/special-attendance.tsx
-msgid "For example for the summer party"
-msgstr "Zum Beispiel fürs Sommerfest"
-
-# ai
 #: src/result-entry.tsx
 msgid "Result removed"
 msgstr "Ergebnis entfernt"
@@ -4593,6 +4593,7 @@ msgstr "Bleiben in ihrer Mannschaft, sofern nichts anderes gewählt wird."
 
 # ai
 #: src/list-import.tsx
+#: src/pages/special.tsx
 msgid "Please choose"
 msgstr "Bitte wählen"
 
@@ -6069,11 +6070,6 @@ msgstr "Elternlink"
 #: src/pages/privacy.tsx
 msgid "What data does the app store?"
 msgstr "Welche Daten speichert die App?"
-
-# ai
-#: src/special-attendance.tsx
-msgid "Families register with a number of people"
-msgstr "Familien melden sich mit Personenzahl an"
 
 # ai
 #: src/list-import.tsx
@@ -8998,6 +8994,7 @@ msgstr "eine Stimme je Familie"
 
 #: src/all-events.tsx
 #: src/pages/admin.tsx
+#: src/pages/special.tsx
 msgctxt "filter"
 msgid "Team"
 msgstr "Mannschaft"
@@ -10578,6 +10575,11 @@ msgstr "abgesagt"
 #: src/pages/team.tsx
 msgid "Please enter valid numbers (deadlines 0 to 168 hours)."
 msgstr "Bitte gültige Zahlen eingeben (Fristen 0 bis 168 Stunden)."
+
+# ai
+#: src/place-field.tsx
+msgid "Another place (enter it)"
+msgstr "Anderer Ort (selbst eingeben)"
 
 #: src/pages/chat.tsx
 msgid "This chat does not exist or you have no access."
@@ -12232,6 +12234,11 @@ msgstr "Spiel gegen {opponent}"
 msgid "New info on {label} on {date} at {meetAt}."
 msgstr "Neue Infos zu {label} am {date} um {meetAt}."
 
+# ai
+#: src/place-field.tsx
+msgid "Name or address of the place"
+msgstr "Name oder Adresse des Ortes"
+
 #: modules/carpools/app/card.tsx
 #: modules/carpools/app/card.tsx
 #: modules/polls/app/pages.tsx
@@ -12983,6 +12990,11 @@ msgid "Only one is possible: without attendance, optional attendance or registra
 msgstr "Es geht nur eins: ohne Anwesenheit, freiwillige Teilnahme oder Anmeldung je Familie."
 
 # ai
+#: src/place-field.tsx
+msgid "e.g. barbecue area at the lake"
+msgstr "z. B. Grillplatz am See"
+
+# ai
 #: modules/gameday/app/pages.tsx
 msgid "Message the day before"
 msgstr "Hinweis am Vortag"
@@ -13013,11 +13025,6 @@ msgstr "{fresh, plural, one {# Spieler anlegen} other {# Spieler anlegen}}"
 #: modules/fans/worker/index.ts
 msgid "You follow {team} as a fan."
 msgstr "Du folgst {team} als Fan."
-
-# ai
-#: src/pages/admin.tsx
-msgid "Tap an event to edit, cancel or delete it. You create games by hand in the team (Team → Create event)."
-msgstr "Tippe einen Termin an, um ihn zu bearbeiten, abzusagen oder zu löschen. Spiele legst du von Hand bei der Mannschaft an (Team → Termin anlegen)."
 
 # ai
 #: src/pages/join.tsx
@@ -13140,6 +13147,11 @@ msgstr "Benachrichtigungen für {firstName}"
 #: worker/domain/email-login.ts
 msgid "{code} is your sign-in code for {app}"
 msgstr "{code} ist dein Anmeldecode für {app}"
+
+# ai
+#: src/pages/admin-home.tsx
+msgid "Game or special event, for every team"
+msgstr "Spiel oder Sondertermin, für jede Mannschaft"
 
 # ai
 #: src/pages/join.tsx
@@ -13279,6 +13291,11 @@ msgstr "{actorName} ({teamName}) fragt {playerName} für das Spiel am {when} als
 msgid "Search person"
 msgstr "Person suchen"
 
+# ai
+#: src/special-attendance.tsx
+msgid "Families register together"
+msgstr "Familien melden sich gemeinsam an"
+
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
 msgid "Add person"
@@ -13321,6 +13338,8 @@ msgstr "Absage zurücknehmen"
 msgid "Short-notice decline"
 msgstr "Kurzfristige Absage"
 
+#: src/pages/admin-home.tsx
+#: src/pages/admin.tsx
 #: src/pages/special.tsx
 #: src/pages/special.tsx
 #: src/pages/special.tsx
@@ -15773,8 +15792,6 @@ msgstr "Endgültig löschen"
 msgid "synced"
 msgstr "synchronisiert"
 
-#: src/pages/admin-home.tsx
-#: src/pages/admin.tsx
 #: src/pages/group.tsx
 msgid "Create special event"
 msgstr "Sondertermin anlegen"
@@ -17683,6 +17700,11 @@ msgstr "{who} hat {team} als Stammmannschaft von {person} festgelegt"
 msgid "Profile picture saved."
 msgstr "Profilbild gespeichert."
 
+# ai
+#: src/special-attendance.tsx
+msgid "One registration per family with the number of people, for example for the summer party"
+msgstr "Eine Anmeldung je Familie mit Personenzahl, zum Beispiel fürs Sommerfest"
+
 #: modules/carpools/app/card.tsx
 msgid "Free seats"
 msgstr "Freie Plätze"
@@ -18717,6 +18739,7 @@ msgstr "Du hast schon einen Kalender-Link. Aus Sicherheitsgründen zeigt die App
 msgid "To link another child, e.g. a sibling, ask the coach for a new parent link."
 msgstr "Um ein weiteres Kind zu verknüpfen, z. B. ein Geschwisterkind, bitte den Trainer um einen neuen Elternlink."
 
+#: src/pages/admin.tsx
 #: src/pages/group.tsx
 msgid "Tap an event to edit, cancel or delete it."
 msgstr "Antippen öffnet den Termin zum Bearbeiten, Absagen oder Löschen."
@@ -19182,11 +19205,6 @@ msgstr "Ich fahre"
 msgid "are looking for a ride ({seats})"
 msgstr "suchst eine Mitfahrgelegenheit ({seats})"
 
-# ai
-#: src/pages/admin-home.tsx
-msgid "For one or more teams or the whole club"
-msgstr "Für Mannschaften oder den ganzen Verein"
-
 #: src/pages/team.tsx
 msgctxt "abbreviated"
 msgid "Born {year}"
@@ -19331,9 +19349,7 @@ msgstr "An seiner Stelle wird dann nichts gezeigt."
 msgid "Every night, in all team chats and for everyone. Deleted messages cannot be brought back."
 msgstr "Jede Nacht, in allen Mannschaftschats und für alle. Gelöschte Nachrichten lassen sich nicht wiederherstellen."
 
-#: worker/routes/events.ts
-#: worker/routes/events.ts
-#: worker/routes/manual-games.ts
+#: worker/domain/event-place.ts
 msgid "Unknown location."
 msgstr "Unbekannter Ort."
 
@@ -19526,4 +19542,3 @@ msgstr "Offen"
 #: worker/routes/events.ts
 msgid "In one time block the end is before the start."
 msgstr "Bei einem Zeitblock liegt das Ende vor dem Beginn."
-

@@ -22,12 +22,13 @@ import {
 import { useLocations } from "./event";
 import { AttendanceModeSwitches, NO_MODE } from "../special-attendance";
 import { useVenue } from "../club";
+import { NO_PLACE, PlaceField, type PlaceValue } from "../place-field";
 
 type NewKind = "game" | "special";
 
 /**
- * Create an event. From within a team: a game without handball4all (friendly,
- * tournament) or a special event. Under Administration only special events (also for several teams).
+ * Create an event: a game that is not in the game schedule (friendly, tournament) for one team, or a special event.
+ * From within a team it is for that team; under Administration the team is chosen, for special events also several.
  */
 export function SpecialEventPage({ id }: { id?: string }) {
   useDocumentTitle(t`Create event`);
@@ -39,7 +40,7 @@ export function SpecialEventPage({ id }: { id?: string }) {
   const [date, setDate] = useState(addDays(todayLocal(), 7));
   const [start, setStart] = useState("10:00");
   const [end, setEnd] = useState("");
-  const [locationId, setLocationId] = useState<number | null>(null);
+  const [place, setPlace] = useState<PlaceValue>(NO_PLACE);
   const [notes, setNotes] = useState("");
   const [modes, setModes] = useState(NO_MODE);
   const teams = me.manageableTeams;
@@ -51,6 +52,9 @@ export function SpecialEventPage({ id }: { id?: string }) {
   const [blocks, setBlocks] = useState<NewBlock[]>([]);
   // Groups only have special events
   const isGroup = !!id && me.groupIds.includes(Number(id));
+  const gameTeams = teams.filter((x) => !me.groupIds.includes(x.id));
+  const [gameTeam, setGameTeam] = useState<number | null>(id ? Number(id) : gameTeams.length === 1 ? gameTeams[0]!.id : null);
+  const gamePossible = id ? !isGroup : gameTeams.length > 0;
 
   return (
     <main class="page">
@@ -65,7 +69,7 @@ export function SpecialEventPage({ id }: { id?: string }) {
             <Trans>E.g. a meeting or a training course. All members of the group are invited and accept or decline.</Trans>
           </p>
         ) : null}
-        {id && !isGroup ? (
+        {gamePossible ? (
           <>
             <Segmented<NewKind>
               label={t`Kind of event`}
@@ -83,8 +87,20 @@ export function SpecialEventPage({ id }: { id?: string }) {
             </p>
           </>
         ) : null}
-        {kind === "game" && id ? (
-          <NewGameForm teamId={Number(id)} locations={locs?.locations ?? []} />
+        {kind === "game" && !id && gameTeams.length > 1 ? (
+          <Field label={t({ message: "Team", context: "filter" })}>
+            {(fid) => (
+              <select id={fid} class="select" value={gameTeam ?? ""} onChange={(e) => setGameTeam(Number((e.target as HTMLSelectElement).value) || null)}>
+                <option value="">{t`Please choose`}</option>
+                {gameTeams.map((x) => (
+                  <option value={x.id}>{x.name}</option>
+                ))}
+              </select>
+            )}
+          </Field>
+        ) : null}
+        {kind === "game" ? (
+          <NewGameForm teamId={gameTeam} locations={locs?.locations ?? []} />
         ) : null}
         {kind === "special" ? (
           <>
@@ -134,25 +150,7 @@ export function SpecialEventPage({ id }: { id?: string }) {
                 )}
               </Field>
             </div>
-            <Field label={t`Location (optional)`}>
-              {(fid) => (
-                <select
-                  id={fid}
-                  class="select"
-                  value={locationId ?? ""}
-                  onChange={(e) =>
-                    setLocationId(
-                      Number((e.target as HTMLSelectElement).value) || null,
-                    )
-                  }
-                >
-                  <option value="">{t`No location`}</option>
-                  {(locs?.locations ?? []).map((l) => (
-                    <option value={l.id}>{l.name}</option>
-                  ))}
-                </select>
-              )}
-            </Field>
+            <PlaceField label={t`Location (optional)`} none={t`No location`} locations={locs?.locations ?? []} value={place} onChange={setPlace} />
             <Field label={t`Info (optional)`}>
               {(fid) => (
                 <textarea
@@ -225,7 +223,7 @@ export function SpecialEventPage({ id }: { id?: string }) {
                   title: title.trim(),
                   startsAt: `${date}T${start}`,
                   endsAt: end ? `${date}T${end}` : null,
-                  locationId,
+                  ...place,
                   notes: notes.trim() || null,
                   ...modes,
                   teamIds: clubWide ? [] : teamIds,
@@ -255,7 +253,8 @@ function NewGameForm({
   teamId,
   locations,
 }: {
-  teamId: number;
+  /** null: not chosen yet */
+  teamId: number | null;
   locations: { id: number; name: string }[];
 }) {
   const { route } = useLocation();
@@ -264,7 +263,7 @@ function NewGameForm({
   const [where, setWhere] = useState<"home" | "away">("home");
   const [date, setDate] = useState(addDays(todayLocal(), 7));
   const [time, setTime] = useState("11:00");
-  const [locationId, setLocationId] = useState<number | null>(null);
+  const [place, setPlace] = useState<PlaceValue>(NO_PLACE);
   return (
     <>
       <TextField
@@ -307,29 +306,17 @@ function NewGameForm({
           )}
         </Field>
       </div>
-      <Field label={select(venue, { hall: "Hall (optional)", pitch: "Pitch (optional)", other: "Venue (optional)" })}>
-        {(fid) => (
-          <select
-            id={fid}
-            class="select"
-            value={locationId ?? ""}
-            onChange={(e) =>
-              setLocationId(
-                Number((e.target as HTMLSelectElement).value) || null,
-              )
-            }
-          >
-            <option value="">{select(venue, { hall: "No hall given", pitch: "No pitch given", other: "No venue given" })}</option>
-            {locations.map((l) => (
-              <option value={l.id}>{l.name}</option>
-            ))}
-          </select>
-        )}
-      </Field>
+      <PlaceField
+        label={select(venue, { hall: "Hall (optional)", pitch: "Pitch (optional)", other: "Venue (optional)" })}
+        none={select(venue, { hall: "No hall given", pitch: "No pitch given", other: "No venue given" })}
+        locations={locations}
+        value={place}
+        onChange={setPlace}
+      />
       <Button
         variant="primary"
         size="lg"
-        disabled={!opponent.trim() || !date || !time}
+        disabled={!teamId || !opponent.trim() || !date || !time}
         onClick={async () => {
           const res = await api.post<{ id: number }>(
             `/duties/teams/${teamId}/games`,
@@ -338,7 +325,7 @@ function NewGameForm({
               isHome: where === "home",
               date,
               time,
-              locationId,
+              ...place,
             },
           );
           invalidate("/events");

@@ -363,7 +363,7 @@ export function visibleBlock(type: DutyType, b: { id: number } & HelperColumns, 
 }
 
 const EVENT_COLUMNS = `e.id, e.kind, e.starts_at, e.ends_at, e.is_home, e.home_team, e.guest_team, e.title, e.cancelled_at, e.duty_hidden, e.external_ref,
-            e.helper_notes, l.name AS location_name`;
+            e.helper_notes, COALESCE(e.place, l.name) AS location_name`;
 
 /**
  * List "Whole club" in the Helpers tab: club events with time blocks. Everyone sees all duties; whoever fits "who helps"

@@ -2231,7 +2231,7 @@ export function AdminEventsPage() {
           kicker={t`Administration`}
           back="/verwaltung"
           actions={
-            <a class="icon-btn" href="/verwaltung/termin-neu" aria-label={t`Create special event`}>
+            <a class="icon-btn" href="/verwaltung/termin-neu" aria-label={t`Create event`}>
               <Icon name="plus" size={24} stroke={2.2} />
             </a>
           }
@@ -2239,7 +2239,7 @@ export function AdminEventsPage() {
         <div class="content">
           <AllEvents />
           <p class="small muted">
-            <Trans>Tap an event to edit, cancel or delete it. You create games by hand in the team (Team → Create event).</Trans>
+            <Trans>Tap an event to edit, cancel or delete it.</Trans>
           </p>
         </div>
       </main>

@@ -3596,6 +3596,11 @@ button.chip {
   flex-shrink: 0;
   accent-color: var(--black);
 }
+/* A box that belongs to the answer above it */
+.choice-sub {
+  padding-top: 0;
+  padding-left: 48px;
+}
 .list > .choice-head + li {
   border-top: 0;
 }

@@ -19,16 +19,18 @@ export interface AttendanceModes {
 export const NO_MODE: AttendanceModes = { noAttendance: false, optionalAttendance: false, familyAttendance: false };
 
 /**
- * How do those invited respond? One question with four answers, as rows for a `<ul class="list">`. Without any mode
- * everyone counts as coming until they decline; the server refuses two modes at once.
+ * How do those invited respond? One question with three answers, as rows for a `<ul class="list">`. Without any mode
+ * everyone counts as coming until they decline; the server refuses two modes at once. Registration per family is a
+ * box under "whoever wants to come says yes": nobody is expected there either. It always shows; ticking it takes that
+ * answer, another answer unticks it.
  */
 export function AttendanceModeChoice({ value, onChange }: { value: AttendanceModes; onChange: (v: AttendanceModes) => void }) {
   const name = useUniqueId();
-  const current = (Object.keys(NO_MODE) as (keyof AttendanceModes)[]).find((k) => value[k]) ?? null;
+  const current = value.noAttendance ? "noAttendance" : value.optionalAttendance || value.familyAttendance ? "optionalAttendance" : null;
+  const choose = (mode: keyof AttendanceModes | null) => onChange(mode ? { ...NO_MODE, [mode]: true } : NO_MODE);
   const answers: { mode: keyof AttendanceModes | null; label: string; sub: string }[] = [
     { mode: null, label: t`Everyone comes, whoever can't declines`, sub: t`As for training` },
     { mode: "optionalAttendance", label: t`Only whoever wants to come says yes`, sub: t`Nobody is expected or reminded` },
-    { mode: "familyAttendance", label: t`Families register with a number of people`, sub: t`For example for the summer party` },
     { mode: "noAttendance", label: t`No answer needed`, sub: t`Whoever wants to just comes along` },
   ];
   return (
@@ -39,12 +41,29 @@ export function AttendanceModeChoice({ value, onChange }: { value: AttendanceMod
       {answers.map((a) => (
         <li key={a.mode ?? "all"}>
           <label class="list-row choice-row">
-            <input type="radio" name={name} checked={current === a.mode} onChange={() => onChange(a.mode ? { ...NO_MODE, [a.mode]: true } : NO_MODE)} />
+            <input type="radio" name={name} checked={current === a.mode} onChange={() => choose(a.mode)} />
             <span class="main">
               <span class="title">{a.label}</span>
               <span class="sub">{a.sub}</span>
             </span>
           </label>
+          {a.mode === "optionalAttendance" ? (
+            <label class="list-row choice-row choice-sub">
+              <input
+                type="checkbox"
+                checked={value.familyAttendance}
+                onChange={(e) => choose((e.target as HTMLInputElement).checked ? "familyAttendance" : "optionalAttendance")}
+              />
+              <span class="main">
+                <span class="title">
+                  <Trans>Families register together</Trans>
+                </span>
+                <span class="sub">
+                  <Trans>One registration per family with the number of people, for example for the summer party</Trans>
+                </span>
+              </span>
+            </label>
+          ) : null}
         </li>
       ))}
     </>

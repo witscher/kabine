@@ -20,6 +20,7 @@ import { invalidate, useQuery, useSearch } from "../store";
 import { Button, CoachMark, confirmDialog, ErrorBox, Field, Notice, Segmented, Sheet, Spinner, SquadPill, StatusPill, SwitchRow, TextField, toast, useDocumentTitle } from "../ui";
 import { useVenue } from "../club";
 import { LocationButton, LocationSheet } from "../location";
+import { PlaceField, placeOf, type PlaceValue, samePlace } from "../place-field";
 import { type AttendanceModes, AttendanceModeChoice, AttendanceModeNotice, FamilyCard, FamilyOverviewCard, OptionalYesCard } from "../special-attendance";
 import { EventTeamsField, useEventTeams } from "../event-teams";
 
@@ -995,7 +996,7 @@ function EditSheet({ event, onClose, onDone }: { event: EventDetail; onClose: ()
   const [date, setDate] = useState(event.startsAt.slice(0, 10));
   const [start, setStart] = useState(time(event.startsAt));
   const [end, setEnd] = useState(event.endsAt ? time(event.endsAt) : "");
-  const [locationId, setLocationId] = useState<number | null>(event.location?.id ?? null);
+  const [place, setPlace] = useState<PlaceValue>(placeOf(event.location));
   const [notes, setNotes] = useState(event.notes ?? "");
   const [modes, setModes] = useState<AttendanceModes>({
     noAttendance: event.noAttendance,
@@ -1007,7 +1008,7 @@ function EditSheet({ event, onClose, onDone }: { event: EventDetail; onClose: ()
   const accepted = (event.participants ?? []).filter((p) => p.respondedAt && p.status === "yes").length;
   const past = event.isPast;
   const teams = useEventTeams(event);
-  const moved = `${date}T${start}` !== event.startsAt || (end ? `${date}T${end}` : null) !== (event.endsAt ?? null) || locationId !== (event.location?.id ?? null);
+  const moved = `${date}T${start}` !== event.startsAt || (end ? `${date}T${end}` : null) !== (event.endsAt ?? null) || !samePlace(place, placeOf(event.location));
   return (
     <Sheet open onClose={onClose} title={t`Edit event`}>
       <TextField label={t`Title`} value={title} onInput={setTitle} maxLength={80} />
@@ -1022,16 +1023,7 @@ function EditSheet({ event, onClose, onDone }: { event: EventDetail; onClose: ()
             <Field label={t`Start time`}>{(id) => <input id={id} class="input" type="time" value={start} onInput={(e) => setStart((e.target as HTMLInputElement).value)} />}</Field>
             <Field label={t`End time (optional)`}>{(id) => <input id={id} class="input" type="time" value={end} onInput={(e) => setEnd((e.target as HTMLInputElement).value)} />}</Field>
           </div>
-          <Field label={t`Venue (optional)`}>
-            {(id) => (
-              <select id={id} class="select" value={locationId ?? ""} onChange={(e) => setLocationId(Number((e.target as HTMLSelectElement).value) || null)}>
-                <option value="">{t`No venue`}</option>
-                {(data?.locations ?? []).map((l) => (
-                  <option value={l.id}>{l.name}</option>
-                ))}
-              </select>
-            )}
-          </Field>
+          <PlaceField label={t`Venue (optional)`} none={t`No venue`} locations={data?.locations ?? []} value={place} onChange={setPlace} />
         </>
       )}
       <Field label={t`Info (optional)`}>
@@ -1065,7 +1057,7 @@ function EditSheet({ event, onClose, onDone }: { event: EventDetail; onClose: ()
           }
           await teams.save();
           const body: Record<string, unknown> = { title: title.trim(), notes: notes.trim() || null, ...modes };
-          if (!past) Object.assign(body, { startsAt: `${date}T${start}`, endsAt: end ? `${date}T${end}` : null, locationId });
+          if (!past) Object.assign(body, { startsAt: `${date}T${start}`, endsAt: end ? `${date}T${end}` : null, ...place });
           await api.patch(`/events/${event.id}`, body);
           toast(moved ? t`Saved, everyone has been informed.` : t`Saved.`);
           onDone();
@@ -1135,9 +1127,9 @@ function GameEditSheet({ event, onClose, onDone }: { event: EventDetail; onClose
   const [where, setWhere] = useState<"home" | "away">(wasHome ? "home" : "away");
   const [date, setDate] = useState(event.startsAt.slice(0, 10));
   const [start, setStart] = useState(time(event.startsAt));
-  const [locationId, setLocationId] = useState<number | null>(event.location?.id ?? null);
+  const [place, setPlace] = useState<PlaceValue>(placeOf(event.location));
   const startsAt = `${date}T${start}`;
-  const changed = opponent.trim() !== before || (where === "home") !== wasHome || startsAt !== event.startsAt || locationId !== (event.location?.id ?? null);
+  const changed = opponent.trim() !== before || (where === "home") !== wasHome || startsAt !== event.startsAt || !samePlace(place, placeOf(event.location));
   return (
     <Sheet open onClose={onClose} title={t`Edit game`}>
       <TextField label={t`Opponent or tournament`} value={opponent} onInput={setOpponent} maxLength={80} />
@@ -1154,16 +1146,13 @@ function GameEditSheet({ event, onClose, onDone }: { event: EventDetail; onClose
         <Field label={t`Date`}>{(id) => <input id={id} class="input" type="date" value={date} min={todayLocal()} onInput={(e) => setDate((e.target as HTMLInputElement).value)} />}</Field>
         <Field label={t`Start of play`}>{(id) => <input id={id} class="input" type="time" value={start} onInput={(e) => setStart((e.target as HTMLInputElement).value)} />}</Field>
       </div>
-      <Field label={select(venue, { hall: "Hall (optional)", pitch: "Pitch (optional)", other: "Venue (optional)" })}>
-        {(id) => (
-          <select id={id} class="select" value={locationId ?? ""} onChange={(e) => setLocationId(Number((e.target as HTMLSelectElement).value) || null)}>
-            <option value="">{select(venue, { hall: "No hall given", pitch: "No pitch given", other: "No venue given" })}</option>
-            {(data?.locations ?? []).map((l) => (
-              <option value={l.id}>{l.name}</option>
-            ))}
-          </select>
-        )}
-      </Field>
+      <PlaceField
+        label={select(venue, { hall: "Hall (optional)", pitch: "Pitch (optional)", other: "Venue (optional)" })}
+        none={select(venue, { hall: "No hall given", pitch: "No pitch given", other: "No venue given" })}
+        locations={data?.locations ?? []}
+        value={place}
+        onChange={setPlace}
+      />
       <p class="small muted">
         <Trans>The team is told about the change. Helper duties move along with the game.</Trans>
       </p>
@@ -1177,7 +1166,7 @@ function GameEditSheet({ event, onClose, onDone }: { event: EventDetail; onClose
             toast(t`The event must be in the future.`, "error");
             return;
           }
-          await api.patch(`/events/${event.id}`, { opponent: opponent.trim(), isHome: where === "home", startsAt, locationId });
+          await api.patch(`/events/${event.id}`, { opponent: opponent.trim(), isHome: where === "home", startsAt, ...place });
           invalidate("/duties", "/coach-hints");
           toast(t`Saved, everyone has been informed.`);
           onClose();

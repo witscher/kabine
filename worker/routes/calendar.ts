@@ -149,7 +149,7 @@ async function calendarFeed(env: Env, db: D1Database, row: ActorRow & PrefsRow, 
     }>(
       db,
       `SELECT d.id, e.kind, dt.name AS label, dt.mode, ed.starts_at AS block_start, ed.ends_at AS block_end, d.note, ch.first_name AS child_name, d.person_id, p.first_name AS person_name, e.starts_at, e.ends_at, e.is_home, e.home_team, e.guest_team, e.title, e.cancelled_at,
-              l.name AS location, l.address,
+              COALESCE(e.place, l.name) AS location, l.address,
               (SELECT t.name FROM event_teams et JOIN teams t ON t.id = et.team_id WHERE et.event_id = e.id ORDER BY t.id LIMIT 1) AS team_name
          FROM duties d JOIN events e ON e.id = d.event_id JOIN event_duties ed ON ed.id = d.event_duty_id JOIN duty_types dt ON dt.id = d.duty_type_id
          JOIN persons p ON p.id = d.person_id
