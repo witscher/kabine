@@ -4,11 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { EventSummary, ParticipationStatus, PersonRef } from "../../shared/types";
 import { api } from "../api";
 import { CandidateList, type CandidateTeam, candidateTeams } from "../candidates";
-import { joinNames, personName, shortDate, shortName, time } from "../format";
+import { joinNames, personName, shortDate, time } from "../format";
 import { Icon } from "../icons";
 import { invalidate, useQuery } from "../store";
 import { Button, confirmDialog, ErrorBox, Notice, Sheet, Spinner, toast, useDocumentTitle } from "../ui";
-import { useVenue } from "../club";
+import { useClub, useVenue } from "../club";
+import { nameLabels } from "../../shared/names";
 
 interface Candidate {
   person: PersonRef;
@@ -37,6 +38,7 @@ interface SquadData {
 export function SquadPage({ id }: { id: string }) {
   useDocumentTitle(t`Nominate squad`);
   const venue = useVenue();
+  const { nameStyle } = useClub();
   const { data, error, loading, reload } = useQuery<SquadData>(`/events/${id}/squad`);
   const [picked, setPicked] = useState<number[] | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -71,6 +73,10 @@ export function SquadPage({ id }: { id: string }) {
   if (loading || !picked) return error ? <ErrorBox error={error} onRetry={reload} /> : <Spinner />;
   if (error || !data) return <ErrorBox error={error} onRetry={reload} />;
 
+  // As the club shows names, told apart within the whole list
+  const names = nameLabels(data.candidates.map((c) => c.person), nameStyle);
+  const nameOf = (p: PersonRef) => names.get(p.id) ?? p.firstName;
+
   const toggle = (c: Candidate) => {
     // An inactive player can only be taken out (still nominated from before he became inactive)
     if (selected.includes(c.person.id)) setPicked(selected.filter((x) => x !== c.person.id));
@@ -85,12 +91,12 @@ export function SquadPage({ id }: { id: string }) {
   const ev = data.event;
   const declinedNames = declined
     .map((d) => {
-      const name = shortName(d.person);
+      const name = nameOf(d.person);
       const reason = d.reason;
       return reason ? t`${name} ("${reason}")` : name;
     })
     .join(", ");
-  const replacementNames = replacements.map((r) => shortName(r.person)).join(", ");
+  const replacementNames = replacements.map((r) => nameOf(r.person)).join(", ");
   const count = selected.length;
 
   return (
@@ -201,7 +207,7 @@ export function SquadPage({ id }: { id: string }) {
                       <Icon name="check" size={16} stroke={3} />
                     </span>
                     <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ display: "block", fontWeight: 700, fontSize: "16px" }}>{shortName(c.person)}</span>
+                      <span style={{ display: "block", fontWeight: 700, fontSize: "16px" }}>{nameOf(c.person)}</span>
                       <span class="small warn-text" style={{ display: "block" }}>
                         <Trans>Inactive, still nominated: tap to remove</Trans>
                       </span>
@@ -216,7 +222,7 @@ export function SquadPage({ id }: { id: string }) {
                   <div class="squad-row off">
                     <span class="check disabled" />
                     <span style={{ flex: 1 }}>
-                      <span style={{ display: "block", fontWeight: 700 }}>{shortName(c.person)}</span>
+                      <span style={{ display: "block", fontWeight: 700 }}>{nameOf(c.person)}</span>
                       <span class="small">
                         <Trans>Inactive, cannot be nominated</Trans>
                       </span>
@@ -230,7 +236,7 @@ export function SquadPage({ id }: { id: string }) {
                 <button type="button" class={`squad-row ${on ? "on" : ""}`} role="checkbox" aria-checked={on ? "true" : "false"} onClick={() => toggle(c)}>
                   <span class={`check ${on ? "on" : ""}`}>{on ? <Icon name="check" size={16} stroke={3} /> : null}</span>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: "block", fontWeight: 700, fontSize: "16px" }}>{shortName(c.person)}</span>
+                    <span style={{ display: "block", fontWeight: 700, fontSize: "16px" }}>{nameOf(c.person)}</span>
                     <span class="small muted" style={{ display: "block" }}>
                       {c.nominated && c.status === "yes"
                         ? t`Accepted`

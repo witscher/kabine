@@ -1,4 +1,6 @@
 import { t } from "@lingui/core/macro";
+import type { NamedPerson } from "../../shared/names";
+import { ownName, viewNames } from "./names";
 import { matchdayHost, splitRef, teamScheduleUrl, teamTableUrl } from "./fixtures";
 import type {
   EventCounts,
@@ -55,6 +57,8 @@ export interface EventRow {
   is_home: number | null;
   home_goals: number | null;
   guest_goals: number | null;
+  /** 1 = the result was entered by a coach, not delivered by the game schedule */
+  result_manual: number;
   meeting_point: string | null;
   meeting_time: string | null;
   coach_notes: string | null;
@@ -465,10 +469,8 @@ function isFamilyAttendance(e: EventRow): boolean {
   return e.kind === "special" && e.family_attendance === 1 && e.no_attendance !== 1;
 }
 
-/** "First name L." */
-function shortPersonName(first: string, last: string | null): string {
-  return last ? `${first} ${last.charAt(0)}.` : first;
-}
+/** Everyone taking part in an event, so views can tell equal first names apart (worker/domain/names.ts). */
+export const eventPeople = (e: Pick<EventRow, "id">, ctx: EventContext): PersonRef[] => (ctx.participants.get(e.id) ?? []).map((p) => p.person);
 
 /**
  * Registration per family: participants and their parents, joined through the parent links (siblings, patchwork);
@@ -540,7 +542,7 @@ async function loadFamilies(
       if (!unit || (unit.updatedAt && unit.updatedAt > a.updated_at)) continue;
       unit.count = a.count;
       unit.updatedAt = a.updated_at;
-      unit.updatedBy = a.first_name ? shortPersonName(a.first_name, a.last_name) : null;
+      unit.updatedBy = a.first_name ? ownName({ firstName: a.first_name, lastName: a.last_name }) : null;
     }
     // Status of the participants follows their family's answer (counts, cancel and move notices)
     for (const p of parts) {
@@ -553,18 +555,24 @@ async function loadFamilies(
   return out;
 }
 
-/** "Kim, Lea and Mona K." with one family name, else "Kim K., Tom B. and Paul B.", in the current language. */
-export function familyLabel(members: PersonRef[]): string {
-  const initials = new Set(members.map((m) => m.lastName?.charAt(0) ?? ""));
-  const initial = initials.size === 1 ? [...initials][0] : "";
-  const names = initials.size === 1 ? members.map((m) => m.firstName) : members.map((m) => shortPersonName(m.firstName, m.lastName));
-  const joined = new Intl.ListFormat(currentLocale(), { type: "conjunction" }).format(names);
-  return initial ? `${joined} ${initial}.` : joined;
+/** Names of all families of an event, as the club shows names. */
+const familyNames = (f: EventFamilies) => viewNames(f.units.flatMap((u) => u.members));
+
+/**
+ * "Kim, Lea and Mona K." when all show the same last name (or initial), else each with their own ("Kim K., Tom B. and
+ * Paul B."), in the current language. names: of everyone in the view (familyNames).
+ */
+export function familyLabel(members: PersonRef[], names: Map<number, string> = viewNames(members)): string {
+  const labels = members.map((m) => names.get(m.id) ?? m.firstName);
+  const endings = new Set(members.map((m, i) => labels[i]!.slice(m.firstName.length)));
+  const shared = endings.size === 1 ? [...endings][0]! : null;
+  const joined = new Intl.ListFormat(currentLocale(), { type: "conjunction" }).format(shared == null ? labels : members.map((m) => m.firstName));
+  return joined + (shared ?? "");
 }
 
 function myFamily(f: EventFamilies | undefined, actor: Actor): MyFamily | null {
   const unit = f?.unitOf.get(actor.personId);
-  return unit ? { label: familyLabel(unit.members), members: unit.members.length, count: unit.count, updatedBy: unit.updatedBy, updatedAt: unit.updatedAt } : null;
+  return f && unit ? { label: familyLabel(unit.members, familyNames(f)), members: unit.members.length, count: unit.count, updatedBy: unit.updatedBy, updatedAt: unit.updatedAt } : null;
 }
 
 /** The family of the actor at a family event (as a participant or a parent in charge), else undefined. */
@@ -577,23 +585,24 @@ export function familyOverview(f: EventFamilies | undefined): FamilyOverview | n
   if (!f) return null;
   const registered = f.units.filter((u) => (u.count ?? 0) > 0);
   const locale = currentLocale();
+  const names = familyNames(f);
   return {
     persons: registered.reduce((n, u) => n + (u.count ?? 0), 0),
     registered: registered.length,
     declined: f.units.filter((u) => u.count === 0).length,
     open: f.units.filter((u) => u.count == null).length,
     units: registered
-      .map((u) => ({ label: familyLabel(u.members), count: u.count ?? 0 }))
+      .map((u) => ({ label: familyLabel(u.members, names), count: u.count ?? 0 }))
       .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, locale)),
   };
 }
 
-/** Optional attendance: who said yes, as "First name L." (organisers without coach rights plan with it). */
-export function optionalYesNames(e: EventRow, ctx: EventContext): string[] {
+/** Optional attendance: who said yes, by name as the club shows it (organisers without coach rights plan with it). */
+export function optionalYesNames(e: EventRow, ctx: EventContext, names = viewNames(eventPeople(e, ctx))): string[] {
   const locale = currentLocale();
   return (ctx.participants.get(e.id) ?? [])
     .filter((p) => p.status === "yes")
-    .map((p) => shortPersonName(p.person.firstName, p.person.lastName))
+    .map((p) => names.get(p.person.id) ?? p.person.firstName)
     .sort((a, b) => a.localeCompare(b, locale));
 }
 
@@ -837,6 +846,7 @@ export function toSummary(e: EventRow, ctx: EventContext, actor: Actor, now: num
             isHome: e.is_home == null ? null : e.is_home === 1,
             homeGoals: e.home_goals,
             guestGoals: e.guest_goals,
+            resultManual: e.result_manual === 1,
             gameNo: e.game_no,
             meetingPoint: e.meeting_point,
             meetingTime: e.meeting_time,
@@ -859,12 +869,15 @@ export function toSummary(e: EventRow, ctx: EventContext, actor: Actor, now: num
   };
 }
 
-export function toDetail(e: EventRow, ctx: EventContext, actor: Actor, now: number): EventDetail {
+/** others: people the page shows besides the participants (leaders, organisers), so equal first names are told apart. */
+export function toDetail(e: EventRow, ctx: EventContext, actor: Actor, now: number, others: NamedPerson[] = []): EventDetail {
   const summary = toSummary(e, ctx, actor, now);
+  const names = viewNames([...eventPeople(e, ctx), ...others]);
   const parts = ctx.participants.get(e.id) ?? [];
   const participants: ParticipantDetail[] | null = summary.canManage
     ? parts.map((p) => ({
         person: p.person,
+        name: names.get(p.person.id) ?? p.person.firstName,
         nominated: p.nominated,
         teamId: p.teamId,
         teamIds: p.teamIds,
@@ -899,7 +912,7 @@ export function toDetail(e: EventRow, ctx: EventContext, actor: Actor, now: numb
         .filter((p) => !p.optional || p.status === "yes")
         .map((p) => ({
           personId: p.person.id,
-          name: p.person.lastName ? `${p.person.firstName} ${p.person.lastName.charAt(0)}.` : p.person.firstName,
+          name: names.get(p.person.id) ?? p.person.firstName,
           status: p.status,
         }))
         .sort((a, b) => a.name.localeCompare(b.name, "de"))

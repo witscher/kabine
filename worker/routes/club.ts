@@ -2,7 +2,8 @@ import { t } from "@lingui/core/macro";
 // Club profile: public read (login page, splash, manifest) and admin edit.
 import { Hono } from "hono";
 import { z } from "zod";
-import { type ClubModules, type ClubProfile, isHexColor, isScheduleReminderDays, isTimeZone, type ModuleId } from "../../shared/club";
+import { type ClubModules, type ClubProfile, isHexColor, isChatDays, isScheduleReminderDays, isTimeZone, type ModuleId } from "../../shared/club";
+import { NAME_STYLES } from "../../shared/names";
 import { SPORT_IDS } from "../../shared/sports";
 import { MODULES } from "../../shared/modules";
 import { LOCALES } from "../../shared/i18n";
@@ -59,6 +60,8 @@ const clubSchema = z.object({
   modules: z.object(Object.fromEntries(MODULES.map((m) => [m.id, z.boolean()])) as Record<ModuleId, z.ZodBoolean>).partial().optional(),
   scheduleReminderDays: z.number().refine(isScheduleReminderDays, { error: () => t`Please choose 15, 30 or 60 days, or off.` }).optional(),
   groupLinks: z.boolean().optional(),
+  nameStyle: z.enum(NAME_STYLES).optional(),
+  chatDays: z.number().refine(isChatDays, { error: () => t`Please choose one of the periods.` }).optional(),
   setupDone: z.boolean().optional(),
 });
 
@@ -97,6 +100,8 @@ clubRoutes.put("/admin/club", async (c) => {
     }
     await audit(c.env.DB, actor, input.groupLinks ? "group_links_on" : "group_links_off");
   }
+  if (input.nameStyle !== undefined && input.nameStyle !== current.nameStyle) await audit(c.env.DB, actor, "name_style", { detail: { style: input.nameStyle } });
+  if (input.chatDays !== undefined && input.chatDays !== current.chatDays) await audit(c.env.DB, actor, "chat_days", { detail: { days: input.chatDays } });
   // Whoever saves the module switches has seen the new ones
   if (changed) await markModulesSeen(c.env.DB, actor.accountId);
   return c.json(club);

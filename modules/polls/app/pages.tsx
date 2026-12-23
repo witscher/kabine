@@ -462,7 +462,7 @@ function PollForm({ teamId: given, edit }: { teamId: number | null | undefined; 
         </ul>
         {kind === "schedule" && !anonymous ? (
           <p class="small muted">
-            <Trans>Participants see who answered what (first name and initial).</Trans>
+            <Trans>Participants see who answered what, with names as the club shows them.</Trans>
           </p>
         ) : null}
 

@@ -187,8 +187,3 @@ export function ago(iso: string | null): string {
 export function personName(p: { firstName: string; lastName: string | null }): string {
   return p.lastName ? `${p.firstName} ${p.lastName}` : p.firstName;
 }
-
-/** "Lina B." */
-export function shortName(p: { firstName: string; lastName: string | null }): string {
-  return p.lastName ? `${p.firstName} ${p.lastName.charAt(0)}.` : p.firstName;
-}

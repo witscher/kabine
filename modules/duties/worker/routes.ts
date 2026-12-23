@@ -1,4 +1,6 @@
 // Helper plan API. Rules in worker/domain/duties.ts (core: the event views use them too).
+import type { NamedPerson } from "../../../shared/names";
+import { firstNames, named, viewNames, withNames } from "../../../worker/domain/names";
 import { t } from "@lingui/core/macro";
 import { isModuleOn, loadClub } from "../../../worker/domain/club";
 import { type Context, Hono } from "hono";
@@ -38,7 +40,6 @@ import {
   qualifiedRoles,
   REQUIRED_DUTIES_SQL,
   rolesFor,
-  SHORT_NAME_SQL,
   type Skills,
   skillConsents,
   teamRolesFor,
@@ -132,24 +133,36 @@ interface EntryRow {
   note: string | null;
 }
 
-export async function loadBlocksAndEntries(db: D1Database, eventIds: number[]) {
+/** among: people the page shows besides the entries (the event's participants), so equal first names are told apart. */
+export async function loadBlocksAndEntries(db: D1Database, eventIds: number[], among: NamedPerson[] = []) {
   if (!eventIds.length) return { blocks: [] as BlockOut[], entries: [] as EntryRow[] };
   const ids = JSON.stringify(eventIds);
-  const [blocks, entries] = await Promise.all([
+  const [blocks, rows] = await Promise.all([
     all<BlockOut>(
       db,
       `SELECT ed.id, ed.event_id, ed.duty_type_id, ed.starts_at, ed.ends_at, ed.slots, ${HELPER_COLUMNS}
          FROM event_duties ed WHERE ed.event_id IN (SELECT value FROM json_each(?)) ORDER BY ed.starts_at, ed.sort, ed.id`,
       ids,
     ),
-    all<EntryRow>(
+    all<Omit<EntryRow, "name" | "child_name"> & { first_name: string | null; last_name: string | null; child_first: string | null; child_last: string | null }>(
       db,
-      `SELECT d.id, d.event_duty_id, d.person_id, ${SHORT_NAME_SQL("p")} AS name, d.child_id, ${SHORT_NAME_SQL("ch")} AS child_name, d.manual_name, d.note
+      `SELECT d.id, d.event_duty_id, d.person_id, p.first_name, p.last_name, d.child_id, ch.first_name AS child_first, ch.last_name AS child_last, d.manual_name, d.note
          FROM duties d LEFT JOIN persons p ON p.id = d.person_id LEFT JOIN persons ch ON ch.id = d.child_id
         WHERE d.event_id IN (SELECT value FROM json_each(?)) ORDER BY d.id`,
       ids,
     ),
   ]);
+  const names = viewNames([...among, ...rows.flatMap((x) => [...named(x.person_id, x.first_name, x.last_name), ...named(x.child_id, x.child_first, x.child_last)])]);
+  const entries: EntryRow[] = rows.map((x) => ({
+    id: x.id,
+    event_duty_id: x.event_duty_id,
+    person_id: x.person_id,
+    name: names.get(x.person_id!) ?? null,
+    child_id: x.child_id,
+    child_name: names.get(x.child_id!) ?? null,
+    manual_name: x.manual_name,
+    note: x.note,
+  }));
   return { blocks, entries };
 }
 
@@ -271,7 +284,7 @@ async function teamDutyGames(
   db: D1Database,
   actor: Actor,
   team: HelperTeam,
-  ctx: { skills: Skills; from: string; now: string },
+  ctx: { skills: Skills; from: string; now: string; among: NamedPerson[] },
 ) {
   // Someone who is in the list only as organiser sees the special events they organise, not the team's plan
   const helperPlan =
@@ -294,7 +307,7 @@ async function teamDutyGames(
   const events = team.organizedOnly ? listed.filter((e) => managers.get(e.id)?.has(actor.personId)) : listed;
   await ensureEventDuties(db, events.filter((e) => e.kind === "game").map((e) => e.id), ctx.from);
   const eventIds = events.map((e) => e.id);
-  const [{ blocks, entries }, allTypes, names] = await Promise.all([loadBlocksAndEntries(db, eventIds), loadDutyTypes(db, eventIds), teamNames(db)]);
+  const [{ blocks, entries }, allTypes, names] = await Promise.all([loadBlocksAndEntries(db, eventIds, ctx.among), loadDutyTypes(db, eventIds), teamNames(db)]);
   // Hints on taking turns only for managers (one query per such block)
   const conflicts = team.canManage ? await rotationConflicts(db, blocks.filter((b) => b.starts_at >= ctx.now), names) : new Map<number, string>();
   return events.map((e) => {
@@ -503,6 +516,19 @@ dutyRoutes.get("/duties/events/:id/manage", async (c) => {
   });
 });
 
+/** Everyone with a duty at these teams' events from then on: several teams are one list, so equal first names are told apart across them. */
+async function helpersOf(db: D1Database, teamIds: number[], from: string): Promise<NamedPerson[]> {
+  const rows = await all<{ id: number; first_name: string; last_name: string | null }>(
+    db,
+    `WITH d AS (SELECT DISTINCT d.person_id, d.child_id FROM event_teams et JOIN events e ON e.id = et.event_id AND e.starts_at >= ?2 JOIN duties d ON d.event_id = e.id
+                 WHERE et.team_id IN (SELECT value FROM json_each(?1)))
+     SELECT id, first_name, last_name FROM persons WHERE id IN (SELECT person_id FROM d UNION SELECT child_id FROM d)`,
+    JSON.stringify(teamIds),
+    from,
+  );
+  return rows.flatMap((r) => named(r.id, r.first_name, r.last_name));
+}
+
 /**
  * List of the Helpers tab: one team (?teamId=) or several together (?teamIds=1,2, the app's default "all").
  * An event of several teams is listed once, with the first of them.
@@ -516,7 +542,9 @@ dutyRoutes.get("/duties", async (c) => {
   const visible = await helperTeams(db, actor, types);
   const teams = ids.map((id) => visible.find((ht) => ht.teamId === id)).filter((ht): ht is HelperTeam => !!ht);
   if (!teams.length || teams.length !== ids.length) throw forbidden(t`This team has no helper plan, or you are not part of it.`);
-  const ctx = { skills: await loadSkills(db, actor), from: `${addDays(todayLocal(), -PAST_DAYS)}T00:00`, now: nowLocal() };
+  const from = `${addDays(todayLocal(), -PAST_DAYS)}T00:00`;
+  const [skills, among] = await Promise.all([loadSkills(db, actor), ids.length > 1 ? helpersOf(db, ids, from) : []]);
+  const ctx = { skills, from, now: nowLocal(), among };
   const lists = await Promise.all(teams.map((ht) => teamDutyGames(db, actor, ht, ctx)));
   const seen = new Set<number>();
   const games = lists
@@ -990,14 +1018,14 @@ async function assignFilter(db: D1Database, event: { id: number; teamIds: number
   return { who, pool: helperTeamsOf(source).filter(Number.isInteger) };
 }
 
-/** Search in the whole club (coaches and admins only), from 2 characters: short name and teams, no birth year. */
+/** Search in the whole club (coaches and admins only), from 2 characters: name as the club shows it and teams, no birth year. */
 async function searchPeople(db: D1Database, text: string, accountOnly: boolean, who: (person: string) => string = () => "") {
   const q = text.trim().toLowerCase();
   if (q.length < 2) return [];
   const like = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
-  const found = await all<{ id: number; name: string; teams: string | null }>(
+  const found = await all<{ id: number; first_name: string; last_name: string | null; teams: string | null }>(
     db,
-    `SELECT p.id, ${SHORT_NAME_SQL("p")} AS name,
+    `SELECT p.id, p.first_name, p.last_name,
             (SELECT group_concat(t.name, ', ') FROM team_memberships tm JOIN teams t ON t.id = tm.team_id AND t.kind = 'team' WHERE tm.person_id = p.id) AS teams
        FROM persons p
       WHERE p.is_former = 0 ${accountOnly ? ACCOUNT_ONLY_SQL : ""} ${who("p.id")}
@@ -1005,7 +1033,7 @@ async function searchPeople(db: D1Database, text: string, accountOnly: boolean, 
       ORDER BY p.first_name, p.last_name LIMIT 20`,
     like,
   );
-  return found.map((p) => ({ personId: p.id, name: p.name, childId: null, childName: null, teams: p.teams }));
+  return withNames(found).map((p) => ({ personId: p.id, name: p.name, childId: null, childName: null, teams: p.teams }));
 }
 
 dutyRoutes.post("/duties/teams/:id/people/search", async (c) => {
@@ -1023,24 +1051,34 @@ dutyRoutes.post("/duties/events/:id/people/search", async (c) => {
   return c.json({ people: await searchPeople(c.env.DB, input.q, !!input.account, who) });
 });
 
+type PeopleRow = { id: number; first_name: string; last_name: string | null; child_id: number | null; child_first: string | null; child_last: string | null };
+
+/** The choice of people by name; parents once per child, with the child's first name. */
+function peopleChoice(rows: PeopleRow[]) {
+  const children = firstNames(rows.flatMap((p) => named(p.child_id, p.child_first, p.child_last)));
+  return withNames(rows)
+    .map((p) => ({ personId: p.id, name: p.name, childId: p.child_id, childName: children.get(p.child_id!) ?? null }))
+    .sort((a, b) => a.name.localeCompare(b.name, "de"));
+}
+
 /** Possible persons for "sign someone up": parents of the players, players, coaches. */
 dutyRoutes.get("/duties/teams/:id/people", async (c) => {
   const actor = requireActor(c);
   const teamId = intParam(c, "id");
   if (!isCoachOf(actor, teamId)) throw forbidden();
-  const people = await all<{ id: number; name: string; child_id: number | null; child_name: string | null }>(
+  const people = await all<PeopleRow>(
     c.env.DB,
-    `SELECT gp.id, ${SHORT_NAME_SQL("gp")} AS name, ch.id AS child_id, ch.first_name AS child_name
+    `SELECT gp.id, gp.first_name, gp.last_name, ch.id AS child_id, ch.first_name AS child_first, ch.last_name AS child_last
        FROM team_memberships tm JOIN persons ch ON ch.id = tm.person_id AND ch.is_former = 0
        JOIN guardianships g ON g.child_id = ch.id JOIN persons gp ON gp.id = g.guardian_id AND gp.is_former = 0
       WHERE tm.team_id = ?1 AND tm.role IN ('player', 'helper')
      UNION
-     SELECT p.id, ${SHORT_NAME_SQL("p")}, NULL, NULL FROM team_memberships tm JOIN persons p ON p.id = tm.person_id AND p.is_former = 0
+     SELECT p.id, p.first_name, p.last_name, NULL, NULL, NULL FROM team_memberships tm JOIN persons p ON p.id = tm.person_id AND p.is_former = 0
       WHERE tm.team_id = ?1
      ORDER BY 2`,
     teamId,
   );
-  return c.json({ people: people.map((p) => ({ personId: p.id, name: p.name, childId: p.child_id, childName: p.child_name })) });
+  return c.json({ people: peopleChoice(people) });
 });
 
 /**
@@ -1057,31 +1095,31 @@ dutyRoutes.get("/duties/events/:id/people", async (c) => {
   const { who, pool } = await assignFilter(db, event, Number(c.req.query("block") ?? 0) || undefined);
   const accountSql = (accountOnly ? ACCOUNT_ONLY_SQL : "") + ` ${who("p.id")}`;
   const ids = JSON.stringify(event.club_wide === 1 ? await allTeamIds(db) : event.teamIds);
-  const people = await all<{ id: number; name: string; child_id: number | null; child_name: string | null }>(
+  const people = await all<PeopleRow>(
     db,
     accountOnly
-      ? `SELECT DISTINCT p.id, ${SHORT_NAME_SQL("p")} AS name, NULL AS child_id, NULL AS child_name
+      ? `SELECT DISTINCT p.id, p.first_name, p.last_name, NULL AS child_id, NULL AS child_first, NULL AS child_last
            FROM team_memberships tm JOIN persons p ON p.id = tm.person_id AND p.is_former = 0
           WHERE tm.team_id IN (SELECT value FROM json_each(?1)) ${accountSql}
          ORDER BY 2`
-      : `SELECT gp.id, ${SHORT_NAME_SQL("gp")} AS name, ch.id AS child_id, ch.first_name AS child_name
+      : `SELECT gp.id, gp.first_name, gp.last_name, ch.id AS child_id, ch.first_name AS child_first, ch.last_name AS child_last
            FROM team_memberships tm JOIN persons ch ON ch.id = tm.person_id AND ch.is_former = 0
            JOIN guardianships g ON g.child_id = ch.id JOIN persons gp ON gp.id = g.guardian_id AND gp.is_former = 0
           WHERE tm.team_id IN (SELECT value FROM json_each(?1)) AND tm.role IN ('player', 'helper') ${who("gp.id")}
          UNION
-         SELECT p.id, ${SHORT_NAME_SQL("p")}, NULL, NULL FROM team_memberships tm JOIN persons p ON p.id = tm.person_id AND p.is_former = 0
+         SELECT p.id, p.first_name, p.last_name, NULL, NULL, NULL FROM team_memberships tm JOIN persons p ON p.id = tm.person_id AND p.is_former = 0
           WHERE tm.team_id IN (SELECT value FROM json_each(?1)) ${who("p.id")}
          ${
            // "Helpers from": the players of the block's teams (ids from the database)
            pool.length
-             ? `UNION SELECT p.id, ${SHORT_NAME_SQL("p")}, NULL, NULL FROM team_memberships tm JOIN persons p ON p.id = tm.person_id AND p.is_former = 0
+             ? `UNION SELECT p.id, p.first_name, p.last_name, NULL, NULL, NULL FROM team_memberships tm JOIN persons p ON p.id = tm.person_id AND p.is_former = 0
                  WHERE tm.role = 'player' AND tm.team_id IN (${pool.join(", ")}) ${who("p.id")}`
              : ""
          }
          ORDER BY 2`,
     ids,
   );
-  return c.json({ people: people.map((p) => ({ personId: p.id, name: p.name, childId: p.child_id, childName: p.child_name })) });
+  return c.json({ people: peopleChoice(people) });
 });
 
 /** Top 10 helpers of a team (only within this team). */
@@ -1090,16 +1128,17 @@ dutyRoutes.get("/duties/teams/:id/top", async (c) => {
   const teamId = intParam(c, "id");
   // Organisers of a special event only: the team's helpers are none of their business
   if (!(await helperTeams(c.env.DB, actor)).some((t) => t.teamId === teamId && !t.organizedOnly)) throw forbidden();
-  const rows = await all<{ name: string; n: number }>(
+  const rows = await all<{ manual_name: string | null; id: number | null; first_name: string | null; last_name: string | null; n: number }>(
     c.env.DB,
-    `SELECT coalesce(d.manual_name, ${SHORT_NAME_SQL("p")}) AS name, count(*) AS n
+    `SELECT d.manual_name, p.id, p.first_name, p.last_name, count(*) AS n
        FROM duties d JOIN event_teams et ON et.event_id = d.event_id AND et.team_id = ?
        LEFT JOIN persons p ON p.id = d.person_id
-      GROUP BY coalesce(d.person_id, 'm:' || d.manual_name) ORDER BY n DESC, name LIMIT 10`,
+      GROUP BY coalesce(d.person_id, 'm:' || d.manual_name) ORDER BY n DESC, coalesce(d.manual_name, p.first_name), p.last_name LIMIT 10`,
     teamId,
   );
   const best = rows[0]?.n ?? 0;
-  return c.json({ top: rows.map((r) => ({ name: r.name, count: r.n, star: r.n === best })) });
+  const names = viewNames(rows.flatMap((r) => (r.manual_name == null ? named(r.id, r.first_name, r.last_name) : [])));
+  return c.json({ top: rows.map((r) => ({ name: r.manual_name ?? names.get(r.id!) ?? "?", count: r.n, star: r.n === best })) });
 });
 
 dutyRoutes.get("/duties/teams/:id/live", async (c) => {

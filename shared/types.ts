@@ -307,7 +307,7 @@ export type LeaderRole = "coach" | "lead" | "staff" | "organizer";
 
 export interface LeaderEntry {
   personId: number;
-  /** "First name L." */
+  /** Name as the club shows it (shared/names.ts) */
   name: string;
   role: LeaderRole;
   /** Said "I'm not there" (no entry: present) */
@@ -336,6 +336,8 @@ export interface GameInfo {
   isHome: boolean | null;
   homeGoals: number | null;
   guestGoals: number | null;
+  /** Entered by a coach or admin; a result from the game schedule replaces it. */
+  resultManual: boolean;
   gameNo: string | null;
   meetingPoint: string | null;
   meetingTime: string | null;
@@ -408,6 +410,8 @@ export interface GameRef {
 
 export interface ParticipantDetail {
   person: PersonRef;
+  /** The name as the club shows it, told apart from everyone else on the page (shared/names.ts) */
+  name: string;
   /** Games: nominated (plays). With "whole team at games" players who are not nominated take part too. */
   nominated: boolean;
   teamId: number;
@@ -436,7 +440,7 @@ export interface MyFamily {
   members: number;
   /** null: no answer yet; 0: not coming */
   count: number | null;
-  /** "First name L." of who changed it last */
+  /** Name of who changed it last, as the club shows it */
   updatedBy: string | null;
   updatedAt: string | null;
 }
@@ -460,13 +464,13 @@ export interface EventDetail extends EventSummary {
   participants: ParticipantDetail[] | null;
   /** Registration per family: for coaches, admins and organisers, else null */
   families: FamilyOverview | null;
-  /** Optional attendance: who said yes ("First name L."), for organisers without coach rights, else null */
+  /** Optional attendance: who said yes (names as the club shows them), for organisers without coach rights, else null */
   optionalYes: string[] | null;
   /** Only if the team has turned on "responses visible to all" (without reasons), otherwise null. */
   roster: RosterEntry[] | null;
   /** May manage this event's helper duties (coaches, admins, creator, organisers). */
   dutyManage: boolean;
-  /** Special events only: creator and organisers ("First name L."). */
+  /** Special events only: creator and organisers (names as the club shows them). */
   organizers: { creator: { id: number; name: string } | null; people: { id: number; name: string }[]; editable: boolean } | null;
   /** Coaches record attendance until then (local time; null: admins, the whole season) */
   attendanceUntil: string | null;
@@ -485,7 +489,7 @@ export interface EventDetail extends EventSummary {
 
 export interface RosterEntry {
   personId: number;
-  /** "First name L." */
+  /** Name as the club shows it (shared/names.ts) */
   name: string;
   status: ParticipationStatus;
 }

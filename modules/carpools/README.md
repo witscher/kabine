@@ -4,7 +4,7 @@ Drivers offer seats for away games, players (or their parents) look for one and 
 
 - **For whom:** nominated players of an away game, their parents, the coaches.
 - **Stores:** offers (driver, seats), searches (player, companions, booked offer). Tables `carpool_offers`, `carpool_requests`.
-- **Who sees it:** the people above; other parents and players see names as “First name L.”.
+- **Who sees it:** the people above; other parents and players see names as the club shows them (*Administration → Club*).
 - **Deleted:** at the season change; future entries when someone declines, leaves the squad or the club.
 
 ## Code

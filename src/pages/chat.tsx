@@ -6,6 +6,7 @@ import { api } from "../api";
 import { ago, clock, dayLabel, isoToLocalDate, joinNames } from "../format";
 import { PersonAvatar } from "../avatar";
 import { refreshBadge } from "../badge";
+import { useClub } from "../club";
 import { loadOffline, saveOffline } from "../offline";
 import { Icon } from "../icons";
 import { useMe } from "../session";
@@ -274,6 +275,7 @@ export function ChatRoomPage({ teamId }: { teamId: string }) {
   const [ready, setReady] = useState(false);
   const [text, setText] = useState("");
   const [caret, setCaret] = useState(0);
+  const { chatDays } = useClub();
   const [mentionable, setMentionable] = useState<Mentionable[]>([]);
   const chosen = useRef(new Map<string, number>());
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -412,6 +414,10 @@ export function ChatRoomPage({ teamId }: { teamId: string }) {
           case "cleared":
             setMessages([]);
             break;
+          case "expired":
+            // Nightly clean-up while the chat is open: too old for the club's setting
+            setMessages((list) => list.filter((m) => m.pending || m.id > msg.upTo));
+            break;
           case "error":
             // Refused (muted, too long, too fast): the text is not lost
             if (typeof msg.clientId === "string") giveBack([msg.clientId]);
@@ -472,7 +478,9 @@ export function ChatRoomPage({ teamId }: { teamId: string }) {
     let cancelled = false;
     void loadOffline<Message[]>(`chat-${teamId}`).then((cached) => {
       if (cancelled || !cached?.length) return;
-      setMessages((list) => (list.length ? list : cached));
+      // The copy on the device follows the club's setting too
+      const oldest = chatDays ? new Date(Date.now() - chatDays * 86_400_000).toISOString() : "";
+      setMessages((list) => (list.length ? list : cached.filter((m) => m.createdAt >= oldest)));
       setReady(true);
     });
     return () => {
@@ -651,6 +659,11 @@ export function ChatRoomPage({ teamId }: { teamId: string }) {
           <button type="button" class="btn btn-sm btn-ghost" style={{ alignSelf: "center" }} onClick={() => send({ type: "history", before: messages[0]?.id })}>
             <Trans>Load older messages</Trans>
           </button>
+        ) : null}
+        {ready && !hasMore && chatDays ? (
+          <p class="small muted" style={{ textAlign: "center" }}>
+            {plural(chatDays, { one: "Messages are deleted after # day.", other: "Messages are deleted after # days." })}
+          </p>
         ) : null}
         {ready && !messages.length ? (
           <Empty title={t`No messages yet`} icon="chat">

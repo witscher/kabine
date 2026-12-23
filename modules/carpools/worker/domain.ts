@@ -1,16 +1,18 @@
 // Carpools for away games (see docs/dev/design.md, Carpools).
 // Drivers offer free seats, passengers book themselves. The system assigns nothing, it only notifies.
+import type { NamedPerson } from "../../../shared/names";
+import { named, viewNames, withNames } from "../../../worker/domain/names";
 import { plural, t } from "@lingui/core/macro";
 import type { CarpoolInfo, CarpoolOffer, CarpoolPersonRef, CarpoolRequest } from "../types";
 import { type Actor, actsFor, isCoachOfAny, parentsInChargeSql, scopePersonIds } from "../../../worker/auth/actor";
-import { all, list, run, SHORT_NAME_SQL } from "../../../worker/lib/db";
+import { all, list, run } from "../../../worker/lib/db";
 import { conflict } from "../../../worker/lib/http";
 import { addDays, localToInstant, toLocal, todayLocal } from "../../../worker/lib/time";
 import { clockTimeIn } from "../../../shared/dates";
 import { currentLocale } from "../../../worker/i18n";
 import { postSystemMessage } from "../../../worker/domain/chat";
 import type { PersonRef } from "../../../shared/types";
-import { type EventContext, type EventRow, EVENT_SELECT, eventTeams, eventTitle, loadEventContext } from "../../../worker/domain/events";
+import { type EventContext, eventPeople, type EventRow, EVENT_SELECT, eventTeams, eventTitle, loadEventContext } from "../../../worker/domain/events";
 import { notifyPersons, sendOnce, shortDate, shortTime } from "../../../worker/domain/notify";
 import { isModuleOn } from "../../../worker/domain/club";
 
@@ -25,6 +27,8 @@ export interface OfferRow {
   id: number;
   person_id: number;
   seats: number;
+  first_name: string;
+  last_name: string | null;
   name: string;
 }
 
@@ -33,6 +37,8 @@ export interface RequestRow {
   player_id: number;
   companions: number;
   offer_id: number | null;
+  first_name: string;
+  last_name: string | null;
   name: string;
 }
 
@@ -79,28 +85,38 @@ export async function eligibleRiders(db: D1Database, e: EventRow, ctx: EventCont
   ];
 }
 
-function shortName(p: { firstName: string; lastName: string | null }): string {
-  return p.lastName ? `${p.firstName} ${p.lastName.charAt(0)}.` : p.firstName;
-}
-
+/** Names as the club shows them, told apart within the carpools of the event. */
 export async function loadCarpoolRows(db: D1Database, eventId: number): Promise<{ offers: OfferRow[]; requests: RequestRow[] }> {
   const [offers, requests] = await db.batch([
     db
       .prepare(
-        `SELECT o.id, o.person_id, o.seats, ${SHORT_NAME_SQL("p")} AS name
+        `SELECT o.id, o.person_id, o.seats, p.first_name, p.last_name
            FROM carpool_offers o JOIN persons p ON p.id = o.person_id
           WHERE o.event_id = ? ORDER BY o.created_at, o.id`,
       )
       .bind(eventId),
     db
       .prepare(
-        `SELECT r.id, r.player_id, r.companions, r.offer_id, ${SHORT_NAME_SQL("p")} AS name
+        `SELECT r.id, r.player_id, r.companions, r.offer_id, p.first_name, p.last_name
            FROM carpool_requests r JOIN persons p ON p.id = r.player_id
           WHERE r.event_id = ? ORDER BY r.created_at, r.id`,
       )
       .bind(eventId),
   ]);
-  return { offers: offers!.results as OfferRow[], requests: requests!.results as RequestRow[] };
+  return nameRows(offers!.results as Omit<OfferRow, "name">[], requests!.results as Omit<RequestRow, "name">[]);
+}
+
+const rowPeople = (offers: Omit<OfferRow, "name">[], requests: Omit<RequestRow, "name">[]): NamedPerson[] => [
+  ...offers.flatMap((o) => named(o.person_id, o.first_name, o.last_name)),
+  ...requests.flatMap((r) => named(r.player_id, r.first_name, r.last_name)),
+];
+
+function nameRows(offers: Omit<OfferRow, "name">[], requests: Omit<RequestRow, "name">[], among: NamedPerson[] = []): { offers: OfferRow[]; requests: RequestRow[] } {
+  const names = viewNames([...among, ...rowPeople(offers, requests)]);
+  return {
+    offers: offers.map((o) => ({ ...o, name: names.get(o.person_id)! })),
+    requests: requests.map((r) => ({ ...r, name: names.get(r.player_id)! })),
+  };
 }
 
 export function takenSeats(offerId: number, requests: RequestRow[]): number {
@@ -112,7 +128,7 @@ export function takenSeats(offerId: number, requests: RequestRow[]): number {
  * has an offer, and once the squad is published the nominated players and
  * their parents in charge. With "whole team at games" all players at once.
  */
-export function mayViewCarpool(actor: Actor, e: EventRow, ctx: EventContext, offers: OfferRow[]): boolean {
+export function mayViewCarpool(actor: Actor, e: EventRow, ctx: EventContext, offers: Pick<OfferRow, "person_id">[]): boolean {
   const teamIds = ctx.eventTeams.get(e.id) ?? [];
   if (isCoachOfAny(actor, teamIds)) return true;
   if (offers.some((o) => o.person_id === actor.personId)) return true;
@@ -164,9 +180,9 @@ export async function familyConflict(
 export async function driverCandidates(db: D1Database, e: EventRow, ctx: EventContext): Promise<CarpoolPersonRef[]> {
   const teamIds = ctx.eventTeams.get(e.id) ?? [];
   const playerIds = (ctx.participants.get(e.id) ?? []).filter((p) => p.status !== "inactive").map((p) => p.person.id);
-  return all<CarpoolPersonRef>(
+  const rows = await all<{ id: number; first_name: string; last_name: string | null }>(
     db,
-    `SELECT p.id, ${SHORT_NAME_SQL("p")} AS name FROM persons p
+    `SELECT p.id, p.first_name, p.last_name FROM persons p
       WHERE p.is_former = 0 AND (
         p.id IN (SELECT value FROM json_each(?1))
         OR p.id IN (SELECT g.guardian_id FROM guardianships g
@@ -178,6 +194,7 @@ export async function driverCandidates(db: D1Database, e: EventRow, ctx: EventCo
     list(playerIds),
     list(teamIds),
   );
+  return withNames(rows).map((p) => ({ id: p.id, name: p.name }));
 }
 
 /**
@@ -211,7 +228,7 @@ export async function loadCarpoolCounts(
     const o = offers.filter((x) => x.event_id === e.id);
     const r = requests.filter((x) => x.event_id === e.id);
     if (!o.length && !r.length) continue;
-    if (!mayViewCarpool(actor, e, ctx, o.map((x) => ({ id: x.id, person_id: x.person_id, seats: x.seats, name: "" })))) continue;
+    if (!mayViewCarpool(actor, e, ctx, o)) continue;
     out.set(e.id, {
       seats: o.reduce((n, x) => n + x.seats, 0),
       taken: r.filter((x) => x.offer_id != null).reduce((n, x) => n + seatsOf(x), 0),
@@ -224,13 +241,16 @@ export async function loadCarpoolCounts(
 /** Carpools for the detail view; null if there are none or the account is not involved. */
 export async function loadCarpool(db: D1Database, actor: Actor, e: EventRow, ctx: EventContext, now: number): Promise<CarpoolInfo | null> {
   if (!carpoolGame(e)) return null;
-  const { offers, requests } = await loadCarpoolRows(db, e.id);
-  if (!mayViewCarpool(actor, e, ctx, offers)) return null;
+  const loaded = await loadCarpoolRows(db, e.id);
+  if (!mayViewCarpool(actor, e, ctx, loaded.offers)) return null;
   const teamIds = ctx.eventTeams.get(e.id) ?? [];
   const manage = isCoachOfAny(actor, teamIds);
   const open = carpoolOpen(e, now);
   const riders = await eligibleRiders(db, e, ctx);
   const riderIds = new Set(riders.map((p) => p.person.id));
+  // The carpools stand on the event page: told apart from everyone who plays or can ride along
+  const page = [...eventPeople(e, ctx), ...riders.map((p) => p.person)];
+  const { offers, requests } = nameRows(loaded.offers, loaded.requests, page);
   const family = new Set(scopePersonIds(actor).filter((pid) => actsFor(actor, pid, teamIds)));
 
   const toRequest = (r: RequestRow): CarpoolRequest => ({
@@ -283,9 +303,9 @@ export async function loadCarpool(db: D1Database, actor: Actor, e: EventRow, ctx
       WHERE g.child_id IN (SELECT value FROM json_each(?)) ORDER BY p.first_name, p.last_name, p.id`,
     list(manage ? [...riderIds] : [...family]),
   );
-  const guardiansOf = (pid: number) =>
-    guardianRows.filter((g) => g.child_id === pid).map((g) => ({ id: g.id, name: shortName({ firstName: g.first_name, lastName: g.last_name }) }));
-  const toRider = (p: Rider) => ({ id: p.person.id, name: shortName(p.person), coach: p.coach, guardians: p.coach ? [] : guardiansOf(p.person.id) });
+  const names = viewNames([...page, ...rowPeople(offers, requests), ...guardianRows.flatMap((g) => named(g.id, g.first_name, g.last_name))]);
+  const guardiansOf = (pid: number) => guardianRows.filter((g) => g.child_id === pid).map((g) => ({ id: g.id, name: names.get(g.id)! }));
+  const toRider = (p: Rider) => ({ id: p.person.id, name: names.get(p.person.id)!, coach: p.coach, guardians: p.coach ? [] : guardiansOf(p.person.id) });
   const mine = riders
     .filter((p) => family.has(p.person.id))
     .filter((p) => searchers.has(p.person.id) || (!driving(p.person.id) && !othersSearch(p.person.id)))

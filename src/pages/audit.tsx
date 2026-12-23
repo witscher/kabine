@@ -150,6 +150,18 @@ export function auditText(e: AuditEntry): string {
       return t`${who} switched group invitation links on`;
     case "group_links_off":
       return t`${who} switched group invitation links off; the open team links stopped working`;
+    case "name_style":
+      return d.style === "full"
+        ? t`${who} changed how names are shown: first and last name`
+        : d.style === "initial"
+          ? t`${who} changed how names are shown: first name and initial`
+          : t`${who} changed how names are shown: first name only`;
+    case "chat_days": {
+      const days = Number(d.days);
+      return days
+        ? plural(days, { one: `${who} had chat messages deleted after # day`, other: `${who} had chat messages deleted after # days` })
+        : t`${who} had chat messages kept until the season change`;
+    }
     case "join_approved":
       return d.parent ? t`${who} approved ${person} as parent via the parent link of ${team}` : t`${who} approved the access of ${person} via the player link of ${team}`;
     case "join_declined":

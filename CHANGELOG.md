@@ -4,6 +4,12 @@ Release notes per version. The update workflow of a club's copy (`.github/workfl
 
 Changes that are merged but not released yet go under *Unreleased*, one line each, written for the people who run a club's installation. On a release the section becomes `## vX.Y.Z`, with an entry in `shared/changelog.ts` for the app (`test/changelog.test.ts`); items players and parents notice go in `everyone(…)` so that they also appear under *Help → What's new*.
 
+## Unreleased
+
+- **Names:** the club chooses how names are shown to others: first name only, first name and initial, or first and last name (setup wizard, *Administration → Club*). If two people in a list have the same first name, letters of the last name tell them apart. **After the update names show as first name only**; an admin can switch back to "first name and initial". Coaches and admins still see full names in their own lists. With full names, the club's privacy policy has to say so. Privacy texts updated.
+- **Chat:** messages can delete themselves after 7 to 180 days, every night. New clubs start with 30 days. Clubs that already use Kabine keep their messages until the season change until an admin chooses a period under *Administration → Club*. New column on `chat_state` (migration).
+- **Game results:** coaches and admins enter the result on the game page once the game has started, also for games entered by hand. As soon as the game schedule (handball4all, handball.net, SAMS) brings a result, it replaces the one entered; until then the app keeps asking for it. New column on `events` (migration).
+
 ## v1.0.4
 
 **Security release:** fixes ways around the rules for personal links, notifications that went on after signing out, chat rights and votes in polls. Install it soon.

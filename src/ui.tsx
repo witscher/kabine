@@ -224,11 +224,13 @@ interface ConfirmOptions {
 }
 
 let confirmState: (ConfirmOptions & { resolve: (ok: boolean) => void }) | null = null;
+let confirmCount = 0;
 const confirmListeners = new Set<() => void>();
 
 export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
   return new Promise((resolve) => {
     confirmState = { ...options, resolve };
+    confirmCount++;
     confirmListeners.forEach((fn) => fn());
   });
 }
@@ -242,12 +244,14 @@ export function ConfirmHost() {
   }, []);
   const state = confirmState;
   const close = (ok: boolean) => {
-    state?.resolve(ok);
+    // The browser reports "closed" a moment later; by then the next question may be open, which must stay
+    if (!state || confirmState !== state) return;
+    state.resolve(ok);
     confirmState = null;
     confirmListeners.forEach((fn) => fn());
   };
   return (
-    <Sheet open={!!state} onClose={() => close(false)} title={state?.title ?? ""}>
+    <Sheet key={confirmCount} open={!!state} onClose={() => close(false)} title={state?.title ?? ""}>
       <div class="muted">{state?.message}</div>
       <div class="btn-row">
         <Button onClick={() => close(false)}>

@@ -3,7 +3,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { type AppEnv, intParam, requireActor } from "../app";
 import { type Actor, isCoachOf } from "../auth/actor";
-import { chatStub, setMuteInChat } from "../domain/chat";
+import { chatPeople, chatStub, setMuteInChat } from "../domain/chat";
+import { firstNames, viewNames } from "../domain/names";
 import { currentLocale } from "../i18n";
 import { all, first, run } from "../lib/db";
 import { badRequest, forbidden, notFound, parse, readJson, upgradeHeaders } from "../lib/http";
@@ -108,29 +109,44 @@ export async function chatAccess(db: D1Database, actor: Actor, teamIds?: number[
 chatRoutes.get("/chat/rooms", async (c) => {
   const actor = requireActor(c);
   const rooms = await chatAccess(c.env.DB, actor);
-  const state = await all<{ team_id: number; last_message_id: number; last_message_at: string | null; last_read_id: number | null }>(
+  const state = await all<{ team_id: number; last_message_id: number; last_message_at: string | null; cleared_to: number; last_read_id: number | null }>(
     c.env.DB,
-    `SELECT s.team_id, s.last_message_id, s.last_message_at, r.last_read_id
+    `SELECT s.team_id, s.last_message_id, s.last_message_at, s.cleared_to, r.last_read_id
        FROM chat_state s LEFT JOIN chat_reads r ON r.team_id = s.team_id AND r.account_id = ?`,
     actor.accountId,
   );
+  // Messages that left the chat before someone read them are not unread any more
+  const seen = (s: { last_read_id: number | null; cleared_to: number }) => Math.max(s.last_read_id ?? 0, s.cleared_to);
   return c.json({
     rooms: rooms.map((r) => {
       const s = state.find((x) => x.team_id === r.teamId);
       return {
         ...r,
-        lastMessageAt: s?.last_message_at ?? null,
+        // Everything removed by the nightly clean-up (expireChats): the chat is empty again
+        lastMessageAt: s && s.last_message_id > s.cleared_to ? s.last_message_at : null,
         // Other people's chats do not count as unread for admins (dot in the navigation)
-        unread: r.canRead && !r.adminOnly && !!s && s.last_message_id > (s.last_read_id ?? 0),
+        unread: r.canRead && !r.adminOnly && !!s && s.last_message_id > seen(s),
         // Messages are numbered per room, so no extra query; deleted and system messages count too
-        unreadCount: r.canRead && !r.adminOnly && s ? Math.max(0, s.last_message_id - (s.last_read_id ?? 0)) : 0,
+        unreadCount: r.canRead && !r.adminOnly && s ? Math.max(0, s.last_message_id - seen(s)) : 0,
       };
     }),
   });
 });
 
-function displayName(actor: Actor): string {
-  return actor.lastName ? `${actor.firstName} ${actor.lastName.charAt(0)}.` : actor.firstName;
+/**
+ * Name and role label in a team's chat, as the club shows names. Two people of the chat with the same first name are
+ * told apart, also the children in "Parent of Lina". The room keeps the name until the person opens the chat again.
+ */
+async function chatIdentity(db: D1Database, actor: Actor, teamId: number): Promise<{ name: string; children: string[] }> {
+  const people = await chatPeople(db, teamId);
+  const children = actor.children.filter((ch) =>
+    (actor.childMemberships.get(ch.id) ?? []).some((m) => m.teamId === teamId && m.parentsEnabled && (m.role === "player" || m.role === "helper")),
+  );
+  const first = firstNames([...people, ...children]);
+  return {
+    name: viewNames([...people, { id: actor.personId, firstName: actor.firstName, lastName: actor.lastName }]).get(actor.personId)!,
+    children: children.map((ch) => first.get(ch.id)!),
+  };
 }
 
 chatRoutes.get("/chat/:teamId/connect", async (c) => {
@@ -140,6 +156,7 @@ chatRoutes.get("/chat/:teamId/connect", async (c) => {
   const access = (await chatAccess(c.env.DB, actor, [teamId]))[0];
   if (!access) throw forbidden(t`You are not part of this team.`);
   if (!access.canRead) throw forbidden(access.reason ?? t`No access to this chat.`);
+  const identity = await chatIdentity(c.env.DB, actor, teamId);
   // Role next to the name, stored as a code and shown in the language of each reader (room.ts, roleLabel)
   const label: string | null =
     access.role === "coach"
@@ -151,7 +168,7 @@ chatRoutes.get("/chat/:teamId/connect", async (c) => {
         : access.role === "player"
           ? null
           : access.viaChildren.length
-            ? `parent:${JSON.stringify(access.viaChildren)}`
+            ? `parent:${JSON.stringify(identity.children.length ? identity.children : access.viaChildren)}`
             : actor.isAdmin
               ? "admin"
               : null;
@@ -159,7 +176,7 @@ chatRoutes.get("/chat/:teamId/connect", async (c) => {
   headers.set("x-team-id", String(teamId));
   headers.set("x-account-id", String(actor.accountId));
   headers.set("x-person-id", String(actor.personId));
-  headers.set("x-name", encodeURIComponent(displayName(actor)));
+  headers.set("x-name", encodeURIComponent(identity.name));
   if (label) headers.set("x-label", encodeURIComponent(label));
   // Texts the chat room sends to this person (errors, labels) are in their language
   headers.set("x-locale", currentLocale());

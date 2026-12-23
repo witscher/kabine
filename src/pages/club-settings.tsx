@@ -4,7 +4,8 @@
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "preact/hooks";
-import { type ClubModules, type ClubProfile, isHexColor, KABINE_SOURCE } from "../../shared/club";
+import { CHAT_DAY_CHOICES, type ChatDays, type ClubModules, type ClubProfile, isHexColor, KABINE_SOURCE } from "../../shared/club";
+import { NAME_STYLES, type NameStyle } from "../../shared/names";
 import type { ModuleManifest } from "../../shared/module-api";
 import { MODULES, type ModuleId, moduleOffered } from "../../shared/modules";
 import { LOCALE_NAMES, LOCALES, type Locale } from "../../shared/i18n";
@@ -20,8 +21,8 @@ import { AdminOnly } from "./admin";
 
 const LOGO_TYPES = "image/png,image/jpeg,image/webp,image/svg+xml";
 
-export type ClubFormPart = "name" | "look" | "region" | "modules" | "privacy";
-const ALL_PARTS: ClubFormPart[] = ["name", "look", "region", "modules", "privacy"];
+export type ClubFormPart = "name" | "look" | "region" | "modules" | "people" | "privacy";
+const ALL_PARTS: ClubFormPart[] = ["name", "look", "region", "modules", "people", "privacy"];
 
 /**
  * The whole club profile, or some parts of it. As a form (setup wizard) one button saves all fields; with `cards`
@@ -57,6 +58,8 @@ export function ClubProfileForm({
   const [subdivision, setSubdivision] = useState(club.subdivision ?? "");
   const [timeZone, setTimeZone] = useState(club.timeZone);
   const [modules, setModules] = useState<ClubModules>(club.modules);
+  const [nameStyle, setNameStyle] = useState<NameStyle>(club.nameStyle);
+  const [chatDays, setChatDays] = useState<ChatDays>(club.chatDays);
   const [error, setError] = useState<string | null>(null);
 
   const save = async () => {
@@ -78,6 +81,8 @@ export function ClubProfileForm({
         subdivision: subdivision || null,
         timeZone,
         modules,
+        // Only where the form shows them: a club from before the settings has not chosen yet
+        ...(show("people") ? { nameStyle, chatDays } : {}),
       });
       setClub(saved);
       // Saving the switches marks new modules as seen (dot and "New" badge)
@@ -244,6 +249,8 @@ export function ClubProfileForm({
           confirmOff={cards}
         />
       ) : null}
+      {show("people") && cards ? <PeopleCard /> : null}
+      {show("people") && !cards ? <PeopleSection nameStyle={nameStyle} onNameStyle={setNameStyle} chatDays={chatDays} onChatDays={setChatDays} /> : null}
       {show("privacy") ? (
         <section class="card card-pad stack" aria-label={t`Privacy and contact`}>
           <p class="small muted">
@@ -446,6 +453,95 @@ function RegionCard() {
       onSubdivision={(s) => save({ subdivision: s || null })}
       timeZone={club.timeZone}
       onTimeZone={(timeZone) => save({ timeZone })}
+      saved={saving.saved}
+      busy={saving.busy}
+    />
+  );
+}
+
+function nameStyleLabel(style: NameStyle): string {
+  if (style === "first") return t`First name only: Lina`;
+  return style === "initial" ? t`First name and initial: Lina B.` : t`First and last name: Lina Berger`;
+}
+
+function chatDaysLabel(days: ChatDays): string {
+  return days ? plural(days, { one: "After # day", other: "After # days" }) : t`Only at the season change`;
+}
+
+/** How people see each other's names, and how long the chats keep messages. */
+export function PeopleSection(props: {
+  nameStyle: NameStyle;
+  onNameStyle: (s: NameStyle) => void;
+  chatDays: ChatDays;
+  onChatDays: (d: ChatDays) => void;
+  /** Saving at once (Administration → Club): "Saved" and busy state */
+  saved?: boolean;
+  busy?: boolean;
+}) {
+  return (
+    <section class="card card-pad stack" aria-label={t`Names and chat`} aria-busy={props.busy ? "true" : undefined}>
+      {props.saved !== undefined ? (
+        <div class="row-gap" style={{ justifyContent: "flex-end", minHeight: "18px" }}>
+          <SavedNote show={props.saved} />
+        </div>
+      ) : null}
+      <Field
+        label={t`How names are shown`}
+        hint={t`For example in the chat, in the helper plan and in carpools. If two people in a list have the same first name, letters of the last name tell them apart. Coaches and admins still see full names in their own lists.`}
+      >
+        {(id) => (
+          <select id={id} class="select" disabled={props.busy} value={props.nameStyle} onChange={(e) => props.onNameStyle((e.target as HTMLSelectElement).value as NameStyle)}>
+            {NAME_STYLES.map((s) => (
+              <option value={s}>{nameStyleLabel(s)}</option>
+            ))}
+          </select>
+        )}
+      </Field>
+      {props.nameStyle === "full" ? (
+        <Notice kind="warn">
+          <Trans>Other parents and players then see the last names of children too. Your club's privacy policy has to say so.</Trans>
+        </Notice>
+      ) : null}
+      <Field label={t`Delete chat messages`} hint={t`Every night, in all team chats and for everyone. Deleted messages cannot be brought back.`}>
+        {(id) => (
+          <select id={id} class="select" disabled={props.busy} value={String(props.chatDays)} onChange={(e) => props.onChatDays(Number((e.target as HTMLSelectElement).value) as ChatDays)}>
+            {CHAT_DAY_CHOICES.map((d) => (
+              <option value={String(d)}>{chatDaysLabel(d)}</option>
+            ))}
+          </select>
+        )}
+      </Field>
+    </section>
+  );
+}
+
+/** Names and chat under Administration → Club: every choice saves at once. */
+function PeopleCard() {
+  const club = useClub();
+  const saving = useSaving();
+  const save = (fields: Partial<ClubProfile>) => void saving.run(api.put<ClubProfile>("/admin/club", fields).then(setClub));
+  const changeDays = async (chatDays: ChatDays) => {
+    // A shorter period deletes messages the next night, for good
+    if (chatDays && (!club.chatDays || chatDays < club.chatDays)) {
+      const ok = await confirmDialog({
+        title: t`Delete older messages?`,
+        message: plural(chatDays, {
+          one: "Next night all chat messages older than # day are deleted. They cannot be brought back.",
+          other: "Next night all chat messages older than # days are deleted. They cannot be brought back.",
+        }),
+        confirmLabel: t`Delete`,
+      });
+      // Not confirmed: the select shows the saved value again
+      if (!ok) return setClub({ ...club });
+    }
+    save({ chatDays });
+  };
+  return (
+    <PeopleSection
+      nameStyle={club.nameStyle}
+      onNameStyle={(nameStyle) => save({ nameStyle })}
+      chatDays={club.chatDays}
+      onChatDays={(d) => void changeDays(d)}
       saved={saving.saved}
       busy={saving.busy}
     />

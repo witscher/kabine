@@ -153,9 +153,9 @@ async function scenes(env: Env, fetchApp: Fetch, now: number): Promise<void> {
     await call(203, "PUT", `/events/${away}/carpool/requests/203`, { companions: 0 });
 
     // Chat of the wD
-    await postChatMessage(env, 1, { personId: CLARA, name: "Clara C." }, "Am Samstag treffen wir uns um 13:15 Uhr an der Halle. Bitte an die Trikots denken!");
-    await postChatMessage(env, 1, { personId: PETRA, name: "Petra M." }, "Mia ist dabei. Ich kann zwei Kinder mitnehmen.");
-    await postChatMessage(env, 1, { personId: LEA, name: "Lea B." }, "Ich bringe die Bälle mit 🙂");
+    await postChatMessage(env, 1, { personId: CLARA, name: "Clara" }, "Am Samstag treffen wir uns um 13:15 Uhr an der Halle. Bitte an die Trikots denken!");
+    await postChatMessage(env, 1, { personId: PETRA, name: "Petra" }, "Mia ist dabei. Ich kann zwei Kinder mitnehmen.");
+    await postChatMessage(env, 1, { personId: LEA, name: "Lea" }, "Ich bringe die Bälle mit 🙂");
 
     // A message from the admin to the whole club (Profile → Messages)
     await call(ADMIN, "POST", "/admin/messages", {

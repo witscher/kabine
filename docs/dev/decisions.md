@@ -2,6 +2,27 @@
 
 Decisions not covered by `docs/dev/roadmap.md`, with reasons. Newest first.
 
+## Results entered by coaches (December 2026)
+
+From the maintainer: coaches want to tell their team before the association does, and games entered by hand had no result at all.
+
+- **`events.result_manual`** marks a result entered in the app (`PUT /events/:id/result`, coaches of the game's teams and admins, once the game has started). No name is stored.
+- **The game schedule always wins:** a sync with a result replaces the entry; a sync without one leaves it, where it used to clear the fields. An official result cannot be changed in the app, the next sync would undo it. The condition is part of the `UPDATE`, so an entry sent while a sync runs loses.
+- **An entry does not stop the sync by itself:** `resultDueGames` still counts the game as waiting, with the same limits (two tries, 3 hours apart).
+- **No "not official yet" note** (maintainer): players and parents see an entered result like any other, a note would only undermine the coaches. Only the coach reads in the entry form that the official result will replace it.
+- **Moved ahead again** (a game the schedule moves to a later date): the entry goes.
+
+## Names as the club shows them; chats empty themselves (December 2026)
+
+From the maintainer: clubs handle names differently, so the club chooses (*Administration → Club*, asked in the setup wizard).
+
+- **Three styles:** first name (default), first name and initial, first and last name (`shared/names.ts`). The setting only changes how a name is written, never who may see one. Coaches and admins keep full names where they had them.
+- **Equal first names are told apart per view.** SQL cannot know who else is in a list, so queries deliver first and last name and the response names everyone at once (`worker/domain/names.ts`). "Lina" becomes "Lina B.", two of those "Lina Ba." and "Lina Be.". The event page counts as one view (participants, leaders, organisers, carpools, duties). The same person can be "Lina" in one list and "Lina B." in another.
+- **The default holds for existing clubs too:** it shows less than before, and an admin can switch back. Full names show a warning, because parents and players then see the last names of children.
+- **Exceptions:** invitation links never show full last names, anyone holding the link reads them; the notice to coaches that someone waits for approval keeps the initial, because they must recognise the person.
+- **Old chat messages are not renamed** when the setting changes: the room keeps a person's name until they open the chat again, as before.
+- **Chats delete messages after 7 to 180 days** (default 30, nightly, `expireChats`), or only at the season change. A club from before the setting keeps its chats until an admin chooses: an update must not delete messages unasked. `chat_state.cleared_to` keeps deleted messages from counting as unread.
+
 ## Messages instead of the chat broadcast; a core service for modules (December 2026)
 
 Ported from the original club app (`docs/dev/design.md`, "Messages"). Where Kabine differs or had to decide:
@@ -10,7 +31,7 @@ Ported from the original club app (`docs/dev/design.md`, "Messages"). Where Kabi
 - **A service modules call, not a hook the core calls:** `worker/module-api.ts` re-exports `sendMessage`, `sentMessages` and `messageSender` from `worker/domain/messages.ts`. A module passes a kind, a context (shown after the sender's name) and the accounts; the core leaves out the sender, disabled and former accounts and accesses still waiting for approval, fails with `no_recipients`, stores, pushes and counts on the app icon. Modules already import core helpers (`postSystemMessage`, `enqueuePush`); naming these in the module API makes them the stable way to write to people, so a module never inserts into the core's tables. No app hook was needed: the poll page uses the core's form and list from `src/messages.tsx`, as module app code may import from `src/`.
 - **The link to a poll lives in the module:** the club app has `messages.poll_id REFERENCES polls ON DELETE SET NULL`. In Kabine a core table must not point at a module's table, so the polls module keeps `poll_messages (message_id, poll_id)` (`202612150110_polls_messages.sql`), cascading from both sides: deleting a poll keeps the message for its recipients (with the poll's title as its context), and poll ids, which SQLite may reuse after the season change, never show old messages on a new poll.
 - **Kind without a CHECK:** `messages.kind` is `club`, `teams` or what a module sends (`poll`), like notification topics, so a module's kind needs no core migration.
-- **Sender name from `persons`, not stored:** the list shows "First name L." of the sender through a join; a deleted person's messages show "Deleted person", as in the chat, instead of keeping a copy of the name for 90 days.
+- **Sender name from `persons`, not stored:** the list shows the sender's name (as the club shows names) through a join; a deleted person's messages show "Deleted person", as in the chat, instead of keeping a copy of the name for 90 days.
 - **No `expires_at`:** the nightly cleanup deletes by `created_at` older than 90 days (index `messages_created`); one column less, the same effect.
 - **Who writes to a poll's voters:** the creator while still coach of the poll's team, and admins (`canEditPoll`), the same people who edit the poll; co-managing coaches do not. Recipients are the accounts that may vote for a unit with a ballot (the person or their parents), not everyone eligible.
 - **The admin broadcast goes:** `POST /admin/broadcast`, the chat room's `/announce` (only the broadcast used it; the demo fills its chats through `/post`) and *Administration → Broadcast*. Two push-to-everyone channels for the same purpose confuse. *Administration → Messages* takes its place in "Teams and people". Old `announcement` messages still show in the chats, keep reactions and can be removed by coaches.
@@ -41,7 +62,7 @@ Managers of an order need last names and teams to hand it out (`modules/polls/`)
 
 Ported from the original club app as the module `modules/polls/` (README there).
 
-- **Names in scheduling polls:** participants see who answered what as "First name L." when the poll is not anonymous. This is an exception to "names only to coaches and admins": finding a date for a party only works when people see who can come. The form says so under the switches. In choice polls participants see counts only, in orders only their own order.
+- **Names in scheduling polls:** participants see who answered what by name (as the club shows names) when the poll is not anonymous. This is an exception to "names only to coaches and admins": finding a date for a party only works when people see who can come. The form says so under the switches. In choice polls participants see counts only, in orders only their own order.
 - **Product photos like profile pictures:** in D1, shrunk on the device, served under `/api` with the session and the version in the URL (`private, immutable`). The club app serves them through a signed URL outside `/api`; Kabine keeps one way of serving pictures, and the browser cache makes the extra session check rare.
 - **Payment details in the module:** PayPal.me name, account holder, IBAN and a currency (EUR by default) in `app_meta` (`polls_payment`), set under *Administration → Polls*; never a link in code. The demo blocks changing them and uploading photos, as visitors would send every other visitor to their own account.
 - **Not in the export:** polls are short-lived and gone at the season change; a restore would need to map units, options and persons.
@@ -328,7 +349,7 @@ Where Kabine differs from the club app:
 - Parents belong to the family only where parents are in charge of the child (the team's "Include parents"), as for responses. Without that, the parent does not see the event and the child registers alone.
 - A child registers its family within what its parents allow (`may_accept` for a number, `may_decline` for "not coming") and what its age group allows; parents in the family always can. The club app lets every member with an access change it.
 - Without attendance there are no participants, so the creation push goes to the active members of the event's teams (all players for a club-wide event), without a request; cancel and move notices reach them too. The club app tells the teams through other code.
-- Organisers without coach rights see, with optional attendance, who said yes as "First name L." and, with registration per family, the families with their number ("Kim, Lea and Mona K." in the language of the request). This is an exception to the names rule in `AGENTS.md`, from the club's request: organisers book for those who come. Staff keep their usual view (names and status).
+- Organisers without coach rights see, with optional attendance, who said yes by name (as the club shows names) and, with registration per family, the families with their number ("Kim, Lea and Mona K." in the language of the request). This is an exception to the names rule in `AGENTS.md`, from the club's request: organisers book for those who come. Staff keep their usual view (names and status).
 - The table is in the admin export and the restore (category events); the club app leaves it out until Kabine has it.
 
 ## Running events stay under "Upcoming" (November 2026)

@@ -46,7 +46,7 @@ export interface PollUnit {
   unitId: number;
   /** "self": just you; "family": your family (one vote per family); "other": a child, named in `name`. */
   who: "self" | "family" | "other";
-  /** Name of the unit for "other" (first name and initial). */
+  /** Name of the unit for "other" (as the club shows names). */
   name: string;
   /** null: not voted yet. */
   answers: PollAnswer[] | null;

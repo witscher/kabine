@@ -346,6 +346,11 @@ msgid "Others take on this duty."
 msgstr "Diesen Dienst übernehmen andere."
 
 # ai
+#: src/pages/chat.tsx
+msgid "{chatDays, plural, one {Messages are deleted after # day.} other {Messages are deleted after # days.}}"
+msgstr "{chatDays, plural, one {Nachrichten werden nach # Tag gelöscht.} other {Nachrichten werden nach # Tagen gelöscht.}}"
+
+# ai
 #: shared/changelog.ts
 msgid "Game schedules now sync by themselves: after a game without a result and once a week, when you open the app. The button stays for short-notice changes. Game pages show the league table."
 msgstr "Spielpläne gleichen sich jetzt selbst ab: nach einem Spiel ohne Ergebnis und einmal pro Woche, wenn du die App öffnest. Der Knopf bleibt für kurzfristige Änderungen. Spielseiten zeigen die Tabelle der Staffel."
@@ -581,6 +586,11 @@ msgid "You only need this link once. From then on, open the app from the icon on
 msgstr "Diesen Link brauchst du nur einmal. Danach öffnest du die App über das Symbol auf dem Startbildschirm oder unter {host}."
 
 # ai
+#: src/pages/club-settings.tsx
+msgid "Delete older messages?"
+msgstr "Ältere Nachrichten löschen?"
+
+# ai
 #: modules/sms/worker/routes.ts
 msgid "The test message could not be sent: {detail}"
 msgstr "Die Test-SMS konnte nicht verschickt werden: {detail}"
@@ -773,6 +783,11 @@ msgid "Your team's next event"
 msgstr "Nächster Termin deiner Mannschaft"
 
 # ai
+#: src/pages/club-settings.tsx
+msgid "{chatDays, plural, one {Next night all chat messages older than # day are deleted. They cannot be brought back.} other {Next night all chat messages older than # days are deleted. They cannot be brought back.}}"
+msgstr "{chatDays, plural, one {In der nächsten Nacht werden alle Chatnachrichten gelöscht, die älter als # Tag sind. Sie lassen sich nicht wiederherstellen.} other {In der nächsten Nacht werden alle Chatnachrichten gelöscht, die älter als # Tage sind. Sie lassen sich nicht wiederherstellen.}}"
+
+# ai
 #: modules/polls/app/pages.tsx
 msgid "Withdraw vote?"
 msgstr "Stimme zurückziehen?"
@@ -808,6 +823,11 @@ msgstr "Wieder automatisch"
 #: modules/polls/app/pages.tsx
 msgid "Everyone has ordered."
 msgstr "Alle haben bestellt."
+
+# ai
+#: modules/polls/app/pages.tsx
+msgid "Participants see who answered what, with names as the club shows them."
+msgstr "Die Teilnehmenden sehen, wer was geantwortet hat, mit Namen, wie der Verein sie anzeigt."
 
 #: src/duty-manage.tsx
 #: src/pages/audit.tsx
@@ -976,11 +996,6 @@ msgstr "Die Schulferien der Region des Vereins ersetzen beim Wechsel alle bisher
 #: src/pages/team.tsx
 msgid "The link signs out the previous devices, for example after losing a device."
 msgstr "Der Link meldet die bisherigen Geräte ab, zum Beispiel nach einem Geräteverlust."
-
-# ai
-#: src/pages/setup-wizard.tsx
-msgid "Link your club's privacy policy and legal notice, and name a contact for questions about the app."
-msgstr "Verlinke Datenschutzerklärung und Impressum deines Vereins und nenne eine Ansprechperson für Fragen zur App."
 
 # ai
 #. Sheet of the order export: one row per person or family
@@ -1733,6 +1748,12 @@ msgstr "Altersklasse"
 #: src/special-attendance.tsx
 msgid "No family has registered yet."
 msgstr "Noch keine Familie angemeldet."
+
+# ai
+#: src/result-entry.tsx
+#: src/result-entry.tsx
+msgid "Change result"
+msgstr "Ergebnis ändern"
 
 #: worker/domain/calendar.ts
 msgctxt "calendar"
@@ -2644,6 +2665,11 @@ msgstr "Mannschaft schon eingerichtet"
 #: src/pages/profile.tsx
 msgid "The settings apply to all your devices. Whether a device gets notifications at all is set in your profile."
 msgstr "Die Einstellungen gelten für alle deine Geräte. Ob ein Gerät überhaupt Benachrichtigungen bekommt, legst du im Profil fest."
+
+# ai
+#: src/result-entry.tsx
+msgid "As soon as the game schedule brings the official result, it replaces yours."
+msgstr "Sobald der Spielplan das offizielle Ergebnis bringt, ersetzt es deine Eingabe."
 
 # ai
 #: src/pages/home.tsx
@@ -3612,6 +3638,11 @@ msgid "Price"
 msgstr "Preis"
 
 # ai
+#: src/result-entry.tsx
+msgid "Result removed"
+msgstr "Ergebnis entfernt"
+
+# ai
 #: modules/duties/worker/routes.ts
 msgid "This team is not in the list here."
 msgstr "Diese Mannschaft ist hier nicht in der Reihe."
@@ -4031,6 +4062,11 @@ msgctxt "league table"
 msgid "Gms."
 msgstr "Sp."
 
+# ai
+#: worker/routes/events.ts
+msgid "The official result is already there. It comes from the game schedule and cannot be changed here."
+msgstr "Das offizielle Ergebnis ist schon da. Es kommt aus dem Spielplan und lässt sich hier nicht ändern."
+
 #: src/avatar.tsx
 msgid "Move with your finger, zoom with two fingers or the slider."
 msgstr "Verschieben mit dem Finger, vergrößern mit zwei Fingern oder dem Regler."
@@ -4094,6 +4130,11 @@ msgstr "Dieses Kind gehört nicht zur Mannschaft."
 #: worker/routes/join.ts
 msgid "a new device has just been set up for your access via a personal link. Your previous devices have been signed out."
 msgstr "über einen persönlichen Link wurde gerade ein neues Gerät für deinen Zugang eingerichtet. Deine bisherigen Geräte sind dabei abgemeldet worden."
+
+# ai
+#: src/result-entry.tsx
+msgid "Enter the sets won, e.g. 3 and 1."
+msgstr "Trage die gewonnenen Sätze ein, z. B. 3 und 1."
 
 # ai
 #: modules/gameday/app/list.tsx
@@ -4310,6 +4351,11 @@ msgstr "Alles wiederherstellen"
 #: src/pages/team.tsx
 msgid "Add player"
 msgstr "Spieler hinzufügen"
+
+# ai
+#: worker/routes/events.ts
+msgid "The result can be entered once the game has started."
+msgstr "Das Ergebnis lässt sich eintragen, sobald das Spiel begonnen hat."
 
 #: worker/lib/http.ts
 msgid "Invalid JSON."
@@ -4676,6 +4722,11 @@ msgstr "{0, plural, one {# Zeitblock an einem Termin} other {# Zeitblöcken an T
 #: src/pages/admin.tsx
 msgid "{venue, select, hall {Opponents' halls (from the fixture list)} pitch {Opponents' pitches (from the fixture list)} other {Opponents' venues (from the fixture list)}}"
 msgstr "{venue, select, hall {Gegnerische Hallen (aus dem Spielplan)} pitch {Gegnerische Plätze (aus dem Spielplan)} other {Spielstätten der Gegner (aus dem Spielplan)}}"
+
+# ai
+#: src/pages/privacy.tsx
+msgid "Chat histories are deleted at the season change."
+msgstr "Chatverläufe werden beim Saisonwechsel gelöscht."
 
 # ai
 #: src/pages/event.tsx
@@ -5198,6 +5249,7 @@ msgstr "Neue Mannschaftseinstellung „Ganze Mannschaft bei Spielen dabei“: Al
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
+#: src/pages/club-settings.tsx
 #: src/pages/event.tsx
 #: src/pages/group.tsx
 #: src/pages/plans.tsx
@@ -5990,6 +6042,11 @@ msgstr "Der Code gilt {minutes} Minuten. Statt den Code einzugeben, kannst du au
 msgid "Messages can be at most {max} characters long."
 msgstr "Nachrichten dürfen höchstens {max} Zeichen lang sein."
 
+# ai
+#: src/pages/audit.tsx
+msgid "{who} had chat messages kept until the season change"
+msgstr "{who} lässt Chatnachrichten bis zum Saisonwechsel stehen"
+
 #: src/pages/event.tsx
 #: src/pages/event.tsx
 #: src/pages/home.tsx
@@ -6631,10 +6688,6 @@ msgstr "Ferien der Region laden"
 msgid "To do for your teams"
 msgstr "Zu tun für deine Mannschaften"
 
-#: src/pages/privacy.tsx
-msgid "Chat histories are deleted at the season change. After someone leaves the club, all their data is deleted at the next season change at the latest."
-msgstr "Chatverläufe werden zum Saisonwechsel gelöscht. Nach einem Vereinsaustritt werden alle Daten spätestens beim nächsten Saisonwechsel gelöscht."
-
 #: src/pages/profile.tsx
 msgid "Signed in on"
 msgstr "Angemeldet auf"
@@ -6973,6 +7026,12 @@ msgstr "So geht's: Link öffnen, deinen eigenen Namen auswählen und einen Passk
 msgid "Coaches sync the games of their team from handball.net, and the app syncs them once a week when a coach opens it."
 msgstr "Trainer übernehmen die Spiele ihrer Mannschaft aus handball.net, und die App gleicht sie einmal pro Woche ab, wenn ein Trainer sie öffnet."
 
+# ai
+#: src/result-entry.tsx
+#: src/result-entry.tsx
+msgid "Enter result"
+msgstr "Ergebnis eintragen"
+
 #: src/pages/event.tsx
 msgid "Activate"
 msgstr "Aktivieren"
@@ -7047,6 +7106,11 @@ msgstr "Du hast keinen Zugriff mehr auf diesen Chat."
 #: src/list-import.tsx
 msgid "Add lists"
 msgstr "Listen hinzufügen"
+
+# ai
+#: src/pages/club-settings.tsx
+msgid "Delete chat messages"
+msgstr "Chatnachrichten löschen"
 
 #: src/pages/event.tsx
 msgid "to follow"
@@ -7129,6 +7193,11 @@ msgstr "Für {names} sind schon zwei Elternteile eingetragen. Wende dich bitte a
 #: modules/duties/worker/notify.ts
 msgid "{by} assigned you to {label}: {what}."
 msgstr "{by} hat dich für {label} eingeteilt: {what}."
+
+# ai
+#: src/pages/club-settings.tsx
+msgid "{days, plural, one {After # day} other {After # days}}"
+msgstr "{days, plural, one {Nach # Tag} other {Nach # Tagen}}"
 
 # ai
 #: worker/domain/settings-notice.ts
@@ -7927,6 +7996,11 @@ msgid "The age class already allows less. A team can only restrict further."
 msgstr "Die Altersklasse erlaubt schon weniger. Eine Mannschaft kann nur weiter einschränken."
 
 # ai
+#: modules/polls/module.ts
+msgid "Answers: the creator, the team's coaches and admins, unless the poll is anonymous; in scheduling polls also the participants (names as the club shows them). Orders: each family sees only its own, the creator, coaches and admins see all, with last names and the players' teams, and can download them as an Excel file built on their device; the club is responsible for that copy. Payment details: everyone who ordered."
+msgstr "Antworten: wer die Umfrage angelegt hat, die Trainer der Mannschaft und Admins, außer bei anonymen Umfragen; bei der Terminfindung auch die Teilnehmenden (Namen, wie der Verein sie anzeigt). Bestellungen: jede Familie sieht nur ihre eigene, Ersteller, Trainer und Admins sehen alle, mit Nachnamen und den Mannschaften der Spieler, und können sie als Excel-Datei herunterladen, die auf ihrem Gerät entsteht; für diese Kopie ist der Verein verantwortlich. Bezahlangaben: alle, die bestellt haben."
+
+# ai
 #: worker/cron.ts
 msgid "{title} on {date}, {time}. {ifNot}"
 msgstr "{title} am {date}, {time}. {ifNot}"
@@ -8121,6 +8195,11 @@ msgstr "Treffen {meetingTime} Uhr"
 msgid "Parent of {children}, via the parent link, {since}"
 msgstr "Elternteil von {children}, über den Elternlink, {since}"
 
+# ai
+#: src/pages/setup-wizard.tsx
+msgid "Choose how people see each other's names and how long the chats keep messages. Then link your club's privacy policy and legal notice, and name a contact for questions about the app."
+msgstr "Lege fest, wie Namen für andere angezeigt werden und wie lange Chatnachrichten bleiben. Verlinke dann Datenschutzerklärung und Impressum deines Vereins und nenne einen Kontakt für Fragen zur App."
+
 #: src/app.tsx
 msgid "Main navigation"
 msgstr "Hauptnavigation"
@@ -8280,6 +8359,11 @@ msgstr "und"
 msgid "The game schedule was only just synced. Possible again at {at}."
 msgstr "Der Spielplan wurde gerade erst abgeglichen. Wieder möglich ab {at} Uhr."
 
+# ai
+#: modules/carpools/module.ts
+msgid "The nominated players and their parents (names as the club shows them) and the coaches."
+msgstr "Die nominierten Spieler und ihre Eltern (Namen, wie der Verein sie anzeigt) sowie die Trainer."
+
 #: worker/routes/email.ts
 msgid "Without a passkey, the e-mail address is your only way into the app. Set up a passkey first."
 msgstr "Ohne Passkey ist die E-Mail-Adresse dein einziger Weg in die App. Richte zuerst einen Passkey ein."
@@ -8299,6 +8383,11 @@ msgstr "An diesen Tagen werden keine Trainings angelegt. Entferne einen Tag, wen
 #: worker/routes/feedback.ts
 msgid "The picture is too large."
 msgstr "Das Bild ist zu groß."
+
+# ai
+#: src/pages/audit.tsx
+msgid "{who} changed how names are shown: first name only"
+msgstr "{who} hat die Anzeige von Namen geändert: nur Vorname"
 
 #: src/pages/team.tsx
 msgid "Parents: {names}"
@@ -8323,6 +8412,7 @@ msgid "Your first name"
 msgstr "Dein Vorname"
 
 #: modules/duties/app/helpers.tsx
+#: src/result-entry.tsx
 msgid "Home"
 msgstr "Heim"
 
@@ -9311,6 +9401,11 @@ msgid "View"
 msgstr "Ansicht"
 
 # ai
+#: worker/routes/events.ts
+msgid "This game did not take place."
+msgstr "Dieses Spiel hat nicht stattgefunden."
+
+# ai
 #: modules/duties/worker/stats.ts
 msgid "No places are free at the moment. A reminder only helps once duties are open again."
 msgstr "Gerade sind keine Plätze frei. Eine Erinnerung hilft erst, wenn wieder Dienste offen sind."
@@ -10198,6 +10293,11 @@ msgstr "Sprache: {language}"
 msgid "The data names no league"
 msgstr "Die Daten nennen keine Liga"
 
+# ai
+#: worker/routes/club.ts
+msgid "Please choose one of the periods."
+msgstr "Bitte einen der Zeiträume wählen."
+
 #: src/app.tsx
 #: src/email.tsx
 msgid "Go to events"
@@ -10508,6 +10608,11 @@ msgstr "Gesichter für Ergebnisse"
 msgid "Show {more} more"
 msgstr "Weitere {more} anzeigen"
 
+# ai
+#: src/pages/club-settings.tsx
+msgid "Names and chat"
+msgstr "Namen und Chat"
+
 #: src/pages/chat.tsx
 msgid "{selAuthor} is muted."
 msgstr "{selAuthor} ist stummgeschaltet."
@@ -10623,6 +10728,11 @@ msgstr "Kein Mannschaftslink"
 #: src/pages/admin.tsx
 msgid "{firstName} is now a coach of {teamName}."
 msgstr "{firstName} ist Trainer der {teamName}."
+
+# ai
+#: src/pages/audit.tsx
+msgid "{who} changed how names are shown: first and last name"
+msgstr "{who} hat die Anzeige von Namen geändert: Vor- und Nachname"
 
 # ai
 #: src/respond.tsx
@@ -11360,6 +11470,11 @@ msgstr "Aufgabe {label} · {game} · für {child}"
 msgid "Kind of event"
 msgstr "Art des Termins"
 
+# ai
+#: worker/routes/events.ts
+msgid "Only games have a result."
+msgstr "Nur Spiele haben ein Ergebnis."
+
 #: worker/routes/manual-games.ts
 msgid "New game: {teamName} at {opponent}"
 msgstr "Neues Spiel: {teamName} bei {opponent}"
@@ -11627,14 +11742,14 @@ msgstr "Auf dem Startbildschirm und in Benachrichtigungen"
 msgid "Venue"
 msgstr "Ort"
 
-# ai
-#: modules/polls/app/pages.tsx
-msgid "Participants see who answered what (first name and initial)."
-msgstr "Die Teilnehmenden sehen, wer was geantwortet hat (Vorname und Initial)."
-
 #: src/pages/admin.tsx
 msgid "{days, plural, one {# day} other {# days}}"
 msgstr "{days, plural, one {# Tag} other {# Tage}}"
+
+# ai
+#: src/pages/club-settings.tsx
+msgid "How names are shown"
+msgstr "So werden Namen angezeigt"
 
 #: modules/duties/worker/qualifications.ts
 #: modules/duties/worker/routes.ts
@@ -11835,6 +11950,11 @@ msgid "Remove message?"
 msgstr "Nachricht entfernen?"
 
 # ai
+#: src/result-entry.tsx
+msgid "Guest"
+msgstr "Gast"
+
+# ai
 #: src/pages/updates.tsx
 #: src/pages/updates.tsx
 msgid "Last update"
@@ -11848,6 +11968,11 @@ msgstr "Weitere Mannschaft für {name}"
 #: src/special-attendance.tsx
 msgid "Registered families"
 msgstr "Angemeldete Familien"
+
+# ai
+#: src/pages/audit.tsx
+msgid "{who} changed how names are shown: first name and initial"
+msgstr "{who} hat die Anzeige von Namen geändert: Vorname und erster Buchstabe"
 
 # ai
 #: src/coach-hints.tsx
@@ -12613,6 +12738,11 @@ msgstr "Dieses Gerät"
 #: modules/polls/app/pages.tsx
 msgid "Visible right away"
 msgstr "Gleich sichtbar"
+
+# ai
+#: src/pages/club-settings.tsx
+msgid "For example in the chat, in the helper plan and in carpools. If two people in a list have the same first name, letters of the last name tell them apart. Coaches and admins still see full names in their own lists."
+msgstr "Zum Beispiel im Chat, im Helferplan und bei Fahrgemeinschaften. Haben zwei Personen in einer Liste denselben Vornamen, kommen Buchstaben des Nachnamens dazu. Trainer und Admins sehen in ihren eigenen Listen weiterhin volle Namen."
 
 #: modules/duties/worker/routes.ts
 msgid "This template is empty or does not exist."
@@ -13661,6 +13791,11 @@ msgid "Download as file"
 msgstr "Als Datei laden"
 
 # ai
+#: src/pages/club-settings.tsx
+msgid "First name only: Lina"
+msgstr "Nur Vorname: Lina"
+
+# ai
 #: src/help-texts.ts
 msgid "For a youth group: linked parents see the group's special events for their child, respond for it and are in the chat. Parents are linked through the child's team; groups have no parent links."
 msgstr "Für eine Jugendgruppe: Verknüpfte Eltern sehen die Sondertermine der Gruppe für ihr Kind, antworten für es und sind im Chat. Eltern werden über die Mannschaft des Kindes verknüpft; Gruppen haben keine Elternlinks."
@@ -13847,6 +13982,11 @@ msgstr "Bestellung ausgeblendet. Du findest sie unter Profil → Umfragen."
 #: src/howto.tsx
 msgid "You can find the guide at any time under help."
 msgstr "Die Anleitung findest du jederzeit unter Hilfe."
+
+# ai
+#: src/pages/club-settings.tsx
+msgid "First name and initial: Lina B."
+msgstr "Vorname und erster Buchstabe: Lina B."
 
 #: src/pages/join.tsx
 msgid "You are now linked to {names} and see all events of the {teamName}."
@@ -14162,11 +14302,6 @@ msgstr "{newGames, plural, one {Ein neues Spiel steht im Spielplan von {source}.
 msgid "Privacy policy"
 msgstr "Datenschutzerklärung"
 
-# ai
-#: modules/carpools/module.ts
-msgid "The nominated players and their parents (names as “First name L.”) and the coaches."
-msgstr "Die nominierten Spieler und ihre Eltern (Namen als „Vorname N.“) sowie die Trainer."
-
 #: src/respond.tsx
 msgid "Accepted. Thanks for helping out!"
 msgstr "Zugesagt. Danke fürs Aushelfen!"
@@ -14374,6 +14509,11 @@ msgstr "Art der Umfrage"
 msgid "Someone has booked in the meantime. Please try again."
 msgstr "Inzwischen hat jemand gebucht. Bitte noch einmal versuchen."
 
+# ai
+#: src/pages/privacy.tsx
+msgid "After someone leaves the club, all their data is deleted at the next season change at the latest."
+msgstr "Nach einem Austritt werden alle Daten der Person spätestens beim nächsten Saisonwechsel gelöscht."
+
 #: src/pages/event.tsx
 msgid "Your reason: “{myReason}”"
 msgstr "Dein Grund: „{myReason}“"
@@ -14430,11 +14570,6 @@ msgstr "Erscheint mit deinem Namen unter Profil → Mitteilungen, und alle bekom
 #: modules/duties/app/stats.tsx
 msgid "Remind these families"
 msgstr "Diese Familien erinnern"
-
-# ai
-#: modules/duties/module.ts
-msgid "The helpers of the team see who takes on which duty as “First name L.”; coaches and admins in full. The personal calendar link only contains your own duties and those of your children. Approvals: admins, the person and their parents; coaches when they enter someone. Info for helpers: whoever sees the event's helper plan."
-msgstr "Die Helfer der Mannschaft sehen als „Vorname N.“, wer welchen Dienst übernimmt; Trainer und Admins vollständig. Der persönliche Kalenderlink enthält nur die eigenen Dienste und die der Kinder. Freigaben: Admins, die Person und ihre Eltern; Trainer, wenn sie jemanden eintragen. Infos für Helfer: wer den Helferplan des Termins sieht."
 
 # ai
 #: src/pages/group.tsx
@@ -14738,6 +14873,11 @@ msgid "SMS"
 msgstr "SMS"
 
 # ai
+#: src/result-entry.tsx
+msgid "Remove result"
+msgstr "Ergebnis entfernen"
+
+# ai
 #: shared/changelog.ts
 msgid "Player invitation links opened on a signed-in device lead straight to the app; nobody can pick a teammate's name there."
 msgstr "Spielerlinks, die auf einem angemeldeten Gerät geöffnet werden, führen direkt zur App; dort kann niemand mehr den Namen eines Mitspielers wählen."
@@ -14765,6 +14905,7 @@ msgstr "Spielerlinks, die auf einem angemeldeten Gerät geöffnet werden, führe
 #: src/pages/profile.tsx
 #: src/pages/season.tsx
 #: src/pages/team.tsx
+#: src/result-entry.tsx
 msgid "Save"
 msgstr "Speichern"
 
@@ -15349,6 +15490,11 @@ msgstr "Noch niemand eingetragen."
 msgid "What is a passkey and is it safe?"
 msgstr "Was ist ein Passkey und ist das sicher?"
 
+# ai
+#: src/pages/club-settings.tsx
+msgid "Other parents and players then see the last names of children too. Your club's privacy policy has to say so."
+msgstr "Dann sehen auch andere Eltern und Spieler die Nachnamen von Kindern. Das muss in der Datenschutzerklärung deines Vereins stehen."
+
 #: src/pages/join.tsx
 #: src/pages/join.tsx
 msgid "Set up passkey (recommended)"
@@ -15416,11 +15562,6 @@ msgstr "Zu viele Fehlversuche. Bitte fordere einen neuen Code an."
 #: modules/carpools/worker/routes.ts
 msgid "{driver} can no longer take {rider}: {game}. The search continues (entered by {coach})."
 msgstr "{driver} kann {rider} nicht mehr mitnehmen: {game}. Die Suche läuft weiter (eingetragen von {coach})."
-
-# ai
-#: modules/polls/module.ts
-msgid "Answers: the creator, the team's coaches and admins, unless the poll is anonymous; in scheduling polls also the participants (first name and initial). Orders: each family sees only its own, the creator, coaches and admins see all, with last names and the players' teams, and can download them as an Excel file built on their device; the club is responsible for that copy. Payment details: everyone who ordered."
-msgstr "Antworten: wer die Umfrage angelegt hat, die Trainer der Mannschaft und Admins, außer bei anonymen Umfragen; bei der Terminfindung auch die Teilnehmenden (Vorname und Initial). Bestellungen: jede Familie sieht nur ihre eigene, Ersteller, Trainer und Admins sehen alle, mit Nachnamen und den Mannschaften der Spieler, und können sie als Excel-Datei herunterladen, die auf ihrem Gerät entsteht; für diese Kopie ist der Verein verantwortlich. Bezahlangaben: alle, die bestellt haben."
 
 #: src/pages/home.tsx
 msgid "There have been no events this season yet."
@@ -16015,6 +16156,11 @@ msgstr "{date}, {time}, {place}. Den Kader gibt der Trainer bekannt."
 msgid "Unknown team."
 msgstr "Unbekannte Mannschaft."
 
+# ai
+#: src/pages/club-settings.tsx
+msgid "Only at the season change"
+msgstr "Erst beim Saisonwechsel"
+
 #: worker/routes/avatars.ts
 msgid "Only linked parents can approve a profile picture."
 msgstr "Nur verknüpfte Eltern können ein Profilbild freigeben."
@@ -16154,6 +16300,12 @@ msgstr "Bereits ausgetreten und werden gelöscht: {formerList}."
 #: src/pages/list-import.tsx
 msgid "Excel (.xlsx) or CSV files, also several with overlapping people, or a pasted table. Teams, coaches and players, checked before anything is created."
 msgstr "Excel- (.xlsx) oder CSV-Dateien, auch mehrere mit denselben Personen, oder eine eingefügte Tabelle. Mannschaften, Trainer und Spieler, geprüft, bevor etwas angelegt wird."
+
+# ai
+#. placeholder {0}: club.chatDays
+#: src/pages/privacy.tsx
+msgid "{0, plural, one {Chat messages are deleted after # day, at the latest at the season change.} other {Chat messages are deleted after # days, at the latest at the season change.}}"
+msgstr "{0, plural, one {Chatnachrichten werden nach # Tag gelöscht, spätestens beim Saisonwechsel.} other {Chatnachrichten werden nach # Tagen gelöscht, spätestens beim Saisonwechsel.}}"
 
 #: src/pages/club-settings.tsx
 msgid "Accent colour"
@@ -17179,6 +17331,11 @@ msgid "Season"
 msgstr "Saison"
 
 # ai
+#: src/result-entry.tsx
+msgid "Result saved"
+msgstr "Ergebnis gespeichert"
+
+# ai
 #: modules/duties/worker/routes.ts
 #: worker/routes/events.ts
 msgid "Unknown team under “Helpers from”."
@@ -17686,6 +17843,11 @@ msgstr "Beta"
 msgid "The duty type is used nowhere and disappears completely."
 msgstr "Die Dienstart wird nirgends verwendet und verschwindet ganz."
 
+# ai
+#: modules/duties/module.ts
+msgid "The helpers of the team see who takes on which duty by name as the club shows it; coaches and admins in full. The personal calendar link only contains your own duties and those of your children. Approvals: admins, the person and their parents; coaches when they enter someone. Info for helpers: whoever sees the event's helper plan."
+msgstr "Die Helfer der Mannschaft sehen mit Namen, wie der Verein sie anzeigt, wer welchen Dienst übernimmt; Trainer und Admins vollständig. Der persönliche Kalenderlink enthält nur die eigenen Dienste und die der Kinder. Freigaben: Admins, die Person und ihre Eltern; Trainer, wenn sie jemanden eintragen. Infos für Helfer: wer den Helferplan des Termins sieht."
+
 #: src/pages/profile.tsx
 msgid "{firstName} has their own access. Here you decide what {firstName} may do on their own. You can always accept and decline for {firstName}."
 msgstr "{firstName} hat einen eigenen Zugang. Hier legst du fest, was {firstName} selbst darf. Du kannst immer für {firstName} zu- und absagen."
@@ -17783,6 +17945,11 @@ msgstr "Nur Vorname, Nachname und Jahrgang. Weitere Daten zu Spielern speichert 
 #: src/pages/admin.tsx
 msgid "Age groups of the sport"
 msgstr "Altersklassen der Sportart"
+
+# ai
+#: src/pages/club-settings.tsx
+msgid "First and last name: Lina Berger"
+msgstr "Vor- und Nachname: Lina Berger"
 
 #: src/pages/group.tsx
 msgid "Manually"
@@ -18492,6 +18659,11 @@ msgid "Withdraw offer"
 msgstr "Angebot zurückziehen"
 
 # ai
+#: src/pages/audit.tsx
+msgid "{days, plural, one {{who} had chat messages deleted after # day} other {{who} had chat messages deleted after # days}}"
+msgstr "{days, plural, one {{who} lässt Chatnachrichten nach # Tag löschen} other {{who} lässt Chatnachrichten nach # Tagen löschen}}"
+
+# ai
 #: src/pages/join.tsx
 msgid "First give the app the club's address"
 msgstr "Gib der App zuerst die Adresse des Vereins"
@@ -18594,6 +18766,11 @@ msgstr "An seiner Stelle wird dann nichts gezeigt."
 #: src/pages/admin.tsx
 msgid "Created. Assign the person as a coach under Teams."
 msgstr "Angelegt. Ordne die Person unter Mannschaften als Trainer zu."
+
+# ai
+#: src/pages/club-settings.tsx
+msgid "Every night, in all team chats and for everyone. Deleted messages cannot be brought back."
+msgstr "Jede Nacht, in allen Mannschaftschats und für alle. Gelöschte Nachrichten lassen sich nicht wiederherstellen."
 
 #: worker/routes/events.ts
 #: worker/routes/events.ts

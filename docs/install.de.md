@@ -47,7 +47,7 @@ Gleich danach öffnet sich der Einrichtungsassistent:
 5. E-Mail (optional): der SMTP-Server des Vereins oder Cloudflare Email Sending mit dem Workers-Paid-Tarif (siehe unten). Ab Werk aus.
 6. Erste Mannschaften: von Hand oder aus den Listen des Vereins importiert. Excel-Dateien (.xlsx, auch mehrere Blätter), CSV oder eine eingefügte Tabelle; gelesen werden nur Vorname, Nachname, Jahrgang, Mannschaft und Rolle, im Browser. Dieselbe Person in mehreren Listen wird zu einer; abweichende Jahrgänge und ähnliche Namen kommen als Rückfragen. Mannschaften, Trainer und Spieler werden erst angelegt, wenn alles geprüft und korrigiert ist. Derselbe Import steht später unter *Verwaltung → Import / Wiederherstellen*.
 7. Erste Personen: Trainer und weitere Admins, jeweils mit einem persönlichen Link.
-8. Datenschutz: Links zu Impressum und Datenschutzerklärung des Vereins, Kontakt für Fragen.
+8. Datenschutz: wie Namen für andere angezeigt werden (nur Vorname, mit erstem Buchstaben oder vollständig), nach wie vielen Tagen Chatnachrichten gelöscht werden, Links zu Impressum und Datenschutzerklärung des Vereins, Kontakt für Fragen.
 
 Anbieter der Installation und Verantwortlicher für ihre Daten ist der Verein, nicht das Kabine-Projekt. Trag beide Links ein, bevor du Leute einlädst: sie erscheinen unter jedem Bildschirm, in der Seite selbst (auch ohne JavaScript) und unter jeder E-Mail. Solange einer fehlt, sehen Admins unter *Verwaltung* eine Warnung. Verlinke nie die rechtlichen Seiten von kabine.dev; sie gelten nur für die Projektwebsite und die Demo. [Datenschutz](privacy.de.md) enthält eine Vorlage für den Abschnitt über die App.
 

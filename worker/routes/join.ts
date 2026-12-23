@@ -16,7 +16,8 @@ import { safeEqual } from "../lib/crypto";
 import { all, first, list, run, stmt } from "../lib/db";
 import { ApiError, badRequest, conflict, forbidden, gone, lineText, parse, readJson } from "../lib/http";
 import { utcIso } from "../lib/time";
-import { distinctShortNames } from "../../shared/names";
+import { linkNames } from "../../shared/names";
+import { ownNameStyle } from "../domain/club";
 import { insertPasskey } from "./auth";
 import { currentLocale, withLocale } from "../i18n";
 import { revalidateChatAccess } from "../domain/chat";
@@ -87,8 +88,8 @@ joinRoutes.post("/join/info", async (c) => {
           ).map((g) => g.child_id),
         )
       : new Set<number>();
-    // Anyone holding the link sees this list, also without login: short names only
-    const names = distinctShortNames(players);
+    // Anyone holding the link sees this list, also without login: at most the initial
+    const names = linkNames(players, ownNameStyle());
     const persons = players.map((p, i) => ({
       id: p.id,
       name: names[i]!,

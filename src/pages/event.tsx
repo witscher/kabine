@@ -7,10 +7,11 @@ import { api, errorMessage } from "../api";
 import { dutyLines, helperPath, neededText } from "../duties";
 import { EventDutyManager } from "../duty-manage";
 import { ElsewhereList } from "../elsewhere";
-import { longDate, nowLocal, personName, shortName, stamp, time, timeRange, todayLocal, weekdayPlural } from "../format";
+import { longDate, nowLocal, personName, stamp, time, timeRange, todayLocal, weekdayPlural } from "../format";
 import { Icon } from "../icons";
 import { LeagueTableCard } from "../league-table";
 import { ResultLine } from "../result";
+import { ResultEntry } from "../result-entry";
 import { GameLinks, isLiveWindow, isReportWindow } from "../live";
 import { AttendanceBadge, byGuardianText, DeclineSheet, deadlineText, PersonResponseRow, quickReasons, ResponseButtons, respondedByText, sendResponse } from "../respond";
 import { useActiveModules } from "../modules";
@@ -123,7 +124,7 @@ export function EventPage({ id }: { id: string }) {
           </div>
         ) : null}
 
-        {event.kind === "game" && event.game ? <GameInfo event={event} onOpenPlace={() => setPlaceOpen(true)} /> : null}
+        {event.kind === "game" && event.game ? <GameInfo event={event} onOpenPlace={() => setPlaceOpen(true)} onChanged={reload} /> : null}
         {event.kind === "game" && event.standings ? <LeagueTableCard table={event.standings} /> : null}
         <AttendanceModeNotice event={event} />
         {/* Club events have no team, but can have helper duties too */}
@@ -221,7 +222,7 @@ export function EventPage({ id }: { id: string }) {
   );
 }
 
-function GameInfo({ event, onOpenPlace }: { event: EventDetail; onOpenPlace: () => void }) {
+function GameInfo({ event, onOpenPlace, onChanged }: { event: EventDetail; onOpenPlace: () => void; onChanged: () => void }) {
   const me = useMe();
   const g = event.game!;
   const helperPlan = event.teams.some((t) => me.helperTeams.some((h) => h.id === t.id));
@@ -247,6 +248,7 @@ function GameInfo({ event, onOpenPlace }: { event: EventDetail; onOpenPlace: () 
       {g.homeGoals != null && g.guestGoals != null && !event.cancelled ? (
         <ResultLine home={g.homeGoals} guest={g.guestGoals} isHome={g.isHome} inTable={!!g.inTable} size="page" />
       ) : null}
+      <ResultEntry event={event} onChanged={onChanged} />
       {isLiveWindow(event) ? <GameLinks event={event} phase="live" /> : isReportWindow(event) ? <GameLinks event={event} phase="after" /> : null}
       {event.location?.address ? (
         <p class="small muted row-gap" style={{ gap: "6px", alignItems: "center" }}>
@@ -338,7 +340,7 @@ function CoachView({ event, onChanged, onAbsence }: { event: EventDetail; onChan
 
   const teamName = (teamId: number) => event.teams.find((t) => t.id === teamId)?.name ?? "";
   const nameFor = (p: ParticipantDetail) =>
-    `${shortName(p.person)}${grouped ? ` (${(p.teamIds.length ? p.teamIds : [p.teamId]).map(teamName).join(" · ")})` : ""}${p.isHelper ? ` · ${t`Stand-in`}` : ""}`;
+    `${p.name}${grouped ? ` (${(p.teamIds.length ? p.teamIds : [p.teamId]).map(teamName).join(" · ")})` : ""}${p.isHelper ? ` · ${t`Stand-in`}` : ""}`;
 
   return (
     <>
@@ -691,7 +693,7 @@ function AttendanceList({ event, onChanged, onPerson }: { event: EventDetail; on
 
   const row = (p: ParticipantDetail, i: number) => {
     const mark = effective(p);
-    const name = shortName(p.person);
+    const name = p.name;
     const options: { value: AttendanceMark; label: string }[] = [
       { value: "present", label: markLabel("present", p.optional) },
       { value: "excused", label: markLabel("excused", p.optional) },

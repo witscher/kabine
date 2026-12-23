@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { DurableObject } from "cloudflare:workers";
 import { intlTag } from "../../shared/dates";
 import { enterClubContext } from "../domain/club";
+import { viewNames } from "../domain/names";
 import { ensureInstanceSecrets } from "../lib/instance-secrets";
 import { enqueuePush, recipientsForPersons } from "../domain/notify";
 import { currentLocale, withLocale } from "../i18n";
@@ -193,9 +194,9 @@ export class ChatRoom extends DurableObject<Env> {
    * Who can be mentioned with @. Teams: whoever has written already, and the coaches
    * (protection of the children). Groups: all members and leads (docs/dev/design.md, Groups).
    * In both only people who can read the chat now (chatReaders): not who left the team, nor a child whose
-   * parents have not allowed reading.
+   * parents have not allowed reading. names: false when only the ids count.
    */
-  private async mentionable(): Promise<Mentionable[]> {
+  private async mentionable(names = true): Promise<Mentionable[]> {
     const teamId = this.teamId();
     if (!teamId) return [];
     const local = this.sql
@@ -219,8 +220,11 @@ export class ChatRoom extends DurableObject<Env> {
       ),
     ]);
     const byId = new Map(local.filter((m) => readers.has(m.personId)).map((m) => [m.personId, m]));
+    // The room runs apart from the request that connects: the club's way to show names comes from the database
+    if (names && members.length) await enterClubContext(this.env.DB);
+    const labels = viewNames(members.map((p) => ({ id: p.id, firstName: p.first_name, lastName: p.last_name })));
     for (const p of members) {
-      if (!byId.has(p.id) && readers.has(p.id)) byId.set(p.id, { personId: p.id, name: p.last_name ? `${p.first_name} ${p.last_name.charAt(0)}.` : p.first_name });
+      if (!byId.has(p.id) && readers.has(p.id)) byId.set(p.id, { personId: p.id, name: labels.get(p.id)! });
     }
     return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, "de"));
   }
@@ -353,6 +357,9 @@ export class ChatRoom extends DurableObject<Env> {
         }
         return Response.json({ imported });
       }
+      case "/expire":
+        await this.expire(String(body.before ?? ""));
+        return Response.json({ ok: true });
       case "/clear":
         this.sql.exec("DELETE FROM messages; DELETE FROM authors; DELETE FROM reactions; DELETE FROM meta WHERE key NOT IN ('team_id', 'deleted_cleared');");
         if (this.teamId()) await run(this.env.DB, "DELETE FROM chat_mentions WHERE team_id = ?", this.teamId()).catch(() => undefined);
@@ -361,6 +368,29 @@ export class ChatRoom extends DurableObject<Env> {
       default:
         return new Response("Not found", { status: 404 });
     }
+  }
+
+  /**
+   * Removes the messages from before `before` (ISO time) for good, with reactions and mentions (expireChats). The
+   * database goes first: if it fails, the messages are still here and the next night tries again. Former and deleted
+   * people of whom nothing is left in the chat go too.
+   */
+  private async expire(before: string): Promise<void> {
+    if (!/^\d{4}-\d{2}-\d{2}T/.test(before)) return;
+    const upTo = this.sql.exec<{ id: number | null }>("SELECT max(id) AS id FROM messages WHERE created_at < ?", before).one().id;
+    const teamId = this.teamId();
+    if (upTo == null || !teamId) return;
+    await this.env.DB.batch([
+      this.env.DB.prepare("DELETE FROM chat_mentions WHERE team_id = ? AND message_id <= ?").bind(teamId, upTo),
+      this.env.DB.prepare("UPDATE chat_state SET cleared_to = max(cleared_to, ?) WHERE team_id = ?").bind(upTo, teamId),
+    ]);
+    this.sql.exec("DELETE FROM messages WHERE id <= ?", upTo);
+    this.sql.exec("DELETE FROM reactions WHERE message_id <= ?", upTo);
+    this.sql.exec(
+      `DELETE FROM authors WHERE is_former = 1
+          AND person_id NOT IN (SELECT person_id FROM messages WHERE person_id IS NOT NULL) AND person_id NOT IN (SELECT person_id FROM reactions)`,
+    );
+    this.broadcast(() => ({ type: "expired", upTo }));
   }
 
   private async openSocket(request: Request): Promise<Response> {
@@ -634,7 +664,7 @@ export class ChatRoom extends DurableObject<Env> {
           return;
         }
         // Only persons who may be mentioned, never oneself
-        const allowed = new Set((await this.mentionable()).map((m) => m.personId));
+        const allowed = new Set((await this.mentionable(false)).map((m) => m.personId));
         const mentions = Array.isArray(msg.mentions)
           ? [...new Set(msg.mentions.filter((m): m is number => typeof m === "number" && allowed.has(m) && m !== att.personId))].slice(0, MAX_MENTIONS)
           : [];

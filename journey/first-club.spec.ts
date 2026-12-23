@@ -112,6 +112,10 @@ test("Assistent: erste Personen mit Links, Datenschutz, fertig", async () => {
   await page.getByRole("button", { name: "Weiter", exact: true }).click();
   // Privacy: the club's legal notice and privacy policy (without them, administration warns), done
   await expect(page.getByRole("heading", { name: "Datenschutz" })).toBeVisible();
+  // Asked here: how names are shown (first name only unless chosen otherwise) and how long the chats keep messages
+  await expect(page.getByLabel("So werden Namen angezeigt")).toHaveValue("first");
+  await expect(page.getByLabel("Chatnachrichten löschen")).toHaveValue("30");
+  await page.getByLabel("Chatnachrichten löschen").selectOption("60");
   await expect(page.getByText("Ohne beide Links hat die App kein Impressum und keine Datenschutzerklärung.")).toBeVisible();
   await page.getByLabel("Link zum Impressum").fill("https://sv-beispiel.example/impressum");
   await page.getByLabel("Link zur Datenschutzerklärung").fill("https://sv-beispiel.example/datenschutz");
@@ -192,7 +196,7 @@ test("Spieler: Zugang über den Spielerlink, nächstes Training", async ({ brows
   player = await newUser(browser);
   const { page } = player;
   await page.goto(playerLink);
-  await page.getByRole("radio", { name: /Jonas J\./ }).click();
+  await page.getByRole("radio", { name: /Jonas/ }).click();
   await page.getByRole("button", { name: /Ich bin Jonas/ }).click();
   await expect(page.getByText("Geschafft!")).toBeVisible();
   await page.getByRole("button", { name: "Zur App" }).click();
@@ -206,7 +210,7 @@ test("Eltern: Zugang über den Elternlink, Absage für das Kind, Trainer sieht d
   await page.goto(parentLink);
   await page.getByLabel("Dein Vorname").fill("Petra");
   await page.getByLabel("Dein Nachname").fill("Meyer");
-  await page.getByRole("checkbox", { name: /Mila M\./ }).click();
+  await page.getByRole("checkbox", { name: /Mila/ }).click();
   await page.getByRole("button", { name: /Passkey einrichten/ }).click();
   await expect(page.getByText("Geschafft!")).toBeVisible();
   await page.getByRole("button", { name: "Zur App" }).click();
@@ -219,7 +223,7 @@ test("Eltern: Zugang über den Elternlink, Absage für das Kind, Trainer sieht d
   await coach.page.goto("/");
   await coach.page.getByRole("link", { name: "Details und Erinnern" }).first().click();
   await expect(coach.page.getByText("„Krank“")).toBeVisible();
-  await expect(coach.page.getByText("Mila M.").first()).toBeVisible();
+  await expect(coach.page.getByText("Mila", { exact: true }).first()).toBeVisible();
 });
 
 test("Trainer: Helferplan an, Heimspiel anlegen, Fußball-Dienste, Mutter übernimmt Kuchen", async () => {
@@ -272,7 +276,7 @@ test("Auswärtsspiel: Mutter fährt, Spieler bucht einen Platz", async () => {
   const card = player.page.getByRole("region", { name: "Fahrgemeinschaften" });
   await card.getByRole("button", { name: "Ich brauche eine Mitfahrgelegenheit" }).click();
   await player.page.getByRole("dialog").getByRole("button", { name: "Mitfahren" }).click();
-  await expect(card.getByText(/fährst bei Petra M\. mit/)).toBeVisible();
+  await expect(card.getByText(/fährst bei Petra mit/)).toBeVisible();
 });
 
 test("Chat: Trainer schreibt, Spieler und Mutter lesen", async () => {

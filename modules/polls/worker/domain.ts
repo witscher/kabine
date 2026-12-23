@@ -3,6 +3,7 @@
 // Who votes is in poll_voters: one unit per person or per family (unit_id) with its members (named in it) and the
 // persons who may vote for it (e.g. parents for their child). The list is built when a poll starts and synced hourly
 // while it runs, only when teams or parent links changed since (cache versions, worker/lib/cache.ts).
+import { firstNames, ownName, viewNames } from "../../../worker/domain/names";
 import { t } from "@lingui/core/macro";
 import type { Actor } from "../../../worker/auth/actor";
 import { enqueuePush, shortDate, shortTime } from "../../../worker/domain/notify";
@@ -256,7 +257,7 @@ interface MemberRow {
 }
 
 const fullName = (m: { first_name: string; last_name: string | null }) => (m.last_name ? `${m.first_name} ${m.last_name}` : m.first_name);
-const shortName = (m: { first_name: string; last_name: string | null }) => (m.last_name ? `${m.first_name} ${m.last_name.charAt(0)}.` : m.first_name);
+const people = (members: MemberRow[]) => members.map((m) => ({ id: m.id, firstName: m.first_name, lastName: m.last_name }));
 
 function joinNames(names: string[]): string {
   return new Intl.ListFormat(currentLocale(), { style: "long", type: "conjunction" }).format(names);
@@ -264,24 +265,30 @@ function joinNames(names: string[]): string {
 
 const compare = (a: string, b: string) => a.localeCompare(b, currentLocale());
 
+/** Names of everyone in the poll for participants: as the club shows them, and first names for the children of a family. */
+interface PollNames {
+  names: Map<number, string>;
+  first: Map<number, string>;
+}
+
 /**
  * Name of a unit: the person; for families "Family of" and the children (without children the adults).
  * Managers (full) read first and last names and the person's other teams, so they can hand out an order:
  * "Family Kaiser: Ben (U13 boys), Kim" when the children share a last name, else each child with the full name.
  */
-function unitLabel(members: MemberRow[], perFamily: boolean, full: boolean, teamsOf?: Map<number, string[]>): string {
+function unitLabel(members: MemberRow[], perFamily: boolean, full: boolean, shown: PollNames, teamsOf?: Map<number, string[]>): string {
   const teams = (m: MemberRow) => {
     const names = teamsOf?.get(m.id);
     return names?.length ? ` (${names.join(", ")})` : "";
   };
   const withTeams = (m: MemberRow) => `${fullName(m)}${teams(m)}`;
-  const name = full ? withTeams : shortName;
+  const name = full ? withTeams : (m: MemberRow) => shown.names.get(m.id) ?? m.first_name;
   if (!members.length) return t`Former member`;
   if (!perFamily) return name(members[0]!);
   const kids = members.filter((m) => m.is_child);
   if (!kids.length) return joinNames(members.map(name));
   if (!full) {
-    const names = joinNames(kids.map((k) => k.first_name));
+    const names = joinNames(kids.map((k) => shown.first.get(k.id) ?? k.first_name));
     return t`Family of ${names}`;
   }
   const last = kids[0]!.last_name;
@@ -400,7 +407,9 @@ export async function pollDetail(db: D1Database, actor: Actor, p: PollRow): Prom
   const answersOf = new Map<number, { optionId: number; size: string; value: number }[]>();
   for (const a of answers) answersOf.set(a.unit_id, [...(answersOf.get(a.unit_id) ?? []), { optionId: a.option_id, size: a.size, value: a.value }]);
   // Former units (e.g. left the team) count with their vote but are no longer in any list
-  const label = (unit: number, full: boolean) => unitLabel(members.get(unit) ?? [], perFamily, full, full ? teamsOf : undefined);
+  const everyone = people([...members.values()].flat());
+  const shown: PollNames = { names: viewNames(everyone), first: firstNames(everyone) };
+  const label = (unit: number, full: boolean) => unitLabel(members.get(unit) ?? [], perFamily, full, shown, full ? teamsOf : undefined);
   // Orders: amount per unit and payment state (confirmed, reported)
   const priceOf = new Map(options.map((o) => [o.id, o.priceCents ?? 0]));
   const totalOf = (unit: number) => (answersOf.get(unit) ?? []).reduce((sum, a) => sum + (priceOf.get(a.optionId) ?? 0) * a.value, 0);
@@ -502,7 +511,7 @@ export async function pollDetail(db: D1Database, actor: Actor, p: PollRow): Prom
       whoCoaches: p.who_coaches === 1,
       endsAt: p.ends_at,
       open,
-      createdBy: creator ? fullName(creator) : null,
+      createdBy: !creator ? null : manage ? fullName(creator) : ownName({ firstName: creator.first_name, lastName: creator.last_name }),
       createdAt: p.created_at,
       payment: isOrder ? pay : null,
       currency: pay.currency,
