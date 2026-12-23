@@ -26,9 +26,9 @@ let g1: number;
 let g2: number;
 
 /** Record entry as after recording */
-async function att(eventId: number, personId: number, status: string, opts: { late?: boolean; nominated?: boolean; helper?: boolean; kind?: string } = {}) {
+async function att(eventId: number, personId: number, status: string, opts: { late?: boolean; delayed?: boolean; nominated?: boolean; helper?: boolean; kind?: string } = {}) {
   await exec(
-    "INSERT INTO attendance (event_id, person_id, team_id, kind, status, is_helper, is_late, nominated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO attendance (event_id, person_id, team_id, kind, status, is_helper, is_late, delayed, nominated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     eventId,
     personId,
     md,
@@ -36,6 +36,7 @@ async function att(eventId: number, personId: number, status: string, opts: { la
     status,
     opts.helper ? 1 : 0,
     opts.late ? 1 : 0,
+    opts.delayed ? 1 : 0,
     opts.nominated ? 1 : 0,
   );
   await exec("UPDATE events SET attendance_recorded_at = '2026-01-01T00:00:00Z' WHERE id = ?", eventId);
@@ -155,6 +156,27 @@ describe("Statistik für Trainer", () => {
     expect(playerOf(body, emil).games).toMatchObject({ expected: 1, played: 0, presentNotNominated: 1 });
     expect(playerOf(body, paul).games).toMatchObject({ declined: 1 });
     expect(playerOf(body, lotta).games).toMatchObject({ unexcused: 1 });
+  });
+
+  it("verspätet zählt als anwesend und hat eine eigene Zahl, für Training und Spiele getrennt", async () => {
+    await exec("UPDATE attendance SET delayed = 1 WHERE person_id = ? AND event_id IN (?, ?)", jonas, t1, g1);
+    const { body } = await stats("4w");
+    expect(playerOf(body, jonas).training).toMatchObject({ expected: 2, present: 2, delayed: 1, late: 0 });
+    expect(playerOf(body, jonas).games).toMatchObject({ expected: 1, present: 1, played: 1, delayed: 1 });
+    expect(playerOf(body, emil).training.delayed).toBe(0);
+    expect(body.events.map((e: any) => [e.eventId, e.present, e.delayed])).toEqual([
+      [t1, 3, 1],
+      [g1, 2, 1],
+      [t2, 2, 0],
+    ]);
+    const single = (await api(`/teams/${md}/stats/persons/${jonas}?range=4w`, { cookie: coachCookie })).body;
+    expect(single.events.map((e: any) => [e.eventId, e.status, e.delayed])).toEqual([
+      [t1, "present", true],
+      [g1, "present", true],
+      [t2, "present", false],
+    ]);
+    const own = (await api("/stats/me", { cookie: await loginAs(jonas) })).body;
+    expect(JSON.stringify(own)).toContain('"delayed":1');
   });
 
   it("Saison: auch ältere Termine, „Daten seit“ wenn die App später anfing", async () => {

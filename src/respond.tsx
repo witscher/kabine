@@ -325,8 +325,8 @@ export function PersonResponseRow(props: { event: EventSummary; p: MyParticipati
 export function AttendanceBadge({ mark }: { mark: AttendanceMark | null }) {
   if (!mark) return null;
   return (
-    <span class={`badge ${mark === "unexcused" ? "warn" : "muted"}`} style={{ alignSelf: "flex-start" }}>
-      {mark === "present" ? t`Was there` : mark === "excused" ? t`Excused` : t`Missed without excuse`}
+    <span class={`badge ${mark === "unexcused" ? "warn" : mark === "delayed" ? "late" : "muted"}`} style={{ alignSelf: "flex-start" }}>
+      {mark === "present" ? t`Was there` : mark === "delayed" ? t`Came late` : mark === "excused" ? t`Excused` : t`Missed without excuse`}
     </span>
   );
 }

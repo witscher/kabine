@@ -20,7 +20,7 @@ export async function seasonStart(db: D1Database): Promise<string> {
 }
 
 export function emptyCounts(): AttendanceCounts {
-  return { expected: 0, present: 0, declined: 0, late: 0, unexcused: 0, open: 0, standing: 0, inactive: 0, played: 0, presentNotNominated: 0 };
+  return { expected: 0, present: 0, delayed: 0, declined: 0, late: 0, unexcused: 0, open: 0, standing: 0, inactive: 0, played: 0, presentNotNominated: 0 };
 }
 
 interface AttendanceRow {
@@ -30,16 +30,18 @@ interface AttendanceRow {
   kind: "training" | "game";
   status: StatsEventRow["status"];
   is_late: number;
+  delayed: number;
   is_helper: number;
   nominated: number;
   starts_at: string;
 }
 
-function count(c: AttendanceCounts, r: Pick<AttendanceRow, "kind" | "status" | "is_late" | "nominated">): void {
+function count(c: AttendanceCounts, r: Pick<AttendanceRow, "kind" | "status" | "is_late" | "delayed" | "nominated">): void {
   switch (r.status) {
     case "present":
       c.expected++;
       c.present++;
+      if (r.delayed) c.delayed++;
       if (r.kind === "game") {
         if (r.nominated) c.played++;
         else c.presentNotNominated++;
@@ -67,7 +69,7 @@ function count(c: AttendanceCounts, r: Pick<AttendanceRow, "kind" | "status" | "
   }
 }
 
-const ATTENDANCE_COLUMNS = "a.person_id, a.team_id, a.event_id, a.kind, a.status, a.is_late, a.is_helper, a.nominated, e.starts_at";
+const ATTENDANCE_COLUMNS = "a.person_id, a.team_id, a.event_id, a.kind, a.status, a.is_late, a.delayed, a.is_helper, a.nominated, e.starts_at";
 
 /** Opponent of a game or title of a training, for lists. */
 const titleOf = (e: { kind: string; title: string | null; is_home: number | null; home_team: string | null; guest_team: string | null }) =>
@@ -127,7 +129,7 @@ export async function loadTeamStats(db: D1Database, teamId: number, range: Stats
     games,
     events: events.map((e) => {
       const c = perEvent.get(e.id)!;
-      return { eventId: e.id, startsAt: e.starts_at, kind: e.kind, title: titleOf(e), present: c.present, expected: c.expected, late: c.late, unexcused: c.unexcused };
+      return { eventId: e.id, startsAt: e.starts_at, kind: e.kind, title: titleOf(e), present: c.present, expected: c.expected, delayed: c.delayed, late: c.late, unexcused: c.unexcused };
     }),
     avgSquad: games ? nominatedRows / games : null,
     players: players.map((p) => ({ person: { id: p.id, firstName: p.first_name, lastName: p.last_name }, ...byPerson.get(p.id)! })),
@@ -155,6 +157,7 @@ export async function loadPersonStatsEvents(db: D1Database, teamId: number, pers
     title: titleOf(r),
     status: r.status,
     late: r.is_late === 1,
+    delayed: r.delayed === 1,
     nominated: r.nominated === 1,
   }));
 }

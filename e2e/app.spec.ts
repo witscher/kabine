@@ -1367,11 +1367,31 @@ test("Anwesenheit: Trainer trägt im vergangenen Termin ein, die Spielerin sieht
   const tiles = page.getByRole("group", { name: "Anwesenheit", exact: true });
   await expect(tiles).toContainText("anwesend");
   await expect(page.getByText("Ohne Eintrag zählt die Rückmeldung.", { exact: false })).toBeVisible();
-  const ida = page.getByRole("group", { name: "Anwesenheit von Ida P." });
-  // Ohne Eintrag zählt die (automatische) Zusage
-  await expect(ida.getByRole("button", { name: "Anwesend" })).toHaveAttribute("aria-pressed", "true");
-  await ida.getByRole("button", { name: "Unentschuldigt" }).click();
-  await expect(ida.getByRole("button", { name: "Unentschuldigt" })).toHaveAttribute("aria-pressed", "true");
+  // The row only shows the state; a tap opens the choices. Ohne Eintrag zählt die (automatische) Zusage
+  const row = page.getByRole("region", { name: "Anwesenheit" }).getByRole("button", { name: /^Ida P\./ });
+  await expect(row).toContainText("Anwesend");
+  const pick = async (mark: string) => {
+    await row.click();
+    const dialog = page.getByRole("dialog", { name: "Ida P" });
+    await dialog.getByRole("button", { name: new RegExp(`^${mark}`) }).click();
+    await expect(dialog).toBeHidden();
+    await expect(row).toContainText(mark);
+    // Nothing covers the next names
+    await expect(page.locator(".toast")).toHaveCount(0);
+  };
+  await row.click();
+  await expect(page.getByRole("dialog", { name: "Ida P" }).getByRole("button", { name: /^Anwesend/ })).toHaveAttribute("aria-pressed", "true");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/attendance-sheet.png` });
+  await page.keyboard.press("Escape");
+  const there = await tiles.locator(".n").first().textContent();
+  await pick("Verspätet");
+  await expect(tiles).toContainText("davon 1 verspätet");
+  await expect(tiles.locator(".n").first()).toHaveText(there!);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/attendance-list.png`, fullPage: true });
+  await player.page.goto("/termine/9001");
+  await expect(player.page.getByText("Kam verspätet")).toBeVisible();
+  if (process.env.E2E_SHOTS) await player.page.screenshot({ path: `${process.env.E2E_SHOTS}/attendance-player.png` });
+  await pick("Unentschuldigt");
 
   await page.goto("/?zeit=vergangen");
   await expect(page.locator(".event-row", { hasText: "Vergangenes Turnier" })).toContainText("1× unentschuldigt");
@@ -2774,11 +2794,14 @@ test("Statistik: Trainer über die Teamseite, Spielerin im Profil", async () => 
   await expect(page.getByRole("heading", { name: "Statistik" })).toBeVisible();
   await page.getByRole("group", { name: "Zeitraum" }).getByRole("button", { name: "Saison" }).click();
   await expect(page.getByRole("region", { name: "Training" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Training" })).toContainText("verspätet");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/stats-training.png`, fullPage: true });
   await page.getByRole("button", { name: "Erklärung: So wird gezählt" }).click();
   await expect(page.getByRole("dialog", { name: "So wird gezählt" })).toContainText("dauerhaft abwesend");
   await page.getByRole("dialog", { name: "So wird gezählt" }).getByRole("button", { name: "Verstanden" }).click();
   await page.getByRole("group", { name: "Bereich" }).getByRole("button", { name: "Spiele" }).click();
   await expect(page.getByRole("region", { name: "Spiele" })).toContainText("Ø im Kader");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/stats-games.png`, fullPage: true });
   // The helper plan of the team adds the helpers per family (helper duties module)
   await page.getByRole("group", { name: "Bereich" }).getByRole("button", { name: "Helfer" }).click();
   await expect(page.getByRole("region", { name: "Helfer" })).toContainText("Familien dabei");

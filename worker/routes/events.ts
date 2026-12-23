@@ -31,7 +31,7 @@ import {
 } from "../domain/events";
 import { loadClub } from "../domain/club";
 import { afterMoveStatements, remindAgainStatements } from "../domain/reminders";
-import { ATTENDANCE_MARKS, type AttendanceMark, defaultMark, movedRespondBy, unexcusedAllowed } from "../../shared/attendance";
+import { ATTENDANCE_MARKS, type AttendanceMark, defaultMark, movedRespondBy, unexcusedAllowed, wasThere } from "../../shared/attendance";
 import { attendanceSync } from "../domain/attendance";
 import { CREATOR_IN_CHARGE_SQL, dutyManagers, ensureEventDuties, loadDutyTypes, loadHelpersNeeded, loadMyDuties, mayManageDuties, minutesBetween, storeWho, type Who } from "../domain/duties";
 import { notifyDutyHubs } from "../duties/hub";
@@ -608,11 +608,12 @@ async function setAttendance(env: Env, actor: Actor, eventId: number, personId: 
     stored
       ? stmt(
           db,
-          `INSERT INTO attendance_marks (event_id, person_id, status, marked_by, marked_at) VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT(event_id, person_id) DO UPDATE SET status = excluded.status, marked_by = excluded.marked_by, marked_at = excluded.marked_at`,
+          `INSERT INTO attendance_marks (event_id, person_id, status, delayed, marked_by, marked_at) VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(event_id, person_id) DO UPDATE SET status = excluded.status, delayed = excluded.delayed, marked_by = excluded.marked_by, marked_at = excluded.marked_at`,
           event.id,
           personId,
-          stored,
+          wasThere(stored) ? "present" : stored,
+          stored === "delayed" ? 1 : 0,
           actor.personId,
           utcIso(),
         )

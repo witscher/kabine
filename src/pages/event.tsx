@@ -1,7 +1,7 @@
 import { plural, select, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "preact/hooks";
-import { type AttendanceMark, defaultMark, movedRespondBy, unexcusedAllowed } from "../../shared/attendance";
+import { type AttendanceMark, defaultMark, movedRespondBy, unexcusedAllowed, wasThere } from "../../shared/attendance";
 import type { EventDetail, LeaderRole, LocationRef, MyParticipation, ParticipantDetail, RosterEntry } from "../../shared/types";
 import { api, errorMessage } from "../api";
 import { dutyLines, helperPath, neededText } from "../duties";
@@ -827,73 +827,70 @@ function CoachDetails({ event, onChanged }: { event: EventDetail; onChanged: () 
 }
 
 const markLabel = (mark: AttendanceMark, optional: boolean) =>
-  mark === "present" ? t`Present` : mark === "excused" ? (optional ? t`Not there` : t`Excused`) : t`Unexcused`;
+  mark === "present"
+    ? t`Present`
+    : mark === "delayed"
+      ? t({ message: "Late", context: "attendance" })
+      : mark === "excused"
+        ? optional
+          ? t`Not there`
+          : t`Excused`
+        : t`Unexcused`;
+
+function MarkBadge({ mark, optional }: { mark: AttendanceMark | null; optional: boolean }) {
+  if (!mark) return <span class="badge outline">{t({ message: "Open", context: "attendance" })}</span>;
+  return <span class={`badge ${mark === "unexcused" ? "warn" : mark === "delayed" ? "late" : "muted"}`}>{markLabel(mark, optional)}</span>;
+}
+
+/** What counts for a person: the coach's entry, otherwise the response. */
+const effectiveMark = (p: ParticipantDetail) => p.attendance ?? defaultMark(p.status, p.optional);
 
 /**
- * After the start: coaches record who was there. Without an entry the response counts (accepted: present,
- * declined, away or inactive: excused); who did not respond is listed first. The player's response stays.
+ * After the start: who was there. Without an entry the response counts (accepted: present, declined, away or
+ * inactive: excused); who did not respond is listed first. The rows only show the state, a tap opens the choices:
+ * buttons in every row were hit by accident while scrolling.
  */
 function AttendanceList({ event, onChanged, onPerson }: { event: EventDetail; onChanged: () => void; onPerson: (p: ParticipantDetail) => void }) {
+  const [editing, setEditing] = useState<ParticipantDetail | null>(null);
   const parts = event.participants ?? [];
   const grouped = event.teams.length > 1;
-  const effective = (p: ParticipantDetail) => p.attendance ?? defaultMark(p.status, p.optional);
   // Optional participants appear once they accepted or were recorded as there
-  const listed = parts.filter((p) => !p.optional || p.status === "yes" || p.attendance === "present");
-  const open = listed.filter((p) => effective(p) === null);
-  const done = listed.filter((p) => effective(p) !== null);
-  const count = (mark: AttendanceMark) => listed.filter((p) => effective(p) === mark).length;
+  const listed = parts.filter((p) => !p.optional || p.status === "yes" || wasThere(p.attendance));
+  const open = listed.filter((p) => effectiveMark(p) === null);
+  const done = listed.filter((p) => effectiveMark(p) !== null);
+  const count = (...marks: AttendanceMark[]) => listed.filter((p) => marks.some((m) => m === effectiveMark(p))).length;
+  const late = count("delayed");
   const until = event.attendanceUntil ? longDate(event.attendanceUntil) : null;
   const teamName = (teamId: number) => event.teams.find((t) => t.id === teamId)?.name ?? "";
 
-  // Saves at once; Segmented shows "Saved" or the error
-  const save = async (p: ParticipantDetail, mark: AttendanceMark) => {
-    await api.put(`/events/${event.id}/attendance/${p.person.id}`, { mark });
-    invalidate("/events");
-    onChanged();
-  };
-
-  const row = (p: ParticipantDetail, i: number) => {
-    const mark = effective(p);
-    const name = p.name;
-    const options: { value: AttendanceMark; label: string }[] = [
-      { value: "present", label: markLabel("present", p.optional) },
-      { value: "excused", label: markLabel("excused", p.optional) },
-      ...(unexcusedAllowed(p.status, p.optional) ? [{ value: "unexcused" as const, label: markLabel("unexcused", false) }] : []),
-    ];
-    return (
-      <div key={p.person.id} class="stack-sm" style={{ padding: i ? "12px 0 0" : 0, borderTop: i ? "1px solid var(--line)" : 0 }}>
-        <div class="row-gap" style={{ justifyContent: "space-between" }}>
-          <button type="button" style={{ border: 0, background: "none", padding: 0, fontWeight: 700, fontSize: "17px", textAlign: "left" }} onClick={() => onPerson(p)}>
-            {name}
-            {grouped ? ` (${(p.teamIds.length ? p.teamIds : [p.teamId]).map(teamName).join(" · ")})` : ""}
-            {p.isHelper ? ` · ${t`Stand-in`}` : ""}
-          </button>
-          <StatusPill status={p.status} late={p.isLate} optional={p.optional && !event.optionalAttendance} />
-        </div>
-        {p.reason ? <div class="small muted">{quoted(p.reason)}</div> : null}
-        {event.attendanceEditable ? (
-          <Segmented<AttendanceMark | "">
-            label={t`Attendance of ${name}`}
-            value={mark ?? ""}
-            options={options}
-            onChange={(v) => (v && v !== mark ? save(p, v) : undefined)}
-          />
-        ) : mark ? (
-          <span class={`badge ${mark === "unexcused" ? "warn" : "muted"}`} style={{ alignSelf: "flex-start" }}>
-            {markLabel(mark, p.optional)}
-          </span>
-        ) : null}
-      </div>
-    );
-  };
+  const rows = (list: ParticipantDetail[]) => (
+    <ul class="list">
+      {list.map((p) => {
+        const more = [grouped ? (p.teamIds.length ? p.teamIds : [p.teamId]).map(teamName).join(" · ") : "", p.isHelper ? t`Stand-in` : ""].filter(Boolean).join(" · ");
+        return (
+          <li key={p.person.id}>
+            <button type="button" class="list-row" onClick={() => (event.attendanceEditable ? setEditing(p) : onPerson(p))}>
+              <span class="main">
+                <span class="title">{p.name}</span>
+                {more ? <span class="sub">{more}</span> : null}
+              </span>
+              <MarkBadge mark={effectiveMark(p)} optional={p.optional} />
+              <Icon name="chevron" size={18} />
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
 
   return (
     <>
       <div class="stat-tiles" role="group" aria-label={t`Attendance`}>
         <div class="stat-tile yellow">
-          <div class="n">{count("present")}</div>
+          <div class="n">{count("present", "delayed")}</div>
           <div class="l">
             <Trans>present</Trans>
+            {late ? <div>{t`${late} of them late`}</div> : null}
           </div>
         </div>
         <div class="stat-tile">
@@ -918,28 +915,96 @@ function AttendanceList({ event, onChanged, onPerson }: { event: EventDetail; on
       <p class="small muted">
         {event.attendanceEditable
           ? until
-            ? t`Record who was there, until the end of ${until}. Without an entry the response counts.`
-            : t`Record who was there. Without an entry the response counts.`
+            ? t`Tap a name to record who was there (until the end of ${until}). Without an entry the response counts.`
+            : t`Tap a name to record who was there. Without an entry the response counts.`
           : t`Attendance can no longer be changed here. Admins can still change it.`}
-        {event.attendanceEditable ? ` ${t`With "Unexcused", linked parents are told at once that their child did not arrive.`}` : ""}
       </p>
       {open.length ? (
-        <section class="card card-body stack-sm" aria-label={t`Still to record`}>
+        <section class="stack-sm" aria-label={t`Still to record`}>
           <h2 class="section-title" style={{ margin: 0 }}>
             <Trans>Still to record</Trans> · {open.length}
           </h2>
-          {open.map(row)}
+          {rows(open)}
         </section>
       ) : null}
       {done.length ? (
-        <section class="card card-body stack-sm" aria-label={t`Attendance`}>
+        <section class="stack-sm" aria-label={t`Attendance`}>
           <h2 class="section-title" style={{ margin: 0 }}>
             <Trans>Attendance</Trans> · {done.length}
           </h2>
-          {done.map(row)}
+          {rows(done)}
         </section>
       ) : null}
+      {editing ? (
+        <AttendanceSheet
+          event={event}
+          p={editing}
+          onClose={() => setEditing(null)}
+          onChanged={onChanged}
+          onMore={() => {
+            setEditing(null);
+            onPerson(editing);
+          }}
+        />
+      ) : null}
     </>
+  );
+}
+
+/** Was this person there? A tap on an answer saves and closes; the list shows the result, so no toast covers the next names. */
+function AttendanceSheet(props: { event: EventDetail; p: ParticipantDetail; onClose: () => void; onChanged: () => void; onMore: () => void }) {
+  const { event, p } = props;
+  const name = p.person.firstName;
+  const mark = effectiveMark(p);
+  const [saving, setSaving] = useState(false);
+  const options: { value: AttendanceMark; sub: string }[] = [
+    { value: "present", sub: t`Was there.` },
+    { value: "delayed", sub: t`Was there, but not on time. Counts as present and shows separately in the statistics.` },
+    { value: "excused", sub: p.optional ? t`Was not there. Does not count as missed.` : t`Was not there, and that is all right.` },
+    ...(unexcusedAllowed(p.status, p.optional)
+      ? [{ value: "unexcused" as const, sub: t`Did not come and let nobody know. Parents of a child are told at once.` }]
+      : []),
+  ];
+  const save = async (value: AttendanceMark) => {
+    if (saving) return;
+    if (value === mark) return props.onClose();
+    setSaving(true);
+    try {
+      await api.put(`/events/${event.id}/attendance/${p.person.id}`, { mark: value });
+      invalidate("/events");
+      props.onChanged();
+      props.onClose();
+    } catch (err) {
+      setSaving(false);
+      toast(errorMessage(err), "error");
+    }
+  };
+  return (
+    <Sheet open onClose={props.onClose} title={personName(p.person)}>
+      <div class="row-gap">
+        <span class="small muted">
+          <Trans>Response:</Trans>
+        </span>
+        <StatusPill status={p.status} late={p.isLate} optional={p.optional && !event.optionalAttendance} />
+      </div>
+      {p.reason ? <p>{quoted(p.reason)}</p> : null}
+      <ul class="list" aria-label={t`Attendance of ${name}`}>
+        {options.map((o) => (
+          <li key={o.value}>
+            <button type="button" class="list-row" aria-pressed={o.value === mark} disabled={saving} onClick={() => save(o.value)}>
+              <span class="main">
+                <span class="title">{markLabel(o.value, p.optional)}</span>
+                <span class="sub">{o.sub}</span>
+              </span>
+              {o.value === mark ? <Icon name="check" size={20} /> : null}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" class="link-btn" onClick={props.onMore}>
+        {t`More about ${name}`}
+      </button>
+    </Sheet>
   );
 }
 

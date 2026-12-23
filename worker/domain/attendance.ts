@@ -1,7 +1,7 @@
 // Attendance record: every event is fixed once after it starts, so that statistics
 // do not depend on the current state (team, active, standing absences).
 // At the season change the record is condensed into season_stats (see seasonStatsStatements).
-import type { AttendanceMark } from "../../shared/attendance";
+import { type AttendanceMark, wasThere } from "../../shared/attendance";
 import { all, stmt } from "../lib/db";
 import { nowLocal, utcIso } from "../lib/time";
 import { EVENT_SELECT, type EventRow, loadEventContext, type Participant } from "./events";
@@ -9,13 +9,14 @@ import { EVENT_SELECT, type EventRow, loadEventContext, type Participant } from 
 export type AttendanceStatus = "present" | "open" | "declined" | "standing" | "inactive" | "unexcused";
 
 /**
- * Status in the record. The coach's entry wins over the response: present -> present, excused -> declined
+ * Status in the record. The coach's entry wins over the response: present and late -> present, excused -> declined
  * (away long-term and inactive stay so), unexcused -> unexcused. Optional participants are in the record
  * only if they were there (null: no row), so missing an optional training never counts as absence.
  */
 export function attendanceStatus(p: Pick<Participant, "status" | "optional">, mark: AttendanceMark | null): AttendanceStatus | null {
-  if (p.optional) return (mark ? mark === "present" : p.status === "yes") ? "present" : null;
-  if (mark === "present" || mark === "unexcused") return mark;
+  if (p.optional) return (mark ? wasThere(mark) : p.status === "yes") ? "present" : null;
+  if (wasThere(mark)) return "present";
+  if (mark === "unexcused") return mark;
   switch (p.status) {
     case "yes":
     case "open":
@@ -33,8 +34,8 @@ function recordStatement(db: D1Database, e: Pick<EventRow, "id" | "kind">, p: Pa
   if (!status) return null;
   return stmt(
     db,
-    `INSERT OR REPLACE INTO attendance (event_id, person_id, team_id, kind, status, is_helper, is_late, nominated, recorded_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR REPLACE INTO attendance (event_id, person_id, team_id, kind, status, is_helper, is_late, delayed, nominated, recorded_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     e.id,
     p.person.id,
     p.teamId || null,
@@ -42,6 +43,7 @@ function recordStatement(db: D1Database, e: Pick<EventRow, "id" | "kind">, p: Pa
     status,
     p.isHelper ? 1 : 0,
     status === "declined" && p.status === "no" && p.response?.is_late === 1 ? 1 : 0,
+    mark === "delayed" ? 1 : 0,
     // Games: nominated (with "whole team at games" players who are not nominated take part too)
     e.kind === "game" && p.nominated ? 1 : 0,
     at,
@@ -96,11 +98,11 @@ export function attendanceSync(
  */
 export function seasonStatsStatements(db: D1Database, seasonId: number): D1PreparedStatement[] {
   const teamName = "COALESCE((SELECT t.name FROM teams t WHERE t.id = a.team_id), '–')";
-  const fromAttendance = (kind: "training" | "game", metric: string, where: string) =>
+  const fromAttendance = (kind: "training" | "game", metric: string, where: string, delayed = "0") =>
     stmt(
       db,
-      `INSERT OR REPLACE INTO season_stats (season_id, person_id, team_name, metric, value)
-       SELECT ?, a.person_id, ${teamName}, ?, count(*) FROM attendance a
+      `INSERT OR REPLACE INTO season_stats (season_id, person_id, team_name, metric, value, delayed)
+       SELECT ?, a.person_id, ${teamName}, ?, count(*), ${delayed} FROM attendance a
         WHERE a.kind = ? AND ${where}
         GROUP BY a.person_id, ${teamName}`,
       seasonId,
@@ -122,11 +124,11 @@ export function seasonStatsStatements(db: D1Database, seasonId: number): D1Prepa
   const expected = "a.status NOT IN ('inactive', 'standing')";
   return [
     fromAttendance("training", "training_total", expected),
-    fromAttendance("training", "training_present", "a.status = 'present'"),
+    fromAttendance("training", "training_present", "a.status = 'present'", "sum(a.delayed)"),
     fromAttendance("training", "training_unexcused", "a.status = 'unexcused'"),
     fromAttendance("training", "training_late", "a.status = 'declined' AND a.is_late = 1"),
     fromAttendance("game", "game_total", expected),
-    fromAttendance("game", "game_present", "a.status = 'present'"),
+    fromAttendance("game", "game_present", "a.status = 'present'", "sum(a.delayed)"),
     fromAttendance("game", "game_unexcused", "a.status = 'unexcused'"),
     fromAttendance("game", "game_late", "a.status = 'declined' AND a.is_late = 1"),
     fromDuties("duties", "d.duty_type_id NOT IN (SELECT id FROM duty_types WHERE who_referees = 1)"),

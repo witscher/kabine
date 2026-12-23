@@ -256,6 +256,10 @@ msgstr "Loading picture"
 msgid "Events of all teams"
 msgstr "Events of all teams"
 
+#: src/pages/event.tsx
+msgid "More about {name}"
+msgstr "More about {name}"
+
 #: src/pages/plans.tsx
 msgid "There is no training during the {holiday}."
 msgstr "There is no training during the {holiday}."
@@ -1830,6 +1834,10 @@ msgstr "{personCount, plural, one {Import # person} other {Import # persons}}"
 #: src/pages/team.tsx
 msgid "Rules"
 msgstr "Rules"
+
+#: src/pages/event.tsx
+msgid "Tap a name to record who was there. Without an entry the response counts."
+msgstr "Tap a name to record who was there. Without an entry the response counts."
 
 #: modules/polls/app/pages.tsx
 #: modules/polls/app/pages.tsx
@@ -3524,10 +3532,6 @@ msgstr "The source {pausedName} is switched off for the club. The games stay, bu
 msgid "{created, plural, one {# team} other {# teams}}"
 msgstr "{created, plural, one {# team} other {# teams}}"
 
-#: src/pages/event.tsx
-msgid "Record who was there. Without an entry the response counts."
-msgstr "Record who was there. Without an entry the response counts."
-
 #: worker/domain/events.ts
 #: worker/routes/events.ts
 #: worker/routes/events.ts
@@ -3723,6 +3727,10 @@ msgstr "Not ordered yet"
 #: modules/duties/worker/notify.ts
 msgid "Helper plan: {link}"
 msgstr "Helper plan: {link}"
+
+#: src/pages/event.tsx
+msgid "Tap a name to record who was there (until the end of {until}). Without an entry the response counts."
+msgstr "Tap a name to record who was there (until the end of {until}). Without an entry the response counts."
 
 #: src/app.tsx
 #: src/child-limits.tsx
@@ -4804,6 +4812,10 @@ msgstr "{name} is checked in"
 msgid "Help"
 msgstr "Help"
 
+#: src/pages/event.tsx
+msgid "Did not come and let nobody know. Parents of a child are told at once."
+msgstr "Did not come and let nobody know. Parents of a child are told at once."
+
 #: modules/tournament/module.ts
 msgid "A tournament at a special event. Within the club everyone checks in on the spot and the app draws the teams; with other clubs you enter the teams. The app suggests a format that fits teams, fields and time and shows schedule, results and tables, also as a PDF to print. While it runs, it stands on the start page."
 msgstr "A tournament at a special event. Within the club everyone checks in on the spot and the app draws the teams; with other clubs you enter the teams. The app suggests a format that fits teams, fields and time and shows schedule, results and tables, also as a PDF to print. While it runs, it stands on the start page."
@@ -4991,10 +5003,6 @@ msgstr "Send test message"
 msgid "Not active for over {staleDays} days"
 msgstr "Not active for over {staleDays} days"
 
-#: src/pages/event.tsx
-msgid "With \"Unexcused\", linked parents are told at once that their child did not arrive."
-msgstr "With \"Unexcused\", linked parents are told at once that their child did not arrive."
-
 #: src/faq.tsx
 msgid "In the <0>Helpers</0> tab, tap <1>Sign up</1> on the duty. Shifts have a time; tasks are ready by the start or done after the event, like washing jerseys. For duties that need prior knowledge, such as timekeeper and secretary, the app asks once whether you can do it; the answer is under <2>Profile → I can do this</2>. You can subscribe to your duties in your calendar under <3>Profile → My events</3>."
 msgstr "In the <0>Helpers</0> tab, tap <1>Sign up</1> on the duty. Shifts have a time; tasks are ready by the start or done after the event, like washing jerseys. For duties that need prior knowledge, such as timekeeper and secretary, the app asks once whether you can do it; the answer is under <2>Profile → I can do this</2>. You can subscribe to your duties in your calendar under <3>Profile → My events</3>."
@@ -5060,6 +5068,10 @@ msgstr "Without passkey: code by e-mail"
 #: worker/routes/events.ts
 msgid "New info on {label} on {date}."
 msgstr "New info on {label} on {date}."
+
+#: src/pages/event.tsx
+msgid "Was there."
+msgstr "Was there."
 
 #: modules/duties/worker/stats.ts
 msgid "All families have helped already."
@@ -5269,10 +5281,6 @@ msgstr "Read"
 #: src/pages/stats.tsx
 msgid "Show {more} more of {total}"
 msgstr "Show {more} more of {total}"
-
-#: src/pages/event.tsx
-msgid "Record who was there, until the end of {until}. Without an entry the response counts."
-msgstr "Record who was there, until the end of {until}. Without an entry the response counts."
 
 #: src/pages/admin.tsx
 msgid "Someone else: invite as a new coach"
@@ -6216,6 +6224,10 @@ msgstr "Date {n}: time (optional)"
 #: src/pages/audit.tsx
 msgid "{who} downloaded the export of all data"
 msgstr "{who} downloaded the export of all data"
+
+#: src/help-texts.ts
+msgid "Only events where someone was expected count. Away long-term or inactive never counts as missing. Cancelled events do not count at all. Late means there, but not on time: it counts as present. At short notice means declined after the decline deadline. In games an appearance is: nominated and there. Stand-ins from other teams do not count."
+msgstr "Only events where someone was expected count. Away long-term or inactive never counts as missing. Cancelled events do not count at all. Late means there, but not on time: it counts as present. At short notice means declined after the decline deadline. In games an appearance is: nominated and there. Stand-ins from other teams do not count."
 
 #: modules/polls/app/pages.tsx
 msgid "Delete poll"
@@ -7714,6 +7726,10 @@ msgstr "Checking invitation"
 msgid "{firstName} has no own access there; you respond and are in the chat"
 msgstr "{firstName} has no own access there; you respond and are in the chat"
 
+#: src/pages/event.tsx
+msgid "Was there, but not on time. Counts as present and shows separately in the statistics."
+msgstr "Was there, but not on time. Counts as present and shows separately in the statistics."
+
 #: src/pages/group.tsx
 msgid "No one yet."
 msgstr "No one yet."
@@ -7930,6 +7946,10 @@ msgstr "{name} has been asked."
 msgid "{rider} is riding with you: {game}."
 msgstr "{rider} is riding with you: {game}."
 
+#: src/pages/stats.tsx
+msgid "of which late"
+msgstr "of which late"
+
 #: modules/tournament/app/parts.tsx
 #: src/pages/admin.tsx
 msgid "Remove {name}"
@@ -8005,6 +8025,10 @@ msgstr "Not your child's name! {clashName} is also the name of a child in the {t
 #: modules/polls/app/settings.tsx
 msgid "Applies to every order in the club, including the coaches' ones. Whoever ordered sees the amount, a PayPal button with the amount and, for a bank transfer, the IBAN and reference with a QR code (euros only). The reference is the title with the order number, e.g. “Club kit No. 17”, without names. For PayPal the app copies a note with the order number and the players' names."
 msgstr "Applies to every order in the club, including the coaches' ones. Whoever ordered sees the amount, a PayPal button with the amount and, for a bank transfer, the IBAN and reference with a QR code (euros only). The reference is the title with the order number, e.g. “Club kit No. 17”, without names. For PayPal the app copies a note with the order number and the players' names."
+
+#: src/pages/event.tsx
+msgid "{late} of them late"
+msgstr "{late} of them late"
 
 #: src/pages/team.tsx
 msgid "Parents enter their name, select their child (or several) and set up a passkey."
@@ -8282,6 +8306,10 @@ msgstr "Venue (optional)"
 #: modules/polls/app/pages.tsx
 msgid "Recipient"
 msgstr "Recipient"
+
+#: src/pages/event.tsx
+msgid "Response:"
+msgstr "Response:"
 
 #: modules/fans/module.ts
 msgid "Only the person themselves; nobody else sees whom someone follows. Followers see only the game data of those teams (kick-off, venue, opponent, result, cancellation), no squad, responses or names."
@@ -8957,6 +8985,12 @@ msgstr "taking turns, no team yet"
 msgid "{days, plural, one {The app syncs by itself on a coach's device every day. By hand only when a game was moved or cancelled at short notice.} other {The app syncs by itself on a coach's device every # days. By hand only when a game was moved or cancelled at short notice.}}"
 msgstr "{days, plural, one {The app syncs by itself on a coach's device every day. By hand only when a game was moved or cancelled at short notice.} other {The app syncs by itself on a coach's device every # days. By hand only when a game was moved or cancelled at short notice.}}"
 
+#: src/pages/event.tsx
+#: src/pages/stats.tsx
+msgctxt "attendance"
+msgid "Late"
+msgstr "Late"
+
 #: src/pages/fixture-sync.tsx
 msgid "Game schedules"
 msgstr "Game schedules"
@@ -9306,6 +9340,10 @@ msgstr "{firstName} is now an admin."
 #: modules/polls/app/pages.tsx
 msgid "Poll started. Everyone who votes has been notified."
 msgstr "Poll started. Everyone who votes has been notified."
+
+#: src/respond.tsx
+msgid "Came late"
+msgstr "Came late"
 
 #: src/pages/event.tsx
 #: src/pages/home.tsx
@@ -10226,6 +10264,11 @@ msgstr "inactive"
 #: src/pages/admin.tsx
 msgid "Coach / in charge"
 msgstr "Coach / in charge"
+
+#: src/pages/event.tsx
+msgctxt "attendance"
+msgid "Open"
+msgstr "Open"
 
 #: src/pages/season.tsx
 msgid "4 · Holidays of the new season"
@@ -11257,10 +11300,6 @@ msgstr "Continue the trial run"
 msgid "Take back"
 msgstr "Take back"
 
-#: src/faq.tsx
-msgid "Tap the name in the event. Before the event you can decline or accept again for them there. After the start the event lists everyone with <0>Present</0>, <1>Excused</1> or <2>Unexcused</2>; without an entry the response counts, and who did not respond comes first. Coaches record until the end of the following day, admins the whole season. You find past events under <3>Events → Past</3>."
-msgstr "Tap the name in the event. Before the event you can decline or accept again for them there. After the start the event lists everyone with <0>Present</0>, <1>Excused</1> or <2>Unexcused</2>; without an entry the response counts, and who did not respond comes first. Coaches record until the end of the following day, admins the whole season. You find past events under <3>Events → Past</3>."
-
 #: modules/tournament/app/words.ts
 msgid "The first two of each group play the semi-finals."
 msgstr "The first two of each group play the semi-finals."
@@ -11805,6 +11844,11 @@ msgstr "Game on {date}, {at}"
 msgid "Remove message?"
 msgstr "Remove message?"
 
+#: src/pages/stats.tsx
+#: src/pages/stats.tsx
+msgid "{delayed} late"
+msgstr "{delayed} late"
+
 #: src/result-entry.tsx
 msgid "Guest"
 msgstr "Guest"
@@ -12076,6 +12120,10 @@ msgstr "plays in {teams}: add under “From another team”, skipped here"
 msgid "Team {level}"
 msgstr "Team {level}"
 
+#: src/faq.tsx
+msgid "Tap the name in the event. Before the event you can decline or accept again for them there. After the start the event lists everyone who was expected; tap a name to choose <0>Present</0>, <1>Late</1>, <2>Excused</2> or <3>Unexcused</3>. Late counts as present and has its own number in the statistics. Without an entry the response counts, and who did not respond comes first. Coaches record until the end of the following day, admins the whole season. You find past events under <4>Events → Past</4>."
+msgstr "Tap the name in the event. Before the event you can decline or accept again for them there. After the start the event lists everyone who was expected; tap a name to choose <0>Present</0>, <1>Late</1>, <2>Excused</2> or <3>Unexcused</3>. Late counts as present and has its own number in the statistics. Without an entry the response counts, and who did not respond comes first. Coaches record until the end of the following day, admins the whole season. You find past events under <4>Events → Past</4>."
+
 #: src/pages/fixture-sync.tsx
 #: src/pages/games.tsx
 msgid "Not synced yet"
@@ -12198,10 +12246,6 @@ msgstr "Event overview"
 #: src/respond.tsx
 msgid "Withdraw"
 msgstr "Withdraw"
-
-#: src/help-texts.ts
-msgid "Only events where someone was expected count. Away long-term or inactive never counts as missing. Cancelled events do not count at all. At short notice means declined after the decline deadline. In games an appearance is: nominated and there. Stand-ins from other teams do not count."
-msgstr "Only events where someone was expected count. Away long-term or inactive never counts as missing. Cancelled events do not count at all. At short notice means declined after the decline deadline. In games an appearance is: nominated and there. Stand-ins from other teams do not count."
 
 #: src/offline.tsx
 msgid "You are offline. You are seeing the last loaded state."
@@ -17704,6 +17748,10 @@ msgctxt "league table"
 msgid "Team"
 msgstr "Team"
 
+#: src/pages/event.tsx
+msgid "Was not there. Does not count as missed."
+msgstr "Was not there. Does not count as missed."
+
 #: src/location.tsx
 msgid "Open in a map app"
 msgstr "Open in a map app"
@@ -17941,6 +17989,10 @@ msgctxt "training"
 msgid "optional"
 msgstr "optional"
 
+#: src/pages/stats.tsx
+msgid "Late, not nominated"
+msgstr "Late, not nominated"
+
 #: modules/duties/app/helpers.tsx
 msgid "assigned by the coach"
 msgstr "assigned by the coach"
@@ -18023,6 +18075,10 @@ msgstr "Create personal link"
 #: src/list-import.tsx
 msgid "pasted"
 msgstr "pasted"
+
+#: src/pages/event.tsx
+msgid "Was not there, and that is all right."
+msgstr "Was not there, and that is all right."
 
 #: modules/tournament/worker/domain.ts
 msgid "Somebody else changed the tournament at the same time. Please try again."
@@ -18123,6 +18179,10 @@ msgstr "Who is riding along?"
 #: src/ui.tsx
 msgid "Explanation: {title}"
 msgstr "Explanation: {title}"
+
+#: src/pages/stats.tsx
+msgid "Played, came late"
+msgstr "Played, came late"
 
 #: src/pages/team.tsx
 msgid "own access"
@@ -18345,6 +18405,13 @@ msgstr "What is new"
 #: modules/duties/worker/routes.ts
 msgid "The default duty plan cannot be deleted."
 msgstr "The default duty plan cannot be deleted."
+
+#: src/pages/stats.tsx
+#: src/pages/stats.tsx
+#: src/pages/stats.tsx
+msgctxt "attendance"
+msgid "late"
+msgstr "late"
 
 #: shared/changelog.ts
 msgid "Many fixes: a game schedule that comes back empty no longer cancels all games, whoever leaves a team leaves its squads ahead, and settings no longer reset each other."

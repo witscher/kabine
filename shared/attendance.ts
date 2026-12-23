@@ -1,10 +1,13 @@
-// Attendance after an event: coaches record per participant "present", "excused" or "unexcused". Without an
+// Attendance after an event: coaches record per participant "present", "delayed" (there, but late), "excused" or "unexcused". Without an
 // entry the response decides (defaultMark); an entry equal to that default is not stored. The player's own
 // yes/no stays as it was, the coach's entry wins.
 import type { ParticipationStatus } from "./types";
 
-export const ATTENDANCE_MARKS = ["present", "excused", "unexcused"] as const;
+export const ATTENDANCE_MARKS = ["present", "delayed", "excused", "unexcused"] as const;
 export type AttendanceMark = (typeof ATTENDANCE_MARKS)[number];
+
+/** Late is there too: everything that counts who came asks this. In the database it is "present" with `delayed` = 1. */
+export const wasThere = (mark: AttendanceMark | null): boolean => mark === "present" || mark === "delayed";
 
 /**
  * Without an entry: accepted counts as present; declined, away long-term and inactive as excused. No answer

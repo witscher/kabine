@@ -331,9 +331,9 @@ const coaches = (): Faq[] => [
     a: (
       <p>
         <Trans>
-          Tap the name in the event. Before the event you can decline or accept again for them there. After the start the event lists everyone with{" "}
-          <em>Present</em>, <em>Excused</em> or <em>Unexcused</em>; without an entry the response counts, and who did not respond comes first. Coaches
-          record until the end of the following day, admins the whole season. You find past events under <em>Events → Past</em>.
+          Tap the name in the event. Before the event you can decline or accept again for them there. After the start the event lists everyone who
+          was expected; tap a name to choose <em>Present</em>, <em>Late</em>, <em>Excused</em> or <em>Unexcused</em>. Late counts as present and has its own
+          number in the statistics. Without an entry the response counts, and who did not respond comes first. Coaches record until the end of the following day, admins the whole season. You find past events under <em>Events → Past</em>.
         </Trans>
       </p>
     ),

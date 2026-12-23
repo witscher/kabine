@@ -1046,6 +1046,12 @@ button.now-back .sub {
   color: #fff;
 }
 
+/* There, but not on time: yellow, not red like an absence */
+.badge.late {
+  background: var(--yellow);
+  color: var(--black);
+}
+
 .badge.muted {
   background: var(--muted);
   color: var(--text-3);
@@ -1083,6 +1089,10 @@ button.chip {
   gap: 8px;
 }
 
+.stats.two {
+  --cols: 2;
+}
+
 .stat {
   background: var(--bg);
   border-radius: 10px;
@@ -1105,6 +1115,19 @@ button.chip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
+}
+
+/* Five do not fit side by side on a phone: two, then three */
+.stat-tiles.five {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.stat-tiles.five .stat-tile {
+  grid-column: span 2;
+}
+
+.stat-tiles.five .stat-tile:nth-child(-n + 2) {
+  grid-column: span 3;
 }
 
 .stat-tile {

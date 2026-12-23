@@ -25,7 +25,7 @@ import { CACHE_VERSIONS_SQL, type CacheVersions, fromCache, toVersions } from ".
 import { ownClubAbbr } from "./club";
 import { addDays, addMinutesLocal, localToInstant, toLocal } from "../lib/time";
 import { currentLocale } from "../i18n";
-import type { AttendanceMark } from "../../shared/attendance";
+import { type AttendanceMark, wasThere } from "../../shared/attendance";
 
 export interface EventRow {
   id: number;
@@ -311,7 +311,7 @@ export async function loadEventContext(db: D1Database, events: EventRow[]): Prom
           WHERE h.event_id IN (SELECT value FROM json_each(?))`,
       )
       .bind(list(ids)),
-    db.prepare("SELECT event_id, person_id, status FROM attendance_marks WHERE event_id IN (SELECT value FROM json_each(?))").bind(list(ids)),
+    db.prepare("SELECT event_id, person_id, CASE WHEN status = 'present' AND delayed = 1 THEN 'delayed' ELSE status END AS status FROM attendance_marks WHERE event_id IN (SELECT value FROM json_each(?))").bind(list(ids)),
     db.prepare("SELECT event_id, person_id, note, team_informed FROM leader_absences WHERE event_id IN (SELECT value FROM json_each(?))").bind(list(ids)),
     db.prepare(CACHE_VERSIONS_SQL),
   ]);
@@ -744,7 +744,7 @@ export function countsOf(list: Participant[], marks?: (p: Participant) => Attend
     // Past: the recorded attendance comes before the response (as in the attendance record)
     if (marks) {
       const mark = marks(p);
-      if (mark === "present" || (mark == null && p.status === "yes")) c.present!++;
+      if (wasThere(mark) || (mark == null && p.status === "yes")) c.present!++;
     }
   }
   return c;

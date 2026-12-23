@@ -48,7 +48,7 @@ function Bar({ value, low }: { value: number; low?: boolean }) {
 
 export function Tiles({ items }: { items: { n: string | number; l: string }[] }) {
   return (
-    <div class="stat-tiles" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+    <div class={`stat-tiles ${items.length === 5 ? "five" : ""}`} style={items.length === 5 ? undefined : { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
       {items.map((tile, i) => (
         <div class={`stat-tile ${i === 0 ? "yellow" : ""}`} style={i === 0 ? undefined : { background: "var(--bg)" }}>
           <div class="n">{tile.n}</div>
@@ -59,12 +59,16 @@ export function Tiles({ items }: { items: { n: string | number; l: string }[] })
   );
 }
 
-/** "1 at short notice, 2 unexcused" in red, otherwise nothing. */
+/** "3 late", and "1 at short notice, 2 unexcused" in red. Late was there, so it is not red. */
 function Flags({ c }: { c: AttendanceCounts }) {
-  const late = c.late;
-  const unexcused = c.unexcused;
+  const { late, unexcused, delayed } = c;
   const parts = [late ? t`${late} at short notice` : "", unexcused ? t`${unexcused} unexcused` : ""].filter(Boolean);
-  return parts.length ? <span class="flag"> · {parts.join(", ")}</span> : null;
+  return (
+    <>
+      {delayed ? ` · ${t`${delayed} late`}` : null}
+      {parts.length ? <span class="flag"> · {parts.join(", ")}</span> : null}
+    </>
+  );
 }
 
 export function rangeNote(data: { range: StatsRange; from: string; dataSince?: string | null }): string {
@@ -149,6 +153,7 @@ function AttendanceView({ data, kind, onPick }: { data: TeamStats; kind: "traini
             items={[
               { n: `${participation} %`, l: t`Participation` },
               { n: events, l: t`Trainings` },
+              { n: sum((c) => c.delayed), l: t({ message: "late", context: "attendance" }) },
               { n: sum((c) => c.late), l: t`at short notice` },
               { n: sum((c) => c.unexcused), l: t`unexcused` },
             ]}
@@ -158,6 +163,7 @@ function AttendanceView({ data, kind, onPick }: { data: TeamStats; kind: "traini
             items={[
               { n: events, l: t`Games` },
               { n: data.avgSquad == null ? "–" : decimal(data.avgSquad), l: t`Avg. in squad` },
+              { n: sum((c) => c.delayed), l: t({ message: "late", context: "attendance" }) },
               { n: sum((c) => c.declined + c.unexcused), l: t`Declines` },
             ]}
           />
@@ -278,6 +284,7 @@ function EventTable({ events, kind }: { events: TeamStats["events"]; kind: "trai
           {shown.map((e) => {
             const unexcused = e.unexcused;
             const late = e.late;
+            const delayed = e.delayed;
             const expected = e.expected;
             const flags = [unexcused ? t`${unexcused} unexc.` : "", late ? t`${late} short n.` : ""].filter(Boolean);
             return (
@@ -288,6 +295,7 @@ function EventTable({ events, kind }: { events: TeamStats["events"]; kind: "trai
                 </td>
                 <td class="num">
                   <strong>{e.present}</strong> <span class="muted">{t`of ${expected}`}</span>
+                  {delayed ? <div class="small muted">{t`${delayed} late`}</div> : null}
                 </td>
                 <td>
                   {e.expected - e.present}
@@ -327,6 +335,12 @@ function eventLabel(e: StatsEventRow): string {
 function EventPill({ e }: { e: StatsEventRow }) {
   switch (e.status) {
     case "present":
+      if (e.delayed)
+        return (
+          <span class="pill pill-nominated">
+            {e.kind !== "game" ? t({ message: "Late", context: "attendance" }) : e.nominated ? t`Played, came late` : t`Late, not nominated`}
+          </span>
+        );
       if (e.kind === "game")
         return e.nominated ? (
           <span class="pill pill-nominated">
@@ -397,7 +411,7 @@ function PersonSheet(props: { teamId: string; range: StatsRange; person: PersonR
   return (
     <Sheet open={!!props.person} onClose={props.onClose} title={props.person ? personName(props.person) : ""}>
       {c ? (
-        <div class="stats">
+        <div class="stats two">
           <div class="stat">
             <div class="n">
               {c.training.present} / {c.training.expected}
@@ -412,6 +426,12 @@ function PersonSheet(props: { teamId: string; range: StatsRange; person: PersonR
             </div>
             <div class="l">
               <Trans>Appearances</Trans>
+            </div>
+          </div>
+          <div class="stat">
+            <div class="n">{c.training.delayed + c.games.delayed}</div>
+            <div class="l">
+              <Trans context="attendance">late</Trans>
             </div>
           </div>
           <div class="stat">
@@ -513,6 +533,12 @@ function CountsCard({ title, c, games }: { title: string; c: AttendanceCounts; g
               <b>{t`${present} of ${expected}`}</b>
             </div>
           )}
+          <div class="kv sub">
+            <span>
+              <Trans>of which late</Trans>
+            </span>
+            <b>{c.delayed}</b>
+          </div>
           <div class="kv">
             <span>
               <Trans>Missed</Trans>

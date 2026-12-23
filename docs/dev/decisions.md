@@ -619,3 +619,12 @@ Module `modules/tournament/`, plan in `docs/dev/plan-tournament.md`. The maintai
 - **Live over the existing Durable Object class** (`liveHubStub`): a new class would need a change in every club's `wrangler.jsonc`. Phones of participants reload at a random moment within eight seconds, so a full hall does not ask at once.
 - **A push when the teams are confirmed**, asked for by the maintainer: only about people who checked in, to their own access and their parents', one per access with the team and first game of each. Not only to the device used for the check-in: a coach checks in many, and a child's phone is often not the one that did it.
 - **Names go after seven days.** The results stay with the event and name only teams.
+
+## Late: an addition to "present" (December 2026)
+
+Ported from the club app; a coach had asked for it.
+
+- **A column, not a status.** The club app has `delayed` as a fourth status. In Kabine it is a flag next to `present`: everything that counts who was there stays right without a change, the previous release too, and no table with a CHECK has to be rebuilt in every club's database.
+- **"Late" is a tap, not a time.** No minutes and no reason: more data about children for no use.
+- **Parents are not told.** The push is for safety (the child did not arrive), and a late child did.
+- **It lowers nothing.** Participation and appearances stay the same; the number stands next to them, visible to coaches and to the person and their parents.

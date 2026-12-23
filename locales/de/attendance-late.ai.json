@@ -1,0 +1,21 @@
+{
+  "Came late": "Kam verspätet",
+  "Not there": "Nicht da",
+  "{late} of them late": "davon {late} verspätet",
+  "{delayed} late": "{delayed} verspätet",
+  "of which late": "davon verspätet",
+  "Played, came late": "Gespielt, kam verspätet",
+  "Late, not nominated": "Verspätet da, nicht nominiert",
+  "Tap a name to record who was there (until the end of {until}). Without an entry the response counts.": "Tippe auf einen Namen, um einzutragen, wer da war (bis zum Ende von {until}). Ohne Eintrag zählt die Rückmeldung.",
+  "Tap a name to record who was there. Without an entry the response counts.": "Tippe auf einen Namen, um einzutragen, wer da war. Ohne Eintrag zählt die Rückmeldung.",
+  "Was there.": "War da.",
+  "Was there, but not on time. Counts as present and shows separately in the statistics.": "War da, aber nicht pünktlich. Zählt als anwesend und steht in der Statistik extra.",
+  "Was not there. Does not count as missed.": "War nicht da. Zählt nicht als gefehlt.",
+  "Was not there, and that is all right.": "War nicht da, und das ist in Ordnung.",
+  "Did not come and let nobody know. Parents of a child are told at once.": "Kam nicht und hat niemandem Bescheid gegeben. Bei Kindern erfahren es die Eltern sofort.",
+  "Response:": "Rückmeldung:",
+  "More about {name}": "Mehr zu {name}",
+  "Late  [context: attendance]": "Verspätet",
+  "late  [context: attendance]": "verspätet",
+  "Open  [context: attendance]": "Offen"
+}

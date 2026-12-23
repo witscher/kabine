@@ -283,6 +283,11 @@ msgstr "Bild wird geladen"
 msgid "Events of all teams"
 msgstr "Termine aller Mannschaften"
 
+# ai
+#: src/pages/event.tsx
+msgid "More about {name}"
+msgstr "Mehr zu {name}"
+
 #: src/pages/plans.tsx
 msgid "There is no training during the {holiday}."
 msgstr "In den {holiday} findet kein Training statt."
@@ -2057,6 +2062,11 @@ msgstr "{personCount, plural, one {# Person übernehmen} other {# Personen über
 #: src/pages/team.tsx
 msgid "Rules"
 msgstr "Regeln"
+
+# ai
+#: src/pages/event.tsx
+msgid "Tap a name to record who was there. Without an entry the response counts."
+msgstr "Tippe auf einen Namen, um einzutragen, wer da war. Ohne Eintrag zählt die Rückmeldung."
 
 # ai
 #: modules/polls/app/pages.tsx
@@ -3957,11 +3967,6 @@ msgstr "Die Quelle {pausedName} ist für den Verein ausgeschaltet. Die Spiele bl
 msgid "{created, plural, one {# team} other {# teams}}"
 msgstr "{created, plural, one {# Mannschaft} other {# Mannschaften}}"
 
-# ai
-#: src/pages/event.tsx
-msgid "Record who was there. Without an entry the response counts."
-msgstr "Trag ein, wer da war. Ohne Eintrag zählt die Rückmeldung."
-
 #: worker/domain/events.ts
 #: worker/routes/events.ts
 #: worker/routes/events.ts
@@ -4187,6 +4192,11 @@ msgstr "Noch nicht bestellt"
 #: modules/duties/worker/notify.ts
 msgid "Helper plan: {link}"
 msgstr "Helferplan: {link}"
+
+# ai
+#: src/pages/event.tsx
+msgid "Tap a name to record who was there (until the end of {until}). Without an entry the response counts."
+msgstr "Tippe auf einen Namen, um einzutragen, wer da war (bis zum Ende von {until}). Ohne Eintrag zählt die Rückmeldung."
 
 #: src/app.tsx
 #: src/child-limits.tsx
@@ -5407,6 +5417,11 @@ msgid "Help"
 msgstr "Hilfe"
 
 # ai
+#: src/pages/event.tsx
+msgid "Did not come and let nobody know. Parents of a child are told at once."
+msgstr "Kam nicht und hat niemandem Bescheid gegeben. Bei Kindern erfahren es die Eltern sofort."
+
+# ai
 #: modules/tournament/module.ts
 msgid "A tournament at a special event. Within the club everyone checks in on the spot and the app draws the teams; with other clubs you enter the teams. The app suggests a format that fits teams, fields and time and shows schedule, results and tables, also as a PDF to print. While it runs, it stands on the start page."
 msgstr "Ein Turnier bei einem Sondertermin. Vereinsintern checken alle vor Ort ein, und die App lost die Teams aus; bei Turnieren mit anderen Vereinen trägst du die Mannschaften ein. Die App schlägt eine Turnierform vor, die zu Mannschaften, Feldern und Zeit passt, und zeigt Spielplan, Ergebnisse und Tabellen, auch als PDF zum Drucken. Solange das Turnier läuft, steht es auf der Startseite."
@@ -5619,11 +5634,6 @@ msgid "Not active for over {staleDays} days"
 msgstr "Über {staleDays} Tage nicht aktiv"
 
 # ai
-#: src/pages/event.tsx
-msgid "With \"Unexcused\", linked parents are told at once that their child did not arrive."
-msgstr "Bei „Unentschuldigt“ bekommen eingebundene Eltern sofort einen Hinweis, dass ihr Kind nicht angekommen ist."
-
-# ai
 #: src/faq.tsx
 msgid "In the <0>Helpers</0> tab, tap <1>Sign up</1> on the duty. Shifts have a time; tasks are ready by the start or done after the event, like washing jerseys. For duties that need prior knowledge, such as timekeeper and secretary, the app asks once whether you can do it; the answer is under <2>Profile → I can do this</2>. You can subscribe to your duties in your calendar under <3>Profile → My events</3>."
 msgstr "Im Tab <0>Helfer</0> tippst du beim Dienst auf <1>Eintragen</1>. Schichten haben eine Uhrzeit. Aufgaben sind zum Terminstart fertig oder werden nach dem Termin erledigt, etwa Trikots waschen. Bei Diensten mit Vorkenntnissen wie Zeitnehmer und Sekretär fragt die App einmal, ob du das kannst. Die Antwort steht unter <2>Profil → Das kann ich</2>. Deine Dienste kannst du unter <3>Profil → Meine Termine</3> im Kalender abonnieren."
@@ -5698,6 +5708,11 @@ msgstr "Ohne Passkey: Code per E-Mail"
 #: worker/routes/events.ts
 msgid "New info on {label} on {date}."
 msgstr "Neue Infos zu {label} am {date}."
+
+# ai
+#: src/pages/event.tsx
+msgid "Was there."
+msgstr "War da."
 
 # ai
 #: modules/duties/worker/stats.ts
@@ -5936,11 +5951,6 @@ msgstr "Lesen"
 #: src/pages/stats.tsx
 msgid "Show {more} more of {total}"
 msgstr "Weitere {more} von {total} anzeigen"
-
-# ai
-#: src/pages/event.tsx
-msgid "Record who was there, until the end of {until}. Without an entry the response counts."
-msgstr "Trag bis zum Ende von {until} ein, wer da war. Ohne Eintrag zählt die Rückmeldung."
 
 # ai
 #: src/pages/admin.tsx
@@ -6997,6 +7007,11 @@ msgstr "Termin {n}: Uhrzeit (optional)"
 #: src/pages/audit.tsx
 msgid "{who} downloaded the export of all data"
 msgstr "{who} hat den Export aller Daten heruntergeladen"
+
+# ai
+#: src/help-texts.ts
+msgid "Only events where someone was expected count. Away long-term or inactive never counts as missing. Cancelled events do not count at all. Late means there, but not on time: it counts as present. At short notice means declined after the decline deadline. In games an appearance is: nominated and there. Stand-ins from other teams do not count."
+msgstr "Gezählt werden nur Termine, bei denen jemand erwartet war. Dauerhaft abwesend oder inaktiv zählt nie als Fehlen. Abgesagte Termine zählen gar nicht. Verspätet heißt: war da, aber nicht pünktlich, und zählt als anwesend. Kurzfristig heißt: nach der Absagefrist abgesagt. Bei Spielen ist ein Einsatz: nominiert und dabei. Aushilfen aus anderen Teams zählen nicht mit."
 
 # ai
 #: modules/polls/app/pages.tsx
@@ -8701,6 +8716,11 @@ msgstr "Einladung wird geprüft"
 msgid "{firstName} has no own access there; you respond and are in the chat"
 msgstr "{firstName} hat dort keinen eigenen Zugang; du sagst zu und ab und bist im Chat dabei"
 
+# ai
+#: src/pages/event.tsx
+msgid "Was there, but not on time. Counts as present and shows separately in the statistics."
+msgstr "War da, aber nicht pünktlich. Zählt als anwesend und steht in der Statistik extra."
+
 #: src/pages/group.tsx
 msgid "No one yet."
 msgstr "Noch niemand."
@@ -8949,6 +8969,11 @@ msgstr "{name} wurde angefragt."
 msgid "{rider} is riding with you: {game}."
 msgstr "{rider} fährt mit dir mit: {game}."
 
+# ai
+#: src/pages/stats.tsx
+msgid "of which late"
+msgstr "davon verspätet"
+
 #: modules/tournament/app/parts.tsx
 #: src/pages/admin.tsx
 msgid "Remove {name}"
@@ -9035,6 +9060,11 @@ msgstr "Nicht der Name deines Kindes! {clashName} heißt auch ein Kind in der {t
 #: modules/polls/app/settings.tsx
 msgid "Applies to every order in the club, including the coaches' ones. Whoever ordered sees the amount, a PayPal button with the amount and, for a bank transfer, the IBAN and reference with a QR code (euros only). The reference is the title with the order number, e.g. “Club kit No. 17”, without names. For PayPal the app copies a note with the order number and the players' names."
 msgstr "Gilt für alle Bestellungen im Verein, auch die der Trainer. Wer bestellt hat, sieht den Betrag, einen PayPal-Knopf mit Betrag und für die Überweisung IBAN und Verwendungszweck mit GiroCode (nur in Euro). Der Verwendungszweck ist der Titel mit der Bestellnummer, z. B. „Vereinsausrüstung Nr. 17“, ohne Namen. Für PayPal kopiert die App eine Mitteilung mit Bestellnummer und den Namen der Spieler."
+
+# ai
+#: src/pages/event.tsx
+msgid "{late} of them late"
+msgstr "davon {late} verspätet"
 
 # ai
 #: src/pages/team.tsx
@@ -9352,6 +9382,11 @@ msgstr "Ort (optional)"
 #: modules/polls/app/pages.tsx
 msgid "Recipient"
 msgstr "Empfänger"
+
+# ai
+#: src/pages/event.tsx
+msgid "Response:"
+msgstr "Rückmeldung:"
 
 # ai
 #: modules/fans/module.ts
@@ -10116,6 +10151,13 @@ msgid "{days, plural, one {The app syncs by itself on a coach's device every day
 msgstr "{days, plural, one {Die App gleicht jeden Tag selbst ab, auf dem Gerät eines Trainers. Von Hand nur, wenn ein Spiel kurzfristig verlegt oder abgesagt wurde.} other {Die App gleicht alle # Tage selbst ab, auf dem Gerät eines Trainers. Von Hand nur, wenn ein Spiel kurzfristig verlegt oder abgesagt wurde.}}"
 
 # ai
+#: src/pages/event.tsx
+#: src/pages/stats.tsx
+msgctxt "attendance"
+msgid "Late"
+msgstr "Verspätet"
+
+# ai
 #: src/pages/fixture-sync.tsx
 msgid "Game schedules"
 msgstr "Spielpläne"
@@ -10513,6 +10555,11 @@ msgstr "{firstName} ist jetzt Admin."
 #: modules/polls/app/pages.tsx
 msgid "Poll started. Everyone who votes has been notified."
 msgstr "Umfrage gestartet. Alle, die abstimmen, wurden benachrichtigt."
+
+# ai
+#: src/respond.tsx
+msgid "Came late"
+msgstr "Kam verspätet"
 
 #: src/pages/event.tsx
 #: src/pages/home.tsx
@@ -11550,6 +11597,12 @@ msgstr "inaktiv"
 #: src/pages/admin.tsx
 msgid "Coach / in charge"
 msgstr "Trainer / Verantw."
+
+# ai
+#: src/pages/event.tsx
+msgctxt "attendance"
+msgid "Open"
+msgstr "Offen"
 
 #: src/pages/season.tsx
 msgid "4 · Holidays of the new season"
@@ -12696,11 +12749,6 @@ msgid "Take back"
 msgstr "Zurückholen"
 
 # ai
-#: src/faq.tsx
-msgid "Tap the name in the event. Before the event you can decline or accept again for them there. After the start the event lists everyone with <0>Present</0>, <1>Excused</1> or <2>Unexcused</2>; without an entry the response counts, and who did not respond comes first. Coaches record until the end of the following day, admins the whole season. You find past events under <3>Events → Past</3>."
-msgstr "Tippe im Termin auf den Namen. Vor dem Termin kannst du dort für ihn absagen oder wieder zusagen. Nach Beginn listet der Termin alle mit <0>Anwesend</0>, <1>Entschuldigt</1> oder <2>Unentschuldigt</2>; ohne Eintrag zählt die Rückmeldung, wer nicht geantwortet hat, steht oben. Trainer tragen bis zum Ende des Folgetags ein, Admins die ganze Saison. Vergangene Termine findest du unter <3>Termine → Vergangen</3>."
-
-# ai
 #: modules/tournament/app/words.ts
 msgid "The first two of each group play the semi-finals."
 msgstr "Die ersten beiden jeder Gruppe spielen das Halbfinale."
@@ -13310,6 +13358,12 @@ msgid "Remove message?"
 msgstr "Nachricht entfernen?"
 
 # ai
+#: src/pages/stats.tsx
+#: src/pages/stats.tsx
+msgid "{delayed} late"
+msgstr "{delayed} verspätet"
+
+# ai
 #: src/result-entry.tsx
 msgid "Guest"
 msgstr "Gast"
@@ -13615,6 +13669,11 @@ msgstr "spielt in {teams}: unter „Aus anderer Mannschaft“ aufnehmen, wird hi
 msgid "Team {level}"
 msgstr "{level}. Mannschaft"
 
+# ai
+#: src/faq.tsx
+msgid "Tap the name in the event. Before the event you can decline or accept again for them there. After the start the event lists everyone who was expected; tap a name to choose <0>Present</0>, <1>Late</1>, <2>Excused</2> or <3>Unexcused</3>. Late counts as present and has its own number in the statistics. Without an entry the response counts, and who did not respond comes first. Coaches record until the end of the following day, admins the whole season. You find past events under <4>Events → Past</4>."
+msgstr "Tippe im Termin auf den Namen. Vor dem Termin kannst du dort für ihn absagen oder wieder zusagen. Nach Beginn listet der Termin alle, die erwartet waren; tippe auf einen Namen und wähle <0>Anwesend</0>, <1>Verspätet</1>, <2>Entschuldigt</2> oder <3>Unentschuldigt</3>. Verspätet zählt als anwesend und hat in der Statistik eine eigene Zahl. Ohne Eintrag zählt die Rückmeldung, wer nicht geantwortet hat, steht oben. Trainer tragen bis zum Ende des Folgetags ein, Admins die ganze Saison. Vergangene Termine findest du unter <4>Termine → Vergangen</4>."
+
 #: src/pages/fixture-sync.tsx
 #: src/pages/games.tsx
 msgid "Not synced yet"
@@ -13757,11 +13816,6 @@ msgstr "Terminübersicht"
 #: src/respond.tsx
 msgid "Withdraw"
 msgstr "Zurückziehen"
-
-# ai
-#: src/help-texts.ts
-msgid "Only events where someone was expected count. Away long-term or inactive never counts as missing. Cancelled events do not count at all. At short notice means declined after the decline deadline. In games an appearance is: nominated and there. Stand-ins from other teams do not count."
-msgstr "Gezählt werden nur Termine, bei denen jemand erwartet war. Dauerhaft abwesend oder inaktiv zählt nie als Fehlen. Abgesagte Termine zählen gar nicht. Kurzfristig heißt: nach der Absagefrist abgesagt. Bei Spielen ist ein Einsatz: nominiert und dabei. Aushilfen aus anderen Teams zählen nicht mit."
 
 #: src/offline.tsx
 msgid "You are offline. You are seeing the last loaded state."
@@ -19950,6 +20004,11 @@ msgid "Team"
 msgstr "Mannschaft"
 
 # ai
+#: src/pages/event.tsx
+msgid "Was not there. Does not count as missed."
+msgstr "War nicht da. Zählt nicht als gefehlt."
+
+# ai
 #: src/location.tsx
 msgid "Open in a map app"
 msgstr "In einer Karten-App öffnen"
@@ -20219,6 +20278,11 @@ msgid "optional"
 msgstr "optional"
 
 # ai
+#: src/pages/stats.tsx
+msgid "Late, not nominated"
+msgstr "Verspätet da, nicht nominiert"
+
+# ai
 #: modules/duties/app/helpers.tsx
 msgid "assigned by the coach"
 msgstr "vergibt der Trainer"
@@ -20313,6 +20377,11 @@ msgstr "Persönlichen Link erzeugen"
 #: src/list-import.tsx
 msgid "pasted"
 msgstr "eingefügt"
+
+# ai
+#: src/pages/event.tsx
+msgid "Was not there, and that is all right."
+msgstr "War nicht da, und das ist in Ordnung."
 
 # ai
 #: modules/tournament/worker/domain.ts
@@ -20427,6 +20496,11 @@ msgstr "Wer fährt mit?"
 #: src/ui.tsx
 msgid "Explanation: {title}"
 msgstr "Erklärung: {title}"
+
+# ai
+#: src/pages/stats.tsx
+msgid "Played, came late"
+msgstr "Gespielt, kam verspätet"
 
 #: src/pages/team.tsx
 msgid "own access"
@@ -20669,6 +20743,14 @@ msgstr "Neuigkeiten"
 #: modules/duties/worker/routes.ts
 msgid "The default duty plan cannot be deleted."
 msgstr "Der Standard-Dienstplan kann nicht gelöscht werden."
+
+# ai
+#: src/pages/stats.tsx
+#: src/pages/stats.tsx
+#: src/pages/stats.tsx
+msgctxt "attendance"
+msgid "late"
+msgstr "verspätet"
 
 # ai
 #: shared/changelog.ts

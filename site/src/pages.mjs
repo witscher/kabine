@@ -420,7 +420,7 @@ ${section(
   "",
   "Nach dem Termin",
   "Anwesenheit in einer Minute.",
-  "Nach dem Training trägst du ein, wer da war: anwesend, entschuldigt, unentschuldigt. Ohne Eintrag zählt die Rückmeldung, wer nicht geantwortet hat, steht oben. Am Saisonende gibt es die Anwesenheitsstatistik.",
+  "Nach dem Training trägst du ein, wer da war: anwesend, verspätet, entschuldigt, unentschuldigt. Ohne Eintrag zählt die Rückmeldung, wer nicht geantwortet hat, steht oben. Am Saisonende gibt es die Anwesenheitsstatistik.",
   links([["/funktionen/anwesenheit/", "Mehr zur Anwesenheit"]]),
 )}
 ${section(
@@ -469,7 +469,7 @@ ${section(
   "",
   "After the event",
   "Attendance in a minute.",
-  "After training you record who was there: present, excused, unexcused. Without an entry the response counts, and who did not respond comes first. At the end of the season there are the attendance statistics.",
+  "After training you record who was there: present, late, excused, unexcused. Without an entry the response counts, and who did not respond comes first. At the end of the season there are the attendance statistics.",
   links([["/en/features/attendance/", "More on attendance"]]),
 )}
 ${section(
@@ -841,7 +841,7 @@ ${section(
     de: {
       path: "/funktionen/anwesenheit/",
       title: "Anwesenheit im Training erfassen: anwesend, entschuldigt",
-      description: "Nach dem Training eintragen, wer da war: anwesend, entschuldigt, unentschuldigt. Ohne Eintrag zählt die Rückmeldung. Mit Saisonstatistik.",
+      description: "Nach dem Training eintragen, wer da war: anwesend, verspätet, entschuldigt, unentschuldigt. Ohne Eintrag zählt die Rückmeldung. Mit Saisonstatistik.",
       kicker: "Funktion · Anwesenheit",
       h1: "Wer war <mark>da</mark>? In einer Minute eingetragen.",
       lead: "Nach dem Termin hält der Trainer fest, wer wirklich da war. Weil die Rückmeldungen schon da sind, ist meist nur noch ein Tipp nötig.",
@@ -851,21 +851,21 @@ ${section(
         "Ohne Eintrag zählt die Rückmeldung.",
         "Wer zugesagt hat, gilt als anwesend; wer abgesagt hat, ist entschuldigt. Wer nicht geantwortet hat, steht oben unter „Noch einzutragen“.",
         ticks([
-          ["Anwesend, entschuldigt, unentschuldigt", "pro Person mit einem Tipp, auch „abgesagt, aber doch gekommen“."],
+          ["Anwesend, verspätet, entschuldigt, unentschuldigt", "Name antippen und auswählen, auch „abgesagt, aber doch gekommen“."],
         ]),
       )}
 ${section(
   "alt",
   "Statistik",
   "Die Saison in Zahlen.",
-  "Zum Saisonwechsel verdichtet Kabine die Anwesenheit zu Zahlen pro Person und Mannschaft: Trainings und Spiele, anwesend, unentschuldigt, kurzfristige Absagen. Die Termine selbst werden gelöscht, die Zahlen bleiben.",
+  "Zum Saisonwechsel verdichtet Kabine die Anwesenheit zu Zahlen pro Person und Mannschaft: Trainings und Spiele, anwesend, verspätet, unentschuldigt, kurzfristige Absagen. Die Termine selbst werden gelöscht, die Zahlen bleiben.",
   links([["/jugendtrainer/", "Für Jugendtrainer"]]),
 )}`,
     },
     en: {
       path: "/en/features/attendance/",
-      title: "Record training attendance: present, excused, unexcused",
-      description: "Record after training who was there: present, excused, unexcused. Without an entry the response counts. With season statistics.",
+      title: "Record training attendance: present, late, excused, unexcused",
+      description: "Record after training who was there: present, late, excused, unexcused. Without an entry the response counts. With season statistics.",
       kicker: "Feature · Attendance",
       h1: "Who was <mark>there</mark>? Recorded in a minute.",
       lead: "After the event the coach records who was really there. Because the responses are already in, usually a single tap is enough.",
@@ -875,14 +875,14 @@ ${section(
         "Without an entry the response counts.",
         "Whoever accepted counts as present; whoever declined is excused. Whoever did not respond is listed first under “Still to record”.",
         ticks([
-          ["Present, excused, unexcused", "per person with one tap, also “declined but came anyway”."],
+          ["Present, late, excused, unexcused", "tap a name and choose, also “declined but came anyway”."],
         ]),
       )}
 ${section(
   "alt",
   "Statistics",
   "The season in numbers.",
-  "At the season change Kabine condenses attendance into figures per person and team: trainings and games, present, unexcused, short-notice declines. The events are deleted, the figures stay.",
+  "At the season change Kabine condenses attendance into figures per person and team: trainings and games, present, late, unexcused, short-notice declines. The events are deleted, the figures stay.",
   links([["/en/youth-coaches/", "For youth coaches"]]),
 )}`,
     },

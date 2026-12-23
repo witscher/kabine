@@ -1,4 +1,4 @@
-// Attendance after an event: present, excused, unexcused (shared/attendance.ts). Names invented.
+// Attendance after an event: present, late, excused, unexcused (shared/attendance.ts). Names invented.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { recordAttendance } from "../worker/domain/attendance";
@@ -117,6 +117,83 @@ describe("attendance", () => {
     }
     const asElla = (await api(`/events/${yesterday}`, { cookie: await loginAs(ella) })).body;
     expect(asElla.mine.map((m: { attendance: string | null }) => m.attendance)).toEqual([null]);
+  });
+});
+
+describe("late", () => {
+  it("counts as there, is always stored and leaves the record with the next entry", async () => {
+    // Mia accepted: "present" would be the default, "late" is not
+    expect((await mark(yesterday, mia, "delayed")).body).toEqual({ ok: true, attendance: "delayed" });
+    await decline(yesterday, ella, 1);
+    expect((await mark(yesterday, ella, "delayed")).body.attendance).toBe("delayed");
+    // Stored as an addition to "present", so the previous release counts both as there
+    expect(await rows("SELECT person_id, status, delayed FROM attendance_marks ORDER BY person_id")).toEqual([
+      { person_id: mia, status: "present", delayed: 1 },
+      { person_id: ella, status: "present", delayed: 1 },
+    ]);
+    const detail = (await api(`/events/${yesterday}`, { cookie: coachCookie })).body;
+    expect(detail.counts.present).toBe(2);
+    expect(detail.participants.map((p: { attendance: string | null }) => p.attendance)).toEqual(["delayed", "delayed"]);
+
+    await recordAttendance(env.DB);
+    const delayed = () => rows("SELECT person_id, status, is_late, delayed FROM attendance WHERE event_id = ? ORDER BY person_id", yesterday);
+    // A decline at short notice does not count if she came
+    expect(await delayed()).toEqual([
+      { person_id: mia, status: "present", is_late: 0, delayed: 1 },
+      { person_id: ella, status: "present", is_late: 0, delayed: 1 },
+    ]);
+    await mark(yesterday, mia, "excused");
+    await mark(yesterday, ella, "present");
+    expect(await delayed()).toEqual([
+      { person_id: mia, status: "declined", is_late: 0, delayed: 0 },
+      { person_id: ella, status: "present", is_late: 0, delayed: 0 },
+    ]);
+    expect(await rows("SELECT person_id, status, delayed FROM attendance_marks ORDER BY person_id")).toEqual([
+      { person_id: mia, status: "excused", delayed: 0 },
+      { person_id: ella, status: "present", delayed: 0 },
+    ]);
+  });
+
+  it("the player and their parents see their own, others nothing", async () => {
+    await mark(yesterday, mia, "delayed");
+    for (const cookie of [await loginAs(mia), await loginAs(parent)]) {
+      const detail = (await api(`/events/${yesterday}`, { cookie })).body;
+      expect(detail.mine.find((m: { person: { id: number } }) => m.person.id === mia).attendance).toBe("delayed");
+      expect(detail.participants).toBeNull();
+    }
+    expect(JSON.stringify((await api(`/events/${yesterday}`, { cookie: await loginAs(ella) })).body)).not.toContain("delayed");
+  });
+
+  it("also for somebody who joins optionally", async () => {
+    const other = await team("wD2", "wD", { level: 2 });
+    const kim = await person("Kim", { birthYear: 2014 });
+    await member(kim, other);
+    const joint = await eventIn(wd, -1, { time: "10:00" });
+    await exec("INSERT INTO event_teams (event_id, team_id, optional) VALUES (?, ?, 1)", joint, other);
+    expect((await mark(joint, kim, "delayed")).body.attendance).toBe("delayed");
+    await recordAttendance(env.DB);
+    expect(await one("SELECT status, delayed FROM attendance WHERE event_id = ? AND person_id = ?", joint, kim)).toEqual({ status: "present", delayed: 1 });
+  });
+
+  it("update: nobody was late before, and the previous release can go on writing", async () => {
+    await upgradeFrom("202612271000_core_attendance-late.sql");
+    await season();
+    const t = await team("wC", "wC");
+    const kim = await person("Kim");
+    await member(kim, t);
+    const event = await eventIn(t, -5);
+    await exec("INSERT INTO attendance_marks (event_id, person_id, status, marked_at) VALUES (?, ?, 'present', '2026-12-01T19:30:00.000Z')", event, kim);
+    await exec("INSERT INTO attendance (event_id, person_id, team_id, kind, status) VALUES (?, ?, ?, 'training', 'present')", event, kim, t);
+    await exec("INSERT INTO season_stats (season_id, person_id, team_name, metric, value) VALUES (1, ?, 'wC', 'training_present', 7)", kim);
+    await migrateRest();
+    expect(await one("SELECT status, delayed, marked_at FROM attendance_marks")).toEqual({ status: "present", delayed: 0, marked_at: "2026-12-01T19:30:00.000Z" });
+    expect(await one("SELECT status, delayed FROM attendance")).toEqual({ status: "present", delayed: 0 });
+    expect(await one("SELECT value, delayed FROM season_stats")).toEqual({ value: 7, delayed: 0 });
+    // The previous release changes only `status`: a "late" from before does not turn an absence into "late"
+    await exec("UPDATE attendance_marks SET delayed = 1");
+    await exec("UPDATE attendance_marks SET status = 'unexcused'");
+    const cookie = await loginAs(await person("Ada", { admin: true }));
+    expect((await api(`/events/${event}`, { cookie })).body.participants[0].attendance).toBe("unexcused");
   });
 });
 

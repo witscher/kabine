@@ -84,7 +84,7 @@ export const HELP = {
   }),
   statsTeam: () => ({
     title: t`How it is counted`,
-    text: t`Only events where someone was expected count. Away long-term or inactive never counts as missing. Cancelled events do not count at all. At short notice means declined after the decline deadline. In games an appearance is: nominated and there. Stand-ins from other teams do not count.`,
+    text: t`Only events where someone was expected count. Away long-term or inactive never counts as missing. Cancelled events do not count at all. Late means there, but not on time: it counts as present. At short notice means declined after the decline deadline. In games an appearance is: nominated and there. Stand-ins from other teams do not count.`,
     example: t`Lukas was injured for two weeks and entered as away long-term. Of the other 6 trainings he came to 6: he is at 100 %, not at 75 %.`,
   }),
   scheduleReminder: () => ({

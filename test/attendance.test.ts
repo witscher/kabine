@@ -99,10 +99,12 @@ describe("Saisonstatistik", () => {
     const b1 = await one<{ id: number }>("INSERT INTO event_duties (event_id, duty_type_id, starts_at, ends_at) SELECT id, 1, starts_at, starts_at FROM events WHERE id = ? RETURNING id", game);
     const b2 = await one<{ id: number }>("INSERT INTO event_duties (event_id, duty_type_id, starts_at, ends_at) SELECT id, 4, starts_at, starts_at FROM events WHERE id = ? RETURNING id", game);
     await exec("INSERT INTO duties (event_id, event_duty_id, duty_type_id, person_id) VALUES (?, ?, 1, ?), (?, ?, 4, ?)", game, b1.id, parent, game, b2.id, parent);
+    await exec("INSERT INTO attendance_marks (event_id, person_id, status, delayed) VALUES (?, ?, 'present', 1)", t1, ella);
     await recordAttendance(env.DB);
-    expect(t1).toBeTruthy();
 
     await env.DB.batch(seasonStatsStatements(env.DB, 1));
+    expect(await one("SELECT value, delayed FROM season_stats WHERE person_id = ? AND metric = 'training_present'", ella)).toEqual({ value: 2, delayed: 1 });
+    expect(await one("SELECT sum(delayed) AS n FROM season_stats")).toEqual({ n: 1 });
     await exec("DELETE FROM events");
     const stats = await rows<{ person_id: number; team_name: string; metric: string; value: number }>(
       "SELECT person_id, team_name, metric, value FROM season_stats WHERE season_id = 1 ORDER BY person_id, metric",

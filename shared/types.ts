@@ -546,6 +546,8 @@ export type StatsRange = "4w" | "season";
 export interface AttendanceCounts {
   expected: number;
   present: number;
+  /** of which late: there, but not on time */
+  delayed: number;
   /** Declined (in time or at short notice) */
   declined: number;
   /** of which after the decline deadline */
@@ -579,7 +581,7 @@ export interface TeamStats {
   trainings: number;
   games: number;
   /** Per training and game: who was really there (stand-ins included), newest first */
-  events: { eventId: number; startsAt: string; kind: "training" | "game"; title: string | null; present: number; expected: number; late: number; unexcused: number }[];
+  events: { eventId: number; startsAt: string; kind: "training" | "game"; title: string | null; present: number; expected: number; delayed: number; late: number; unexcused: number }[];
   /** Average nominated per game (stand-ins included) */
   avgSquad: number | null;
   players: TeamStatsPlayer[];
@@ -593,7 +595,10 @@ export interface StatsEventRow {
   kind: "training" | "game";
   title: string | null;
   status: "present" | "open" | "declined" | "standing" | "inactive" | "unexcused";
+  /** Declined after the deadline */
   late: boolean;
+  /** There, but not on time */
+  delayed: boolean;
   nominated: boolean;
 }
 
