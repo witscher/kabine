@@ -42,7 +42,7 @@
 }
 
 .card.tour-trial {
-  border: 2px dashed var(--accent);
+  border: 2px dashed var(--yellow);
 }
 
 .tour-group {
