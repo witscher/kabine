@@ -297,7 +297,7 @@ export interface EventSummary {
   clubWide: boolean;
   /** Special event "without attendance": nobody responds, no reminders, no counts (helper duties stay) */
   noAttendance: boolean;
-  /** Special event with "optional attendance": everyone is optional, whoever wants to join says yes */
+  /** Special event with "response required" (RSVP): everyone is asked for a yes or no, open until then */
   optionalAttendance: boolean;
   /** Special event with "registration per family": each family says how many people come */
   familyAttendance: boolean;
@@ -490,6 +490,8 @@ export interface FamilyOverview {
   open: number;
   /** Registered families, largest first */
   units: { label: string; count: number }[];
+  /** Families without an answer, for coaches and admins only (else null) */
+  waiting: string[] | null;
 }
 
 export interface EventDetail extends EventSummary {
@@ -497,7 +499,7 @@ export interface EventDetail extends EventSummary {
   participants: ParticipantDetail[] | null;
   /** Registration per family: for coaches, admins and organisers, else null */
   families: FamilyOverview | null;
-  /** Optional attendance: who said yes (names as the club shows them), for organisers without coach rights, else null */
+  /** Response required: who said yes (names as the club shows them), for organisers without coach rights, else null */
   optionalYes: string[] | null;
   /** Only if the team has turned on "responses visible to all" (without reasons), otherwise null. */
   roster: RosterEntry[] | null;

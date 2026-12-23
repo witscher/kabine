@@ -4,11 +4,12 @@ import { gameOpponent, MEETING_REMINDER_DAYS } from "./domain/coach-hints";
 import { ensureInstanceSecrets } from "./lib/instance-secrets";
 import { recordAttendance } from "./domain/attendance";
 import { GAME_REMINDER_DAYS, REMIND_BEFORE_DEADLINE_MS } from "./domain/reminders";
+import { RESPONSE_REMINDER_DAYS } from "../shared/attendance";
 import { syncAutoSquads } from "./domain/auto-squad";
-import { deadlineInstant, type EventRow, EVENT_SELECT, eventTeams, eventTitle, loadEventContext } from "./domain/events";
+import { asksForResponse, deadlineInstant, type EventRow, EVENT_SELECT, eventTeams, eventTitle, loadEventContext, waitsForResponse } from "./domain/events";
 import { ensureGenerated } from "./domain/generate";
 import { syncAutoGroups } from "./domain/groups";
-import { areYouComing, ifYouCannot, notifyCoaches, notifyPersons, pushForm, sendOnce, shortDate, shortTime, whoNames } from "./domain/notify";
+import { areYouComing, ifYouCannot, notifyCoaches, notifyPersons, pleaseRespond, pushForm, sendOnce, shortDate, shortTime, whoNames } from "./domain/notify";
 import { all, run } from "./lib/db";
 import { recordServerError } from "./lib/server-errors";
 import { maintenanceState } from "./lib/maintenance";
@@ -42,6 +43,7 @@ export async function handleScheduled(baseEnv: Env, scheduledTime: number): Prom
     ["Generate events", () => ensureGenerated(env.DB, scheduledTime)],
     ["Automatic squads", () => syncAutoSquads(env.DB, null, scheduledTime)],
     ["Reminders", () => sendDeadlineReminders(env, scheduledTime)],
+    ["Response reminders", () => sendResponseReminders(env, scheduledTime)],
     ["Game reminders", () => sendGameReminders(env, scheduledTime)],
     ["Attendance", () => recordAttendance(env.DB, scheduledTime)],
     ["Meeting point", () => sendMeetingReminders(env, scheduledTime)],
@@ -70,13 +72,15 @@ export async function handleScheduled(baseEnv: Env, scheduledTime: number): Prom
 /** Reminder 24 hours before the decline deadline to everyone without a response. */
 export async function sendDeadlineReminders(env: Env, now = Date.now()): Promise<number> {
   const nowL = nowLocal(now);
-  const events = await all<EventRow>(
+  const rows = await all<EventRow>(
     env.DB,
     `${EVENT_SELECT} WHERE e.cancelled_at IS NULL AND e.reminder_sent_at IS NULL AND e.starts_at > ? AND e.starts_at < ?
        AND (e.kind <> 'game' OR e.squad_published_at IS NOT NULL)`,
     nowL,
     addMinutesLocal(nowL, 9 * 24 * 60),
   );
+  // Special events that ask for a response have their own, earlier reminders (sendResponseReminders)
+  const events = rows.filter((e) => !asksForResponse(e));
   if (!events.length) return 0;
   const ctx = await loadEventContext(env.DB, events);
   let sent = 0;
@@ -84,7 +88,7 @@ export async function sendDeadlineReminders(env: Env, now = Date.now()): Promise
     const deadline = deadlineInstant(e, eventTeams(e, ctx));
     if (deadline <= now || deadline - now > REMIND_BEFORE_DEADLINE_MS) continue;
     // Optional participants decide themselves and get no reminder
-    const open = (ctx.participants.get(e.id) ?? []).filter((p) => p.status === "open" && !p.optional).map((p) => p.person.id);
+    const open = (ctx.participants.get(e.id) ?? []).filter(waitsForResponse).map((p) => p.person.id);
     const teams = eventTeams(e, ctx).map((tm) => ({ id: tm.id, name: tm.name }));
     if (open.length) {
       const deadlineLocal = toLocal(deadline);
@@ -109,6 +113,52 @@ export async function sendDeadlineReminders(env: Env, now = Date.now()): Promise
       );
     }
     await run(env.DB, "UPDATE events SET reminder_sent_at = ? WHERE id = ?", utcIso(now), e.id);
+  }
+  return sent;
+}
+
+/**
+ * Special events with "response required": whoever has not said yes or no (or whose family has not registered) is
+ * reminded a week and two days before the event. The invitation was a push itself, so a new event waits a day before
+ * the last reminder and two before the first, and a first one that would come right before the last is left out.
+ */
+export async function sendResponseReminders(env: Env, now = Date.now()): Promise<number> {
+  const nowL = nowLocal(now);
+  const DAY = 86_400_000;
+  const rows = await all<EventRow>(
+    env.DB,
+    `${EVENT_SELECT} WHERE e.kind = 'special' AND e.cancelled_at IS NULL AND e.reminder_sent_at IS NULL
+       AND (e.optional_attendance = 1 OR e.family_attendance = 1) AND e.starts_at > ? AND e.starts_at <= ?`,
+    nowL,
+    addMinutesLocal(nowL, RESPONSE_REMINDER_DAYS.first * 24 * 60),
+  );
+  const due = rows.filter(asksForResponse).flatMap((e) => {
+    const left = localToInstant(e.starts_at) - now;
+    const age = now - Date.parse(e.created_at);
+    if (left <= RESPONSE_REMINDER_DAYS.last * DAY) return age >= DAY ? [{ e, mark: "reminder_sent_at" }] : [];
+    return !e.game_reminder_sent_at && age >= 2 * DAY && left > (RESPONSE_REMINDER_DAYS.last + 1) * DAY ? [{ e, mark: "game_reminder_sent_at" }] : [];
+  });
+  if (!due.length) return 0;
+  const ctx = await loadEventContext(env.DB, due.map((d) => d.e));
+  let sent = 0;
+  for (const { e, mark } of due) {
+    const teams = eventTeams(e, ctx).map((tm) => ({ id: tm.id, name: tm.name }));
+    const waiting = (ctx.participants.get(e.id) ?? []).filter(waitsForResponse).map((p) => p.person.id);
+    if (waiting.length) {
+      sent += await notifyPersons(
+        env,
+        waiting,
+        "reminders",
+        (who) => {
+          const label = eventTitle(e, teams);
+          const when = `${shortDate(e.starts_at)}, ${shortTime(e.starts_at)}`;
+          const ask = pleaseRespond(who, ctx.families.has(e.id));
+          return { title: t`Please let us know`, body: t`${label} on ${when}. ${ask}`, url: `/termine/${e.id}`, tag: `remind-${e.id}` };
+        },
+        { teamIds: teams.map((tm) => tm.id) },
+      );
+    }
+    await run(env.DB, `UPDATE events SET ${mark} = ? WHERE id = ?`, utcIso(now), e.id);
   }
   return sent;
 }

@@ -21,7 +21,7 @@ import { Button, CoachMark, confirmDialog, ErrorBox, Field, Notice, Segmented, S
 import { useVenue } from "../club";
 import { LocationButton, LocationSheet } from "../location";
 import { PlaceField, placeOf, type PlaceValue, samePlace } from "../place-field";
-import { type AttendanceModes, AttendanceModeChoice, AttendanceModeNotice, FamilyCard, FamilyOverviewCard, OptionalYesCard } from "../special-attendance";
+import { type AttendanceModes, AttendanceModeChoice, AttendanceModeNotice, FamilyCard, FamilyOverviewCard, OptionalYesCard, WaitingCard } from "../special-attendance";
 import { EventTeamsField, useEventTeams } from "../event-teams";
 
 const kindLabel = (kind: EventDetail["kind"]) => ({ training: t`Training`, game: t`Game`, special: t`Event` })[kind];
@@ -111,7 +111,7 @@ export function EventPage({ id }: { id: string }) {
         {single && !single.helpRequest ? (
           <>
             <div class="row-gap">
-              <StatusPill status={single.status} late={single.isLate} nominated={single.nominated} game={event.kind === "game"} optional={single.optional} />
+              <StatusPill status={single.status} late={single.isLate} nominated={single.nominated} game={event.kind === "game"} optional={single.optional && !event.optionalAttendance} />
               <SquadPill allPlayers={!!event.game?.allPlayers} published={!!event.game?.squadPublished} participant={single.participant} nominated={single.nominated} status={single.status} />
               <AttendanceBadge mark={single.attendance} />
               {single.respondedAt && respondedByText(single, me.person.id) ? (
@@ -580,14 +580,16 @@ function CoachView({ event, onChanged }: { event: EventDetail; onChanged: () => 
   const coming = yes.length;
   const absent = missing.length;
   const open = parts.filter((p) => p.status === "open" && !p.unexcused && !p.optional);
+  // Special event with "response required": who said no and who has not answered (neither counts as missing)
+  const asked = event.optionalAttendance;
+  const declined = parts.filter((p) => p.status === "no");
+  const waiting = parts.filter((p) => p.status === "open");
   // Optional training: who could join but has not accepted (not missing, no reminder)
   const optionalOut = parts.filter((p) => p.optional && (p.status === "open" || p.status === "no"));
   const grouped = event.teams.length > 1;
   const canRemind = !event.isPast && !event.cancelled;
   // After the start: attendance instead of responses
   const recording = event.isPast && !event.cancelled && parts.length > 0;
-  // Special events where nobody is reminded: without attendance, optional attendance, registration per family
-  const noRemind = event.noAttendance || event.optionalAttendance || event.familyAttendance;
   const deadline = deadlineText(event);
   const hours = event.deadlineHours;
 
@@ -611,7 +613,7 @@ function CoachView({ event, onChanged }: { event: EventDetail; onChanged: () => 
     `${p.name}${grouped ? ` (${(p.teamIds.length ? p.teamIds : [p.teamId]).map(teamName).join(" · ")})` : ""}${p.isHelper ? ` · ${t`Stand-in`}` : ""}`;
 
   const sheet = person ? <ParticipantSheet event={event} p={person} onClose={() => setPerson(null)} onDone={refresh} /> : null;
-  const families = event.familyAttendance && event.families ? <FamilyOverviewCard families={event.families} /> : null;
+  const families = event.familyAttendance && event.families ? <FamilyOverviewCard families={event.families} onRemind={canRemind ? () => remind() : undefined} /> : null;
   if (recording) {
     return (
       <>
@@ -628,18 +630,19 @@ function CoachView({ event, onChanged }: { event: EventDetail; onChanged: () => 
   }
   return (
     <>
-      <div class={`stat-tiles ${open.length && !noRemind ? "three" : "two"}`} role="group" aria-label={t`Overview`}>
+      <div class={`stat-tiles ${open.length || asked ? "three" : "two"}`} role="group" aria-label={t`Overview`}>
         <Tile kind="yellow" n={yes.length} label={plural(coming, { one: "is in", other: "are in" })} />
-        {event.optionalAttendance ? (
-          // Whoever did not say yes is not expected (no list of names, often hundreds at club events)
-          <Tile n={parts.filter((p) => p.status === "no" || p.status === "open").length} label={t`not said yes`} />
+        {asked ? (
+          <Tile n={declined.length} label={t`not coming`} />
         ) : (
           <Tile n={missing.length} label={plural(absent, { one: "is missing", other: "are missing" })} />
         )}
-        {open.length && !noRemind ? <Tile kind="dark" n={open.length} label={t`open`} /> : null}
+        {open.length || asked ? <Tile kind="dark" n={asked ? waiting.length : open.length} label={t`open`} /> : null}
       </div>
 
-      {missing.length && !event.optionalAttendance ? (
+      {asked && waiting.length && canRemind ? <WaitingCard names={waiting.map(nameFor)} onRemind={() => remind()} onSelect={(i) => setPerson(waiting[i]!)} /> : null}
+
+      {missing.length && !asked ? (
         <section class="card card-body" aria-label={t({ message: "Missing", context: "responses" })}>
           <h2 class="section-title" style={{ margin: 0 }}>
             <Trans context="responses">Missing</Trans> · {missing.length}
@@ -661,7 +664,7 @@ function CoachView({ event, onChanged }: { event: EventDetail; onChanged: () => 
         </section>
       ) : null}
 
-      {open.length && !noRemind ? (
+      {open.length ? (
         <section class="card dark card-body" aria-label={t`No response`}>
           <div class="row-gap" style={{ justifyContent: "space-between" }}>
             <h2 class="section-title" style={{ margin: 0, color: "var(--yellow)" }}>
@@ -707,14 +710,14 @@ function CoachView({ event, onChanged }: { event: EventDetail; onChanged: () => 
             })}
           </div>
         ) : (
-          <p class="small muted">{event.optionalAttendance ? t`Nobody has said yes yet.` : t`Nobody at the moment.`}</p>
+          <p class="small muted">{asked ? t`Nobody has said yes yet.` : t`Nobody at the moment.`}</p>
         )}
         {event.game?.allPlayers ? (
           <p class="small muted">
             <Trans>Dark: nominated. The others take part but do not play.</Trans>
           </p>
         ) : null}
-        {noRemind || event.isPast ? null : (
+        {asked || event.isPast ? null : (
           <p class="small muted">
             <Trans>Decline deadline: {hours} hours before the start ({deadline}).</Trans>
             {event.ruleId == null && event.kind === "training" ? ` ${t`One-off event.`}` : ""}
@@ -722,7 +725,22 @@ function CoachView({ event, onChanged }: { event: EventDetail; onChanged: () => 
         )}
       </section>
 
-      {optionalOut.length && !event.optionalAttendance ? (
+      {asked && declined.length ? (
+        <section class="card card-body" aria-label={t`Declined`}>
+          <h2 class="section-title" style={{ margin: 0 }}>
+            <Trans>Declined</Trans> · {declined.length}
+          </h2>
+          <div class="chips">
+            {declined.map((p) => (
+              <button type="button" class="chip" onClick={() => setPerson(p)}>
+                {nameFor(p)}
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {optionalOut.length && !asked ? (
         <section class="card card-body" aria-label={t`Optional, not said yes`}>
           <h2 class="section-title" style={{ margin: 0 }}>
             <Trans>Optional, not said yes</Trans> · {optionalOut.length}
@@ -847,7 +865,7 @@ function AttendanceList({ event, onChanged, onPerson }: { event: EventDetail; on
             {grouped ? ` (${(p.teamIds.length ? p.teamIds : [p.teamId]).map(teamName).join(" · ")})` : ""}
             {p.isHelper ? ` · ${t`Stand-in`}` : ""}
           </button>
-          <StatusPill status={p.status} late={p.isLate} optional={p.optional} />
+          <StatusPill status={p.status} late={p.isLate} optional={p.optional && !event.optionalAttendance} />
         </div>
         {p.reason ? <div class="small muted">{quoted(p.reason)}</div> : null}
         {event.attendanceEditable ? (
@@ -1260,7 +1278,16 @@ function CoachResponse({ event, p, onDone }: { event: EventDetail; p: Participan
             <Trans>Accept</Trans>
           </Button>
         ) : null}
-        <Button icon="x" onClick={() => setDeclining(true)}>
+        <Button
+          icon="x"
+          onClick={async () => {
+            // "Response required": a no needs no reason
+            if (!event.optionalAttendance) return setDeclining(true);
+            await sendResponse(event, p.person.id, "no");
+            toast(t`Decline entered for ${name}.`);
+            onDone();
+          }}
+        >
           <Trans>Decline this event</Trans>
         </Button>
       </div>
@@ -1342,7 +1369,7 @@ function ParticipantSheet({ event, p, onClose, onDone }: { event: EventDetail; p
   return (
     <Sheet open onClose={onClose} title={personName(p.person)}>
       <div class="row-gap">
-        <StatusPill status={p.status} late={p.isLate} optional={p.optional} />
+        <StatusPill status={p.status} late={p.isLate} optional={p.optional && !event.optionalAttendance} />
         {p.isHelper ? <span class="badge muted">{t`Stand-in`}</span> : null}
         <AttendanceBadge mark={p.attendance} />
       </div>

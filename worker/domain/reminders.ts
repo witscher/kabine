@@ -1,7 +1,8 @@
 // When the reminders before an event go out, and which go again after the event moved.
+import { RESPONSE_REMINDER_DAYS } from "../../shared/attendance";
 import { stmt } from "../lib/db";
 import { localToInstant } from "../lib/time";
-import { deadlineInstant, type EventRow, type TeamInfo } from "./events";
+import { asksForResponse, deadlineInstant, type EventRow, type TeamInfo } from "./events";
 
 /** Reminder to everyone without a response: this long before the decline deadline. */
 export const REMIND_BEFORE_DEADLINE_MS = 24 * 3_600_000;
@@ -24,10 +25,13 @@ export function afterMoveStatements(db: D1Database, e: EventRow, teams: TeamInfo
       stmt(db, "UPDATE events SET attendance_recorded_at = NULL WHERE id = ?", e.id),
     );
   }
-  if (e.reminder_sent_at && Date.parse(e.reminder_sent_at) < deadlineInstant(e, teams) - REMIND_BEFORE_DEADLINE_MS) {
+  const asked = asksForResponse(e);
+  const last = asked ? start - RESPONSE_REMINDER_DAYS.last * 86_400_000 : deadlineInstant(e, teams) - REMIND_BEFORE_DEADLINE_MS;
+  const first = start - (asked ? RESPONSE_REMINDER_DAYS.first : GAME_REMINDER_DAYS) * 86_400_000;
+  if (e.reminder_sent_at && Date.parse(e.reminder_sent_at) < last) {
     out.push(stmt(db, "UPDATE events SET reminder_sent_at = NULL WHERE id = ?", e.id));
   }
-  if (e.game_reminder_sent_at && Date.parse(e.game_reminder_sent_at) < start - GAME_REMINDER_DAYS * 86_400_000) {
+  if (e.game_reminder_sent_at && Date.parse(e.game_reminder_sent_at) < first) {
     out.push(stmt(db, "UPDATE events SET game_reminder_sent_at = NULL WHERE id = ?", e.id));
   }
   return out;

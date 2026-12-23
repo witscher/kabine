@@ -3596,6 +3596,18 @@ button.chip {
   flex-shrink: 0;
   accent-color: var(--black);
 }
+/* Who has not answered yet (src/special-attendance.tsx) */
+.waiting-head {
+  justify-content: space-between;
+}
+.waiting-head .section-title {
+  margin: 0;
+  color: var(--yellow);
+}
+.card.dark .chip:not(.selected) {
+  background: transparent;
+  color: #fff;
+}
 /* A box that belongs to the answer above it */
 .choice-sub {
   padding-top: 0;

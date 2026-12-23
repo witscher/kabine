@@ -927,10 +927,6 @@ msgstr "The school holidays of the club's region replace all previous holiday pe
 msgid "The link signs out the previous devices, for example after losing a device."
 msgstr "The link signs out the previous devices, for example after losing a device."
 
-#: src/special-attendance.tsx
-msgid "Only whoever wants to come says yes"
-msgstr "Only whoever wants to come says yes"
-
 #. Sheet of the order export: one row per person or family
 #: modules/polls/app/pages.tsx
 #: modules/polls/app/pages.tsx
@@ -999,6 +995,7 @@ msgstr "Inactive players cannot be requested."
 
 #: modules/duties/app/stats.tsx
 #: src/pages/event.tsx
+#: src/special-attendance.tsx
 msgid "Remind"
 msgstr "Remind"
 
@@ -1526,6 +1523,11 @@ msgstr "There is no team for the new age class. Please assign or leave without a
 #: modules/polls/app/pages.tsx
 msgid "Nothing ordered ({nothingCount})"
 msgstr "Nothing ordered ({nothingCount})"
+
+#: worker/cron.ts
+#: worker/routes/events.ts
+msgid "{label} on {when}. {ask}"
+msgstr "{label} on {when}. {ask}"
 
 #: modules/duties/worker/notify.ts
 msgid "There are still free places at {game}: {open}."
@@ -3050,6 +3052,7 @@ msgid "More events"
 msgstr "More events"
 
 #: src/pages/event.tsx
+#: src/special-attendance.tsx
 msgid "Remind all"
 msgstr "Remind all"
 
@@ -3154,10 +3157,6 @@ msgstr "Only nominated players can respond."
 #: modules/gameday/app/pages.tsx
 msgid "Fan"
 msgstr "Fan"
-
-#: src/special-attendance.tsx
-msgid "Nobody is expected or reminded"
-msgstr "Nobody is expected or reminded"
 
 #: src/duty-blocks.tsx
 msgid "Parents do the duty themselves, players of children's teams are signed up by their parents. In teams without parents the players take the parents' place. With certain teams people find the duty in the Helpers tab under “Help out”. When teams take turns, the team is next whose last duty was longest ago; its chat is told a week before. Coaches and admins can change the team for a single game."
@@ -3373,6 +3372,10 @@ msgstr "Your order"
 #: src/export.tsx
 msgid "The file contains personal data of people, including minors. It is only for the club's data backup and must not be passed on. Delete it from your computer after 30 days at the latest. The club's backup belongs encrypted in the storage intended for it. If a storage location, for example your computer, has become accessible to unauthorised persons through a virus or similar, inform the board immediately."
 msgstr "The file contains personal data of people, including minors. It is only for the club's data backup and must not be passed on. Delete it from your computer after 30 days at the latest. The club's backup belongs encrypted in the storage intended for it. If a storage location, for example your computer, has become accessible to unauthorised persons through a virus or similar, inform the board immediately."
+
+#: src/special-attendance.tsx
+msgid "Response required (RSVP)"
+msgstr "Response required (RSVP)"
 
 #: src/pages/stats.tsx
 msgid "{late} at short notice"
@@ -4422,6 +4425,10 @@ msgstr "Groups only have chat and special events."
 #: modules/duties/app/helpers.tsx
 msgid "Withdrawn."
 msgstr "Withdrawn."
+
+#: src/special-attendance.tsx
+msgid "Everyone says yes or no. Whoever has not answered is reminded."
+msgstr "Everyone says yes or no. Whoever has not answered is reminded."
 
 #: src/duty-manage.tsx
 #: src/pages/special.tsx
@@ -7449,6 +7456,10 @@ msgstr "Subscribe to your events in the calendar app of your phone."
 msgid "<0>Set up a passkey.</0> It is the safest way to sign in: Face ID, fingerprint or screen lock, without a password and without a code by e-mail."
 msgstr "<0>Set up a passkey.</0> It is the safest way to sign in: Face ID, fingerprint or screen lock, without a password and without a code by e-mail."
 
+#: src/special-attendance.tsx
+msgid "Reminders also go out by themselves, {first} and {last} days before the event."
+msgstr "Reminders also go out by themselves, {first} and {last} days before the event."
+
 #: modules/polls/app/shrink.ts
 #: modules/polls/worker/routes.ts
 #: modules/polls/worker/routes.ts
@@ -8286,6 +8297,7 @@ msgstr "{name} is there after all"
 
 #: src/respond.tsx
 #: src/respond.tsx
+#: src/respond.tsx
 msgid "Decline"
 msgstr "Decline"
 
@@ -8866,6 +8878,7 @@ msgstr "Meeting point & info"
 msgid "absent"
 msgstr "absent"
 
+#: src/pages/event.tsx
 #: src/special-attendance.tsx
 msgid "not coming"
 msgstr "not coming"
@@ -9117,10 +9130,6 @@ msgstr "This training time does not exist."
 msgid "The code is wrong or has expired. Please request a new one."
 msgstr "The code is wrong or has expired. Please request a new one."
 
-#: src/pages/event.tsx
-msgid "not said yes"
-msgstr "not said yes"
-
 #: modules/polls/app/pages.tsx
 msgid "QR code with recipient, IBAN, amount and reference"
 msgstr "QR code with recipient, IBAN, amount and reference"
@@ -9332,6 +9341,10 @@ msgstr "My statistics"
 #: worker/routes/squad.ts
 msgid "The game is not taking place."
 msgstr "The game is not taking place."
+
+#: src/special-attendance.tsx
+msgid "Response required: please say yes or no."
+msgstr "Response required: please say yes or no."
 
 #: src/pages/stats.tsx
 msgid "No games yet"
@@ -10333,10 +10346,6 @@ msgstr "Delete duty plan {templateName}?"
 msgid "Time zone"
 msgstr "Time zone"
 
-#: worker/routes/events.ts
-msgid "{form, select, you {If you want to join, please say yes.} one {If {names} wants to join, please say yes.} youAnd {If {names} want to join, please say yes.} other {If {names} want to join, please say yes.}}"
-msgstr "{form, select, you {If you want to join, please say yes.} one {If {names} wants to join, please say yes.} youAnd {If {names} want to join, please say yes.} other {If {names} want to join, please say yes.}}"
-
 #: src/pages/group.tsx
 msgid "{name} will then no longer be a lead in the group {teamName}. The person is kept."
 msgstr "{name} will then no longer be a lead in the group {teamName}. The person is kept."
@@ -10421,10 +10430,6 @@ msgstr "All"
 #: src/restore.tsx
 msgid "Team chats: {name}"
 msgstr "Team chats: {name}"
-
-#: src/special-attendance.tsx
-msgid "Optional attendance: whoever wants to join, please say yes."
-msgstr "Optional attendance: whoever wants to join, please say yes."
 
 #: src/pages/home.tsx
 msgid "Details and reminders"
@@ -11123,6 +11128,7 @@ msgid "Not taking place: {title}"
 msgstr "Not taking place: {title}"
 
 #: src/respond.tsx
+#: src/respond.tsx
 msgid "Declined."
 msgstr "Declined."
 
@@ -11589,10 +11595,6 @@ msgstr "Syncing only happens at the press of a button, on a coach's or admin's d
 #: src/pages/group.tsx
 msgid "Delete group {teamName}?"
 msgstr "Delete group {teamName}?"
-
-#: worker/routes/events.ts
-msgid "Only one is possible: without attendance, optional attendance or registration per family."
-msgstr "Only one is possible: without attendance, optional attendance or registration per family."
 
 #: src/place-field.tsx
 msgid "e.g. barbecue area at the lake"
@@ -12291,6 +12293,8 @@ msgstr "Coach unavailable"
 #: src/pages/event.tsx
 #: src/pages/event.tsx
 #: src/pages/stats.tsx
+#: src/special-attendance.tsx
+#: src/special-attendance.tsx
 msgid "No response"
 msgstr "No response"
 
@@ -13777,6 +13781,10 @@ msgstr "Last message {when}"
 msgid "Sign up: {link}"
 msgstr "Sign up: {link}"
 
+#: worker/domain/notify.ts
+msgid "{form, select, you {Please say yes or no.} one {Please say yes or no for {names}.} youAnd {Please say yes or no for each of you.} other {Please say yes or no for {names}.}}"
+msgstr "{form, select, you {Please say yes or no.} one {Please say yes or no for {names}.} youAnd {Please say yes or no for each of you.} other {Please say yes or no for {names}.}}"
+
 #: modules/polls/app/pages.tsx
 msgid "{count, plural, one {# piece} other {# pieces}}"
 msgstr "{count, plural, one {# piece} other {# pieces}}"
@@ -13937,6 +13945,7 @@ msgstr "Cancel or move training, or pause it during the holidays."
 msgid "Laughing"
 msgstr "Laughing"
 
+#: src/pages/event.tsx
 #: src/pages/event.tsx
 msgid "Decline entered for {name}."
 msgstr "Decline entered for {name}."
@@ -15181,7 +15190,7 @@ msgctxt "feedback"
 msgid "Send"
 msgstr "Send"
 
-#: worker/routes/events.ts
+#: worker/domain/notify.ts
 msgid "Please register how many of your family are coming."
 msgstr "Please register how many of your family are coming."
 
@@ -16647,6 +16656,10 @@ msgstr "Profile picture and permissions"
 msgid "Remove {label} {at}"
 msgstr "Remove {label} {at}"
 
+#: worker/routes/events.ts
+msgid "Only one is possible: no answer needed, response required or registration per family."
+msgstr "Only one is possible: no answer needed, response required or registration per family."
+
 #: src/pages/plans.tsx
 msgctxt "training"
 msgid "optional"
@@ -17132,6 +17145,7 @@ msgstr "Registered · {persons}"
 msgid "{days, plural, one {Schedule of {team} not synced for # day} other {Schedule of {team} not synced for # days}}"
 msgstr "{days, plural, one {Schedule of {team} not synced for # day} other {Schedule of {team} not synced for # days}}"
 
+#: worker/cron.ts
 #: worker/routes/events.ts
 msgid "Please let us know"
 msgstr "Please let us know"
@@ -17292,6 +17306,8 @@ msgid "For your family"
 msgstr "For your family"
 
 #: src/game-ball.tsx
+#: src/pages/event.tsx
+#: src/pages/event.tsx
 #: src/pages/event.tsx
 #: src/pages/event.tsx
 #: src/pages/squad.tsx

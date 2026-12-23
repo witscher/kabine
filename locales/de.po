@@ -1034,11 +1034,6 @@ msgid "The link signs out the previous devices, for example after losing a devic
 msgstr "Der Link meldet die bisherigen Geräte ab, zum Beispiel nach einem Geräteverlust."
 
 # ai
-#: src/special-attendance.tsx
-msgid "Only whoever wants to come says yes"
-msgstr "Nur wer mag, sagt zu"
-
-# ai
 #. Sheet of the order export: one row per person or family
 #: modules/polls/app/pages.tsx
 #: modules/polls/app/pages.tsx
@@ -1111,6 +1106,7 @@ msgstr "Inaktive Spieler können nicht angefragt werden."
 
 #: modules/duties/app/stats.tsx
 #: src/pages/event.tsx
+#: src/special-attendance.tsx
 msgid "Remind"
 msgstr "Erinnern"
 
@@ -1697,6 +1693,12 @@ msgstr "Für die neue Altersklasse gibt es keine Mannschaft. Bitte zuordnen oder
 #: modules/polls/app/pages.tsx
 msgid "Nothing ordered ({nothingCount})"
 msgstr "Nichts bestellt ({nothingCount})"
+
+# ai
+#: worker/cron.ts
+#: worker/routes/events.ts
+msgid "{label} on {when}. {ask}"
+msgstr "{label} am {when}. {ask}"
 
 #: modules/duties/worker/notify.ts
 msgid "There are still free places at {game}: {open}."
@@ -3394,6 +3396,7 @@ msgstr "Mehr Termine"
 
 # ai
 #: src/pages/event.tsx
+#: src/special-attendance.tsx
 msgid "Remind all"
 msgstr "Alle erinnern"
 
@@ -3510,11 +3513,6 @@ msgstr "Rückmeldungen sind nur für nominierte Spieler möglich."
 #: modules/gameday/app/pages.tsx
 msgid "Fan"
 msgstr "Fan"
-
-# ai
-#: src/special-attendance.tsx
-msgid "Nobody is expected or reminded"
-msgstr "Niemand wird erwartet oder erinnert"
 
 # ai
 #: src/duty-blocks.tsx
@@ -3762,6 +3760,11 @@ msgstr "Deine Bestellung"
 #: src/export.tsx
 msgid "The file contains personal data of people, including minors. It is only for the club's data backup and must not be passed on. Delete it from your computer after 30 days at the latest. The club's backup belongs encrypted in the storage intended for it. If a storage location, for example your computer, has become accessible to unauthorised persons through a virus or similar, inform the board immediately."
 msgstr "Die Datei enthält persönliche Daten von Personen, auch von Minderjährigen. Sie dient nur der Datensicherung des Vereins und darf nicht weitergegeben werden. Lösche sie nach spätestens 30 Tagen von deinem Rechner. Die Sicherung des Vereins gehört verschlüsselt in den dafür vorgesehenen Speicher. Ist ein Speicherort, zum Beispiel dein Rechner, durch einen Virus oder Ähnliches für Unbefugte zugänglich geworden, informiere unverzüglich die Vorstandschaft."
+
+# ai
+#: src/special-attendance.tsx
+msgid "Response required (RSVP)"
+msgstr "Rückmeldung erforderlich"
 
 # ai
 #: src/pages/stats.tsx
@@ -4942,6 +4945,11 @@ msgstr "Gruppen haben nur Chat und Sondertermine."
 #: modules/duties/app/helpers.tsx
 msgid "Withdrawn."
 msgstr "Ausgetragen."
+
+# ai
+#: src/special-attendance.tsx
+msgid "Everyone says yes or no. Whoever has not answered is reminded."
+msgstr "Alle sagen zu oder ab. Wer nicht antwortet, wird erinnert."
 
 # ai
 #: src/duty-manage.tsx
@@ -8355,6 +8363,11 @@ msgid "<0>Set up a passkey.</0> It is the safest way to sign in: Face ID, finger
 msgstr "<0>Richte einen Passkey ein.</0> Er ist die sicherste Anmeldung: Face ID, Fingerabdruck oder Gerätesperre, ohne Passwort und ohne Code per E-Mail."
 
 # ai
+#: src/special-attendance.tsx
+msgid "Reminders also go out by themselves, {first} and {last} days before the event."
+msgstr "Erinnerungen gehen auch automatisch raus, {first} und {last} Tage vor dem Termin."
+
+# ai
 #: modules/polls/app/shrink.ts
 #: modules/polls/worker/routes.ts
 #: modules/polls/worker/routes.ts
@@ -9296,6 +9309,7 @@ msgstr "{name} ist doch da"
 
 #: src/respond.tsx
 #: src/respond.tsx
+#: src/respond.tsx
 msgid "Decline"
 msgstr "Absagen"
 
@@ -9954,6 +9968,7 @@ msgid "absent"
 msgstr "abwesend"
 
 # ai
+#: src/pages/event.tsx
 #: src/special-attendance.tsx
 msgid "not coming"
 msgstr "kommen nicht"
@@ -10230,11 +10245,6 @@ msgid "The code is wrong or has expired. Please request a new one."
 msgstr "Der Code stimmt nicht oder ist abgelaufen. Bitte fordere einen neuen an."
 
 # ai
-#: src/pages/event.tsx
-msgid "not said yes"
-msgstr "ohne Zusage"
-
-# ai
 #: modules/polls/app/pages.tsx
 msgid "QR code with recipient, IBAN, amount and reference"
 msgstr "GiroCode mit Empfänger, IBAN, Betrag und Verwendungszweck"
@@ -10474,6 +10484,11 @@ msgstr "Meine Statistik"
 #: worker/routes/squad.ts
 msgid "The game is not taking place."
 msgstr "Das Spiel findet nicht statt."
+
+# ai
+#: src/special-attendance.tsx
+msgid "Response required: please say yes or no."
+msgstr "Rückmeldung erforderlich: Bitte sag zu oder ab."
 
 # ai
 #: src/pages/stats.tsx
@@ -11577,11 +11592,6 @@ msgstr "Dienstplan {templateName} löschen?"
 msgid "Time zone"
 msgstr "Zeitzone"
 
-# ai
-#: worker/routes/events.ts
-msgid "{form, select, you {If you want to join, please say yes.} one {If {names} wants to join, please say yes.} youAnd {If {names} want to join, please say yes.} other {If {names} want to join, please say yes.}}"
-msgstr "{form, select, you {Wenn du mitmachen möchtest, sag bitte zu.} one {Wenn {names} mitmachen möchte, sag bitte zu.} youAnd {Wenn {names} mitmachen möchtet, sagt bitte zu.} other {Wenn {names} mitmachen möchten, sag bitte zu.}}"
-
 #: src/pages/group.tsx
 msgid "{name} will then no longer be a lead in the group {teamName}. The person is kept."
 msgstr "{name} ist danach nicht mehr Verantwortlich in der Gruppe {teamName}. Die Person bleibt erhalten."
@@ -11678,11 +11688,6 @@ msgstr "Alle"
 #: src/restore.tsx
 msgid "Team chats: {name}"
 msgstr "Mannschafts-Chats: {name}"
-
-# ai
-#: src/special-attendance.tsx
-msgid "Optional attendance: whoever wants to join, please say yes."
-msgstr "Freiwillige Teilnahme: Wer mitmachen möchte, sagt bitte zu."
 
 #: src/pages/home.tsx
 msgid "Details and reminders"
@@ -12456,6 +12461,7 @@ msgid "Not taking place: {title}"
 msgstr "Findet nicht statt: {title}"
 
 #: src/respond.tsx
+#: src/respond.tsx
 msgid "Declined."
 msgstr "Abgesagt."
 
@@ -12983,11 +12989,6 @@ msgstr "Abgeglichen wird nur auf Knopfdruck, auf dem Gerät eines Trainers oder 
 #: src/pages/group.tsx
 msgid "Delete group {teamName}?"
 msgstr "Gruppe {teamName} löschen?"
-
-# ai
-#: worker/routes/events.ts
-msgid "Only one is possible: without attendance, optional attendance or registration per family."
-msgstr "Es geht nur eins: ohne Anwesenheit, freiwillige Teilnahme oder Anmeldung je Familie."
 
 # ai
 #: src/place-field.tsx
@@ -13784,6 +13785,8 @@ msgstr "Trainer verhindert"
 #: src/pages/event.tsx
 #: src/pages/event.tsx
 #: src/pages/stats.tsx
+#: src/special-attendance.tsx
+#: src/special-attendance.tsx
 msgid "No response"
 msgstr "Keine Rückmeldung"
 
@@ -15437,6 +15440,11 @@ msgid "Sign up: {link}"
 msgstr "Eintragen: {link}"
 
 # ai
+#: worker/domain/notify.ts
+msgid "{form, select, you {Please say yes or no.} one {Please say yes or no for {names}.} youAnd {Please say yes or no for each of you.} other {Please say yes or no for {names}.}}"
+msgstr "{form, select, you {Bitte sag zu oder ab.} one {Bitte sag für {names} zu oder ab.} youAnd {Bitte sag für jeden von euch zu oder ab.} other {Bitte sag für {names} zu oder ab.}}"
+
+# ai
 #: modules/polls/app/pages.tsx
 msgid "{count, plural, one {# piece} other {# pieces}}"
 msgstr "{count, plural, one {# Stück} other {# Stück}}"
@@ -15613,6 +15621,7 @@ msgstr "Training absagen, verschieben oder in den Ferien aussetzen."
 msgid "Laughing"
 msgstr "Lachen"
 
+#: src/pages/event.tsx
 #: src/pages/event.tsx
 msgid "Decline entered for {name}."
 msgstr "Absage für {name} eingetragen."
@@ -16992,7 +17001,7 @@ msgid "Send"
 msgstr "Absenden"
 
 # ai
-#: worker/routes/events.ts
+#: worker/domain/notify.ts
 msgid "Please register how many of your family are coming."
 msgstr "Gebt bitte an, wie viele aus eurer Familie kommen."
 
@@ -18634,6 +18643,11 @@ msgid "Remove {label} {at}"
 msgstr "{label} {at} entfernen"
 
 # ai
+#: worker/routes/events.ts
+msgid "Only one is possible: no answer needed, response required or registration per family."
+msgstr "Es geht nur eins: keine Antwort nötig, Rückmeldung erforderlich oder Anmeldung je Familie."
+
+# ai
 #: src/pages/plans.tsx
 msgctxt "training"
 msgid "optional"
@@ -19176,6 +19190,7 @@ msgstr "Angemeldet · {persons}"
 msgid "{days, plural, one {Schedule of {team} not synced for # day} other {Schedule of {team} not synced for # days}}"
 msgstr "{days, plural, one {Spielplan der {team} seit # Tag nicht abgeglichen} other {Spielplan der {team} seit # Tagen nicht abgeglichen}}"
 
+#: worker/cron.ts
 #: worker/routes/events.ts
 msgid "Please let us know"
 msgstr "Bitte gib Bescheid"
@@ -19359,6 +19374,8 @@ msgid "For your family"
 msgstr "Für deine Familie"
 
 #: src/game-ball.tsx
+#: src/pages/event.tsx
+#: src/pages/event.tsx
 #: src/pages/event.tsx
 #: src/pages/event.tsx
 #: src/pages/squad.tsx

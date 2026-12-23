@@ -129,8 +129,10 @@ export function ResponseButtons(props: { event: EventSummary; p: MyParticipation
   const hint = !p.canAccept && !p.canDecline ? p.blockedReason : null;
   if (hint) return <p class="small muted">{hint}</p>;
   const size = props.compact ? "sm" : "md";
+  // Special event with "response required": yes or no with one tap, no reason
+  const asked = event.optionalAttendance;
   // Optional training: joining is voluntary, withdrawing needs no reason
-  if (p.optional) {
+  if (p.optional && !asked) {
     return (
       <div class="stack-sm">
         <div class="btn-row">
@@ -161,12 +163,9 @@ export function ResponseButtons(props: { event: EventSummary; p: MyParticipation
             </Button>
           )}
         </div>
-        {/* Special event with optional attendance: the notice is at the top of the event already */}
-        {event.kind === "training" ? (
-          <p class="small muted">
-            <Trans>Optional training: accept if you want to join. Nobody counts as missing.</Trans>
-          </p>
-        ) : null}
+        <p class="small muted">
+          <Trans>Optional training: accept if you want to join. Nobody counts as missing.</Trans>
+        </p>
       </div>
     );
   }
@@ -191,9 +190,24 @@ export function ResponseButtons(props: { event: EventSummary; p: MyParticipation
             {acceptLabel}
           </Button>
         ) : null}
-        <Button variant={status === "no" ? "secondary" : "danger"} size={size} disabled={!p.canDecline} onClick={() => props.onDecline(p)}>
-          {status === "no" ? t`Change reason` : t`Decline`}
-        </Button>
+        {asked ? (
+          status !== "no" ? (
+            <Button
+              size={size}
+              disabled={!p.canDecline}
+              onClick={async () => {
+                await sendResponse(event, p.person.id, "no");
+                toast(t`Declined.`);
+              }}
+            >
+              {t`Decline`}
+            </Button>
+          ) : null
+        ) : (
+          <Button variant={status === "no" ? "secondary" : "danger"} size={size} disabled={!p.canDecline} onClick={() => props.onDecline(p)}>
+            {status === "no" ? t`Change reason` : t`Decline`}
+          </Button>
+        )}
       </div>
       {restricted ? (
         <p class="small muted">{!p.canDecline ? <Trans>Your parents take care of declining.</Trans> : <Trans>Your parents take care of withdrawing declines.</Trans>}</p>
@@ -280,7 +294,7 @@ export function PersonResponseRow(props: { event: EventSummary; p: MyParticipati
       <div class="row-gap" style={{ justifyContent: "space-between" }}>
         <strong>{me?.person.id === p.person.id ? t`You` : personName(p.person)}</strong>
         <span class="row-gap" style={{ gap: "6px" }}>
-          <StatusPill status={p.status} late={p.isLate} nominated={p.nominated} game={event.kind === "game"} optional={p.optional} />
+          <StatusPill status={p.status} late={p.isLate} nominated={p.nominated} game={event.kind === "game"} optional={p.optional && !event.optionalAttendance} />
           <SquadPill allPlayers={!!event.game?.allPlayers} published={!!event.game?.squadPublished} participant={p.participant} nominated={p.nominated} status={p.status} />
         </span>
       </div>

@@ -35,8 +35,6 @@
   "Open event": "Zum Termin",
   "Everyone comes, whoever can't declines": "Alle kommen, wer nicht kann, sagt ab",
   "As for training": "Wie beim Training",
-  "Only whoever wants to come says yes": "Nur wer mag, sagt zu",
-  "Nobody is expected or reminded": "Niemand wird erwartet oder erinnert",
   "Families register together": "Familien melden sich gemeinsam an",
   "One registration per family with the number of people, for example for the summer party": "Eine Anmeldung je Familie mit Personenzahl, zum Beispiel fürs Sommerfest",
   "No answer needed": "Keine Antwort nötig",
@@ -51,5 +49,12 @@
   "A training takes place at one of the venues.": "Ein Training findet an einem der eingetragenen Orte statt.",
   "Another place (enter it)": "Anderer Ort (selbst eingeben)",
   "Name or address of the place": "Name oder Adresse des Ortes",
-  "e.g. barbecue area at the lake": "z. B. Grillplatz am See"
+  "e.g. barbecue area at the lake": "z. B. Grillplatz am See",
+  "Response required (RSVP)": "Rückmeldung erforderlich",
+  "Everyone says yes or no. Whoever has not answered is reminded.": "Alle sagen zu oder ab. Wer nicht antwortet, wird erinnert.",
+  "Response required: please say yes or no.": "Rückmeldung erforderlich: Bitte sag zu oder ab.",
+  "Reminders also go out by themselves, {first} and {last} days before the event.": "Erinnerungen gehen auch automatisch raus, {first} und {last} Tage vor dem Termin.",
+  "{label} on {when}. {ask}": "{label} am {when}. {ask}",
+  "Only one is possible: no answer needed, response required or registration per family.": "Es geht nur eins: keine Antwort nötig, Rückmeldung erforderlich oder Anmeldung je Familie.",
+  "{form, select, you {Please say yes or no.} one {Please say yes or no for {names}.} youAnd {Please say yes or no for each of you.} other {Please say yes or no for {names}.}}": "{form, select, you {Bitte sag zu oder ab.} one {Bitte sag für {names} zu oder ab.} youAnd {Bitte sag für jeden von euch zu oder ab.} other {Bitte sag für {names} zu oder ab.}}"
 }

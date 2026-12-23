@@ -1,9 +1,10 @@
 // How people respond to a special event (docs/dev/decisions.md, Special events: attendance modes): without attendance,
-// optional attendance or registration per family. The choice for the create and edit forms, the notice on the event page,
+// response required or registration per family. The choice for the create and edit forms, the notice on the event page,
 // the family registration and the overviews for coaches, admins and organisers.
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "preact/hooks";
+import { RESPONSE_REMINDER_DAYS } from "../shared/attendance";
 import type { EventDetail, EventSummary, FamilyOverview, MyFamily } from "../shared/types";
 import { api } from "./api";
 import { refreshBadge } from "./badge";
@@ -21,8 +22,8 @@ export const NO_MODE: AttendanceModes = { noAttendance: false, optionalAttendanc
 /**
  * How do those invited respond? One question with three answers, as rows for a `<ul class="list">`. Without any mode
  * everyone counts as coming until they decline; the server refuses two modes at once. Registration per family is a
- * box under "whoever wants to come says yes": nobody is expected there either. It always shows; ticking it takes that
- * answer, another answer unticks it.
+ * box under "response required": there too, whoever has not answered is reminded. It always shows; ticking it takes
+ * that answer, another answer unticks it.
  */
 export function AttendanceModeChoice({ value, onChange }: { value: AttendanceModes; onChange: (v: AttendanceModes) => void }) {
   const name = useUniqueId();
@@ -30,7 +31,7 @@ export function AttendanceModeChoice({ value, onChange }: { value: AttendanceMod
   const choose = (mode: keyof AttendanceModes | null) => onChange(mode ? { ...NO_MODE, [mode]: true } : NO_MODE);
   const answers: { mode: keyof AttendanceModes | null; label: string; sub: string }[] = [
     { mode: null, label: t`Everyone comes, whoever can't declines`, sub: t`As for training` },
-    { mode: "optionalAttendance", label: t`Only whoever wants to come says yes`, sub: t`Nobody is expected or reminded` },
+    { mode: "optionalAttendance", label: t`Response required (RSVP)`, sub: t`Everyone says yes or no. Whoever has not answered is reminded.` },
     { mode: "noAttendance", label: t`No answer needed`, sub: t`Whoever wants to just comes along` },
   ];
   return (
@@ -86,7 +87,7 @@ export function AttendanceModeNotice({ event }: { event: EventSummary }) {
   if (event.optionalAttendance) {
     return (
       <Notice icon="info">
-        <Trans>Optional attendance: whoever wants to join, please say yes.</Trans>
+        <Trans>Response required: please say yes or no.</Trans>
       </Notice>
     );
   }
@@ -192,8 +193,9 @@ export function FamilyCard({ event, family, onChanged }: { event: EventSummary; 
 }
 
 /** Registration per family: numbers and registered families for coaches, admins and organisers. */
-export function FamilyOverviewCard({ families }: { families: FamilyOverview }) {
+export function FamilyOverviewCard({ families, onRemind }: { families: FamilyOverview; onRemind?: () => Promise<void> }) {
   const registered = families.registered;
+  const waiting = families.waiting ?? [];
   return (
     <>
       <div class="stat-tiles" role="group" aria-label={t`Registrations`}>
@@ -220,6 +222,7 @@ export function FamilyOverviewCard({ families }: { families: FamilyOverview }) {
           </div>
         </div>
       </div>
+      {waiting.length && onRemind ? <WaitingCard names={waiting} onRemind={onRemind} /> : null}
       <section class="card card-body" aria-label={t`Registered families`}>
         <h2 class="section-title" style={{ margin: 0 }}>
           {plural(registered, { one: "Registered · # family", other: "Registered · # families" })}
@@ -245,7 +248,43 @@ export function FamilyOverviewCard({ families }: { families: FamilyOverview }) {
   );
 }
 
-/** Optional attendance: who said yes, for organisers without coach rights. */
+/**
+ * "Response required": who has not answered yet, for coaches and admins, with the button to remind them all. onSelect
+ * opens a person (families have none).
+ */
+export function WaitingCard({ names, onRemind, onSelect }: { names: string[]; onRemind: () => Promise<void>; onSelect?: (index: number) => void }) {
+  const { first, last } = RESPONSE_REMINDER_DAYS;
+  return (
+    <section class="card dark card-body" aria-label={t`No response`}>
+      <div class="row-gap waiting-head">
+        <h2 class="section-title">
+          <Trans>No response</Trans> · {names.length}
+        </h2>
+        <Button variant="coach" size="sm" onClick={onRemind}>
+          {names.length > 1 ? <Trans>Remind all</Trans> : <Trans>Remind</Trans>}
+        </Button>
+      </div>
+      <div class="chips">
+        {names.map((n, i) =>
+          onSelect ? (
+            <button type="button" class="chip" onClick={() => onSelect(i)}>
+              {n}
+            </button>
+          ) : (
+            <span class="chip">{n}</span>
+          ),
+        )}
+      </div>
+      <p class="small">
+        <Trans>
+          Reminders also go out by themselves, {first} and {last} days before the event.
+        </Trans>
+      </p>
+    </section>
+  );
+}
+
+/** Response required: who said yes, for organisers without coach rights. */
 export function OptionalYesCard({ event }: { event: EventDetail }) {
   const names = event.optionalYes ?? [];
   return (

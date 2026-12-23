@@ -2,7 +2,7 @@
 // filter (relevance, team) and returns only the next `limit` events. Only these are checked
 // and loaded with details, not all events of the season.
 // See docs/dev/design.md, Database read load.
-import { isRelevantEvent } from "../../shared/relevance";
+import { isOwnEvent, isRelevantEvent } from "../../shared/relevance";
 import type { EventKind, EventPage, EventShow, EventSummary, TrainingBreak } from "../../shared/types";
 import type { Actor } from "../auth/actor";
 import { all, list } from "../lib/db";
@@ -57,12 +57,6 @@ async function summarize(db: D1Database, actor: Actor, rows: EventRow[], now: nu
     summary: { ...toSummary(row, ctx, actor, now), myDuties: duties.get(row.id) ?? [], organizing: !!managers.get(row.id)?.has(actor.personId) },
   }));
   return { ctx, items };
-}
-
-/** Event for the large card ("Your next event"), as in the event overview. */
-function nextCardCandidate(s: EventSummary): boolean {
-  // Optional trainings only once accepted
-  return !s.cancelled && s.mine.some((m) => (m.participant && (!m.optional || m.status === "yes")) || m.helpRequest?.status === "open");
 }
 
 const day = (s: EventSummary) => s.startsAt.slice(0, 10);
@@ -173,14 +167,14 @@ export async function loadEventPage(
 
   // Large card: if the next own event lies beyond the page, it is added specifically (at most 70 days)
   let next: Item[] = [];
-  if (!opts.past && !page.some((i) => nextCardCandidate(i.summary))) {
+  if (!opts.past && !page.some((i) => isOwnEvent(i.summary))) {
     const known = new Set([...page, ...live].map((i) => i.row.id));
     const from = page.at(-1)?.summary.startsAt ?? nowL;
     const own = (await ownCandidates(db, actor, from, cap, filter)).filter((id) => !known.has(id));
     for (let i = 0; i < own.length && !next.length; i += 6) {
       const rows = (await Promise.all(own.slice(i, i + 6).map((id) => loadVisibleEvent(db, actor, id)))).filter((r): r is EventRow => !!r);
       const part = await summarize(db, actor, rows, now);
-      const hits = part.items.filter((x) => fits(x.summary) && nextCardCandidate(x.summary));
+      const hits = part.items.filter((x) => fits(x.summary) && isOwnEvent(x.summary));
       if (!hits.length) continue;
       ctx = ctx ? mergeContexts(ctx, part.ctx) : part.ctx;
       // Further own events on the same day (two games on a Sunday)

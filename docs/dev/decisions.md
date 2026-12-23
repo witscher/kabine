@@ -576,3 +576,14 @@ Special events and friendlies often take place somewhere that comes up once: a b
 - **A venue or text, never both** (`worker/domain/event-place.ts`). An app from before the update only knows venues: a venue it sends replaces the text, "no venue" keeps it.
 - **Not for trainings** (their venue comes from the plan, and the plan checks for clashes) and not for games from a schedule.
 - **No address and no map** for the text. Whoever needs directions enters a venue.
+
+## Special events: a response is required (December 2026)
+
+"Optional attendance" reminded nobody and knew no "no": coaches saw a few yeses and could not tell who was not coming from who had not read it. The maintainer wanted reliable numbers, so the mode became "Response required" (RSVP). Same column (`events.optional_attendance`), no migration; existing events follow the new rule.
+
+- **Open until answered.** Nobody counts as coming by default, nobody as missing: an invitation is no training. The attendance record and the statistics stay as before (only whoever was there).
+- **Yes or no with one tap, no reason.** A required reason would cost answers, and nobody has to justify skipping a party.
+- **Reminders 7 and 2 days before the event** (`sendResponseReminders`), not a day before the decline deadline as elsewhere: numbers are needed in time to shop and book. The invitation is a push itself, so a new event waits a day (last) or two (first). No date "answer by" for now.
+- **Registration per family follows the same rule**, because it is a box under the same answer. Coaches and admins see which families have not answered; organisers without coach rights still see only the registered ones and the number.
+- **Move and cancel notices reach everyone invited**, not only those who said yes.
+- **Optional trainings stay as they were:** joining another team's training is an offer, nobody waits for an answer.

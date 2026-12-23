@@ -43,7 +43,7 @@ export interface EventRow {
   club_wide: number;
   /** Special event: nobody responds, no reminders, counts or attendance (helper duties stay) */
   no_attendance: number;
-  /** Special event: everyone is optional, whoever wants to join says yes */
+  /** Special event with "response required": open until each person says yes or no, who has not answered is reminded */
   optional_attendance: number;
   /** Special event: each family says how many people come (event_family_responses) */
   family_attendance: number;
@@ -52,6 +52,7 @@ export interface EventRow {
   cancelled_by: number | null;
   cancel_reason: string | null;
   reminder_sent_at: string | null;
+  created_at: string;
   external_ref: string | null;
   game_no: string | null;
   home_team: string | null;
@@ -178,6 +179,8 @@ export interface Participant {
    * acceptance, no reminders, no "absent without excuse", in the statistics only when accepted.
    */
   optional: boolean;
+  /** Asked for a yes or no (special event with "response required" or registration per family): open until answered */
+  asked: boolean;
   isActive: boolean;
   status: ParticipationStatus;
   response: ResponseRow | null;
@@ -398,11 +401,12 @@ export async function loadEventContext(db: D1Database, events: EventRow[]): Prom
     const add = (personId: number, first: string, last: string | null, isActive: number, teamId: number, isHelper: boolean, nominated = false) => {
       const response = resp.get(personId) ?? null;
       const hasStanding = standingRows.some((s) => s.person_id === personId && standingApplies(s, e));
-      // Optional only if every team of the person at this training joins optionally. Special events with optional
-      // attendance or registration per family: optional for everyone.
+      // Optional only if every team of the person at this training joins optionally. Special events that ask for a
+      // response: nobody counts as coming, and nobody as missing, but everyone is asked.
       const ownTeams = memberTeams.get(personId) ?? [teamId];
+      const asked = asksForResponse(e);
       const isOptional =
-        (e.kind === "special" && (e.optional_attendance === 1 || e.family_attendance === 1)) ||
+        asked ||
         (e.kind === "training" && ownTeams.every((t) => optional.has(`${e.id}:${t}`)));
       let status: ParticipationStatus;
       if (isActive !== 1) status = "inactive";
@@ -418,6 +422,7 @@ export async function loadEventContext(db: D1Database, events: EventRow[]): Prom
         isHelper,
         nominated,
         optional: isOptional,
+        asked,
         isActive: isActive === 1,
         status,
         response,
@@ -468,6 +473,16 @@ export async function loadEventContext(db: D1Database, events: EventRow[]): Prom
 
 function isNoAttendance(e: EventRow): boolean {
   return e.kind === "special" && e.no_attendance === 1;
+}
+
+/** "Response required", per person or per family: whoever has not answered is open and gets reminders. */
+export function asksForResponse(e: Pick<EventRow, "kind" | "no_attendance" | "optional_attendance" | "family_attendance">): boolean {
+  return e.kind === "special" && e.no_attendance !== 1 && (e.optional_attendance === 1 || e.family_attendance === 1);
+}
+
+/** Whose answer is missing: these people get the reminders. Optional trainings ask nobody. */
+export function waitsForResponse(p: Pick<Participant, "status" | "optional" | "asked">): boolean {
+  return p.status === "open" && (!p.optional || p.asked);
 }
 
 function isFamilyAttendance(e: EventRow): boolean {
@@ -585,8 +600,8 @@ export function familyOf(ctx: EventContext, eventId: number, actor: Actor): Fami
   return ctx.families.get(eventId)?.unitOf.get(actor.personId);
 }
 
-/** Overview of the registration per family for coaches, admins and organisers. */
-export function familyOverview(f: EventFamilies | undefined): FamilyOverview | null {
+/** Overview of the registration per family. withWaiting: coaches and admins also see which families have not answered. */
+export function familyOverview(f: EventFamilies | undefined, withWaiting = false): FamilyOverview | null {
   if (!f) return null;
   const registered = f.units.filter((u) => (u.count ?? 0) > 0);
   const locale = currentLocale();
@@ -599,10 +614,16 @@ export function familyOverview(f: EventFamilies | undefined): FamilyOverview | n
     units: registered
       .map((u) => ({ label: familyLabel(u.members, names), count: u.count ?? 0 }))
       .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, locale)),
+    waiting: withWaiting
+      ? f.units
+          .filter((u) => u.count == null)
+          .map((u) => familyLabel(u.members, names))
+          .sort((a, b) => a.localeCompare(b, locale))
+      : null,
   };
 }
 
-/** Optional attendance: who said yes, by name as the club shows it (organisers without coach rights plan with it). */
+/** Response required: who said yes, by name as the club shows it (organisers without coach rights plan with it). */
 export function optionalYesNames(e: EventRow, ctx: EventContext, names = viewNames(eventPeople(e, ctx))): string[] {
   const locale = currentLocale();
   return (ctx.participants.get(e.id) ?? [])
@@ -705,7 +726,7 @@ export function countsOf(list: Participant[], marks?: (p: Participant) => Attend
   const c: EventCounts = { yes: 0, no: 0, open: 0, standing: 0, inactive: 0, optional: 0, present: marks ? 0 : null };
   for (const p of list) {
     // Optional participants count once they accept; otherwise they are neither open nor declined
-    if (p.optional && p.status !== "yes" && p.status !== "inactive") c.optional++;
+    if (p.optional && !p.asked && p.status !== "yes" && p.status !== "inactive") c.optional++;
     else c[p.status]++;
     // Past: the recorded attendance comes before the response (as in the attendance record)
     if (marks) {
@@ -929,8 +950,8 @@ export function toDetail(e: EventRow, ctx: EventContext, actor: Actor, now: numb
         summary.mine.some((m) => m.participant)));
   const roster: RosterEntry[] | null = showRoster
     ? parts
-        // Optional participants only once they accepted (otherwise they are not expected)
-        .filter((p) => !p.optional || p.status === "yes")
+        // Optional participants only once they accepted (otherwise they are not expected); with "response required" all
+        .filter((p) => !p.optional || p.status === "yes" || (p.asked && !ctx.families.has(e.id)))
         .map((p) => ({
           personId: p.person.id,
           name: names.get(p.person.id) ?? p.person.firstName,
@@ -941,7 +962,7 @@ export function toDetail(e: EventRow, ctx: EventContext, actor: Actor, now: numb
   return {
     ...summary,
     participants,
-    families: summary.canManage ? familyOverview(ctx.families.get(e.id)) : null,
+    families: summary.canManage ? familyOverview(ctx.families.get(e.id), true) : null,
     optionalYes: null,
     roster,
     dutyManage: false,

@@ -2852,27 +2852,27 @@ test("Startseite: die ganze Terminkarte öffnet den Termin, der Ort öffnet ein 
   await expect(page.locator(".hero").getByRole("button", { name: "Testhalle" })).toHaveCount(0);
 });
 
-test("Sondertermine: ohne Anwesenheit, freiwillige Teilnahme und Anmeldung je Familie schließen sich aus", async () => {
+test("Sondertermine: ohne Anwesenheit, Rückmeldung erforderlich und Anmeldung je Familie schließen sich aus", async () => {
   const c = coach.page;
   await c.goto("/team/1/termin-neu");
   await c.getByLabel("Titel").fill("Kick-off Sammelalbum");
   await c.getByLabel("Datum").fill("2099-08-01");
   // One question, three answers; without a choice everyone is expected
   await expect(c.getByRole("radio", { name: /Alle kommen/ })).toBeChecked();
-  // The box for families always shows: ticking it takes "whoever wants to", another answer unticks it
+  // The box for families always shows: ticking it takes "response required", another answer unticks it
   const families = c.getByRole("checkbox", { name: /Familien melden sich gemeinsam an/ });
   await expect(families).not.toBeChecked();
   await families.check();
-  await expect(c.getByRole("radio", { name: /Nur wer mag, sagt zu/ })).toBeChecked();
+  await expect(c.getByRole("radio", { name: /Rückmeldung erforderlich/ })).toBeChecked();
   if (process.env.E2E_SHOTS) {
     await families.scrollIntoViewIfNeeded();
     await c.screenshot({ path: `${process.env.E2E_SHOTS}/attendance-choice.png` });
   }
   await c.getByRole("radio", { name: /Alle kommen/ }).check();
   await expect(families).not.toBeChecked();
-  await c.getByRole("radio", { name: /Nur wer mag, sagt zu/ }).check();
+  await c.getByRole("radio", { name: /Rückmeldung erforderlich/ }).check();
   await c.getByRole("radio", { name: /Keine Antwort nötig/ }).check();
-  await expect(c.getByRole("radio", { name: /Nur wer mag, sagt zu/ })).not.toBeChecked();
+  await expect(c.getByRole("radio", { name: /Rückmeldung erforderlich/ })).not.toBeChecked();
   await c.getByRole("button", { name: "Termin anlegen" }).click();
   await expect(c).toHaveURL(/\/termine\/\d+/);
   await expect(c.getByText("Ohne Zu- und Absage: Wer mag, kommt einfach vorbei.")).toBeVisible();
@@ -2883,20 +2883,32 @@ test("Sondertermine: ohne Anwesenheit, freiwillige Teilnahme und Anmeldung je Fa
   await expect(p.getByText("Ohne Zu- und Absage")).toBeVisible();
   await expect(p.getByRole("button", { name: "Absagen" })).toHaveCount(0);
 
-  // Switching to optional attendance in the edit sheet
+  // Switching to "response required" in the edit sheet
   await eventMenu(c, /^Bearbeiten/);
   const sheet = c.getByRole("dialog", { name: "Termin bearbeiten" });
   await expect(sheet.getByRole("radio", { name: /Keine Antwort nötig/ })).toBeChecked();
-  await sheet.getByRole("radio", { name: /Nur wer mag, sagt zu/ }).check();
+  await sheet.getByRole("radio", { name: /Rückmeldung erforderlich/ }).check();
   await sheet.getByRole("button", { name: "Speichern", exact: true }).click();
-  await expect(c.getByText("Freiwillige Teilnahme: Wer mitmachen möchte, sagt bitte zu.")).toBeVisible();
-  await expect(c.getByRole("group", { name: "Übersicht" })).toContainText("ohne Zusage");
+  await expect(c.getByText("Rückmeldung erforderlich: Bitte sag zu oder ab.")).toBeVisible();
+  // Everyone is open until they answer; the coach sees who and can remind
+  const waiting = c.getByRole("region", { name: "Keine Rückmeldung" });
+  await expect(waiting).toContainText("Ida");
+  await expect(waiting.getByRole("button", { name: /Erinnern|Alle erinnern/ })).toBeVisible();
+  // White names on the dark card, not on white chips
+  await expect(waiting.locator(".chip").first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  if (process.env.E2E_SHOTS) await c.screenshot({ path: `${process.env.E2E_SHOTS}/rsvp-coach.png`, fullPage: true });
   await p.reload();
-  await p.getByRole("button", { name: "Ich mache mit" }).click();
+  await expect(p.getByRole("button", { name: "Bin dabei" })).toBeVisible();
+  if (process.env.E2E_SHOTS) await p.screenshot({ path: `${process.env.E2E_SHOTS}/rsvp-player.png`, fullPage: true });
+  await p.getByRole("button", { name: "Bin dabei" }).click();
   await expect(p.getByText("Zugesagt").first()).toBeVisible();
-  // Withdrawing needs no reason
-  await p.getByRole("button", { name: "Doch nicht" }).click();
-  await expect(p.getByText("Du hast nicht zugesagt.")).toBeVisible();
+  // A no needs no reason
+  await p.getByRole("button", { name: "Absagen" }).click();
+  await expect(p.getByText("Abgesagt").first()).toBeVisible();
+  await expect(p.getByRole("button", { name: "Absagen" })).toHaveCount(0);
+  await c.reload();
+  await expect(c.getByRole("region", { name: "Abgesagt" })).toContainText("Ida");
+  await expect(waiting).not.toContainText("Ida");
 });
 
 test("Sondertermin mit Anmeldung je Familie: Zahl je Familie statt Zusage, Warnung beim Umstellen, Trainer sieht Familien", async () => {
@@ -2910,12 +2922,13 @@ test("Sondertermin mit Anmeldung je Familie: Zahl je Familie statt Zusage, Warnu
   await eventMenu(c, /^Bearbeiten/);
   const sheet = c.getByRole("dialog", { name: "Termin bearbeiten" });
   await sheet.getByRole("checkbox", { name: /Familien melden sich gemeinsam an/ }).check();
-  await expect(sheet.getByRole("radio", { name: /Nur wer mag, sagt zu/ })).toBeChecked();
+  await expect(sheet.getByRole("radio", { name: /Rückmeldung erforderlich/ })).toBeChecked();
   await expect(sheet).toContainText("Alle Eingeladenen bekommen beim Speichern eine Benachrichtigung");
   await sheet.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(c.getByText("Anmeldung je Familie: Gebt bitte an, wie viele aus eurer Familie kommen.")).toBeVisible();
   await expect(c.getByRole("group", { name: "Anmeldungen" })).toContainText("ohne Angabe");
-  await expect(c.getByRole("button", { name: "Erinnern" })).toHaveCount(0);
+  await expect(c.getByRole("region", { name: "Keine Rückmeldung" })).toContainText("Ida");
+  if (process.env.E2E_SHOTS) await c.screenshot({ path: `${process.env.E2E_SHOTS}/rsvp-families.png`, fullPage: true });
 
   // The player registers (her family) with 3 people, without yes/no buttons
   const p = player.page;

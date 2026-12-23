@@ -8,6 +8,7 @@ import { type AppEnv, intParam, requireActor } from "../app";
 import { type Actor, isCoachOfAny, mayActFor, PARENTS_HANDLE_IT, requireActFor, requireAdmin } from "../auth/actor";
 import { postSystemMessage } from "../domain/chat";
 import {
+  asksForResponse,
   attendanceEditable,
   deadlineInstant,
   type EventContext,
@@ -26,6 +27,7 @@ import {
   type Participant,
   toDetail,
   toSummary,
+  waitsForResponse,
 } from "../domain/events";
 import { loadClub } from "../domain/club";
 import { afterMoveStatements } from "../domain/reminders";
@@ -40,7 +42,7 @@ import { elsewhereFor } from "../domain/elsewhere";
 import { loadLeagueTable } from "../domain/league-table";
 import { absenceChangeable, leaderAccounts, leaderEntries, leaderPeople, loadLeaders } from "../domain/leaders";
 import { ensureGenerated, plannedOccurrence } from "../domain/generate";
-import { areYouComing, eventLabel, guardianAccounts, notifyCoaches, notifyPersons, pushForm, recipientsForPersons, enqueuePush, sendOnce, shortDate, shortTime, staffOf, whoNames } from "../domain/notify";
+import { areYouComing, eventLabel, guardianAccounts, notifyCoaches, notifyPersons, pleaseRespond, pushForm, recipientsForPersons, enqueuePush, sendOnce, shortDate, shortTime, staffOf, whoNames } from "../domain/notify";
 import { all, first, list, run, stmt } from "../lib/db";
 import { moduleEventChanged, moduleEventDetail, moduleEventSummaries, moduleParticipantsLeft } from "../modules";
 import type { EventChange } from "../module-api";
@@ -174,7 +176,7 @@ eventRoutes.get("/events/:id", async (c) => {
     infoView.organizers = { ...infoView.organizers, creator: creator && nameOf(creator), people: people.map(nameOf) };
   }
   const organizing = !!info.organizers && (creatorInCharge === actor.personId || info.organizers.people.some((p) => p.id === actor.personId));
-  // Organisers without coach rights see who comes: with optional attendance who said yes, with registration per family the
+  // Organisers without coach rights see who comes: with "response required" who said yes, with registration per family the
   // families with their number (docs/dev/decisions.md, Special events: attendance modes). Never reasons.
   const forOrganizer = organizing && !detail.canManage;
   const families = detail.families ?? (forOrganizer ? familyOverview(ctx.families.get(event.id)) : null);
@@ -551,8 +553,8 @@ async function managedEvent(db: D1Database, actor: Actor, eventId: number) {
 /** Persons who are informed about changes to an event. */
 async function affectedPersons(db: D1Database, event: EventRow, ctx: Awaited<ReturnType<typeof loadEventContext>>): Promise<number[]> {
   const parts = ctx.participants.get(event.id) ?? [];
-  // Optional participants only once they accepted
-  const ids = new Set(parts.filter((p) => p.status !== "inactive" && p.status !== "standing" && (!p.optional || p.status === "yes")).map((p) => p.person.id));
+  // Optional participants only once they accepted; whoever is asked for a response hears of it in any case
+  const ids = new Set(parts.filter((p) => p.status !== "inactive" && p.status !== "standing" && (!p.optional || p.asked || p.status === "yes")).map((p) => p.person.id));
   // Games: the whole team; special events without attendance have no participants, their teams' members are told
   if (event.kind === "game" || (event.kind === "special" && event.no_attendance === 1)) {
     for (const m of ctx.members.get(event.id)?.values() ?? []) if (m.is_active === 1) ids.add(m.person_id);
@@ -787,11 +789,11 @@ interface AttendanceModes {
 
 /**
  * How people respond to a special event, from the input and the stored state: at most one of "without attendance",
- * "optional attendance" and "registration per family". Turning one on turns the others off; two at once: 400.
+ * "response required" (optional_attendance) and "registration per family". Turning one on turns the others off; two at once: 400.
  */
 function attendanceModes(input: Partial<AttendanceModes>, current: Pick<EventRow, "no_attendance" | "optional_attendance" | "family_attendance">): AttendanceModes {
   const on = [input.noAttendance, input.optionalAttendance, input.familyAttendance].filter((v) => v === true).length;
-  if (on > 1) throw badRequest(t`Only one is possible: without attendance, optional attendance or registration per family.`, "attendance_conflict");
+  if (on > 1) throw badRequest(t`Only one is possible: no answer needed, response required or registration per family.`, "attendance_conflict");
   const keep = (value: boolean | undefined, stored: number) => value ?? (on ? false : stored === 1);
   return {
     noAttendance: keep(input.noAttendance, current.no_attendance),
@@ -1046,7 +1048,7 @@ eventRoutes.post("/events/:id/remind", async (c) => {
   const { personIds } = parse(remindSchema, await readJson(c.req.raw));
   const { event, ctx, teams } = await managedEvent(c.env.DB, actor, intParam(c, "id"));
   if (event.cancelled_at || localToInstant(event.starts_at) <= Date.now()) throw conflict(t`Reminders are no longer possible for this event.`);
-  const open = (ctx.participants.get(event.id) ?? []).filter((p) => p.status === "open" && !p.optional).map((p) => p.person.id);
+  const open = (ctx.participants.get(event.id) ?? []).filter(waitsForResponse).map((p) => p.person.id);
   const targets = personIds ? open.filter((id) => personIds.includes(id)) : open;
   if (!targets.length) return c.json({ sent: 0, persons: 0 });
   // At most one reminder per person and event in a quarter of an hour, whatever selection it comes with: one lock per
@@ -1066,9 +1068,10 @@ eventRoutes.post("/events/:id/remind", async (c) => {
       const label = event.kind === "training" ? t`Training` : eventTitle(event, teams);
       const when = `${shortDate(event.starts_at)}, ${shortTime(event.starts_at)}`;
       const question = areYouComing(who);
+      const ask = asksForResponse(event) ? pleaseRespond(who, ctx.families.has(event.id)) : null;
       return {
         title: t`Please let us know`,
-        body: t`${label} on ${when}: ${question}`,
+        body: ask ? t`${label} on ${when}. ${ask}` : t`${label} on ${when}: ${question}`,
         url: `/termine/${event.id}`,
         tag: `remind-${event.id}`,
       };
@@ -1089,7 +1092,7 @@ const specialSchema = z.object({
   teamIds: z.array(z.number().int().positive()).max(30).default([]),
   clubWide: z.boolean().default(false),
   declineHours: z.number().int().min(0).max(168).nullable().optional(),
-  /** How people respond (at most one): nobody, whoever wants to, or one number per family */
+  /** How people respond (at most one): nobody, everyone with yes or no, or one number per family */
   noAttendance: z.boolean().default(false),
   optionalAttendance: z.boolean().default(false),
   familyAttendance: z.boolean().default(false),
@@ -1179,21 +1182,14 @@ eventRoutes.post("/events", async (c) => {
       const names = whoNames(who);
       const ask = modes.noAttendance
         ? t`No need to accept or decline.`
-        : modes.familyAttendance
-          ? t`Please register how many of your family are coming.`
-          : modes.optionalAttendance
-            ? select(form, {
-                you: "If you want to join, please say yes.",
-                one: `If ${names} wants to join, please say yes.`,
-                youAnd: `If ${names} want to join, please say yes.`,
-                other: `If ${names} want to join, please say yes.`,
-              })
-            : select(form, {
-                you: "Please let us know if you are coming.",
-                one: `Please let us know if ${names} is coming.`,
-                youAnd: `Please let us know if ${names} are coming.`,
-                other: `Please let us know if ${names} are coming.`,
-              });
+        : modes.familyAttendance || modes.optionalAttendance
+          ? pleaseRespond(who, modes.familyAttendance)
+          : select(form, {
+              you: "Please let us know if you are coming.",
+              one: `Please let us know if ${names} is coming.`,
+              youAnd: `Please let us know if ${names} are coming.`,
+              other: `Please let us know if ${names} are coming.`,
+            });
       return {
         title: t`New event: ${title}`,
         body: location ? t`${when}, ${location}. ${ask}` : t`${when}. ${ask}`,
@@ -1358,7 +1354,7 @@ eventRoutes.put("/events/:id/teams", async (c) => {
     const stillInvited = new Set((freshCtx.participants.get(event.id) ?? []).map((p) => p.person.id));
     for (const m of freshCtx.members.get(event.id)?.values() ?? []) stillInvited.add(m.person_id);
     const gone = (ctx.participants.get(event.id) ?? []).filter((p) => !stillInvited.has(p.person.id));
-    // Who counted as attending: without a decline (optional attendance: with a yes), a registered family, and for
+    // Who counted as attending: without a decline ("response required": with a yes), a registered family, and for
     // events without attendance every active member of the team (they were told about it)
     const family = event.family_attendance === 1;
     const counted = new Set(gone.filter((p) => !family && p.isActive && p.status === "yes").map((p) => p.person.id));

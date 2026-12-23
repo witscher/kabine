@@ -155,6 +155,19 @@ export function areYouComing(w: PushFor): string {
   return select(form, { you: "Are you coming?", one: `Is ${names} coming?`, youAnd: `Are ${names} coming?`, other: `Are ${names} coming?` });
 }
 
+/** Special events with "response required": what is asked of whom, per person or for the whole family. */
+export function pleaseRespond(w: PushFor, perFamily: boolean): string {
+  if (perFamily) return t`Please register how many of your family are coming.`;
+  const form = pushForm(w);
+  const names = whoNames(w);
+  return select(form, {
+    you: "Please say yes or no.",
+    one: `Please say yes or no for ${names}.`,
+    youAnd: "Please say yes or no for each of you.",
+    other: `Please say yes or no for ${names}.`,
+  });
+}
+
 /** "If you can't make it, please decline." for a child by name, for several "someone". */
 export function ifYouCannot(w: PushFor): string {
   const form = pushForm(w);

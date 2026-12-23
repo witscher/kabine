@@ -23,7 +23,7 @@ import { useQuery } from "../store";
 import { Button, CoachMark, Empty, ErrorBox, Segmented, StatusPill, useDocumentTitle } from "../ui";
 import { isLiveWindow, LiveCard } from "../live";
 import { ResultLine } from "../result";
-import { isRelevantEvent } from "../../shared/relevance";
+import { isOwnEvent, isRelevantEvent } from "../../shared/relevance";
 import { FamilyShort } from "../special-attendance";
 
 const kindLabel = () => ({ training: t`Training`, game: t`Game`, special: t`Event` }) as const;
@@ -202,7 +202,7 @@ function NextCard({ event, onDecline, later = false }: { event: EventSummary; on
           <>
             {mine[0]!.participant ? (
               <div class="row-gap">
-                <StatusPill status={mine[0]!.status} late={mine[0]!.isLate} optional={mine[0]!.optional} />
+                <StatusPill status={mine[0]!.status} late={mine[0]!.isLate} optional={mine[0]!.optional && !event.optionalAttendance} />
               </div>
             ) : null}
             <ResponseButtons event={event} p={mine[0]!} onDecline={onDecline} />
@@ -379,7 +379,7 @@ function EventRow({ event }: { event: EventSummary }) {
                 <Trans context="help request">Request</Trans>
               </span>
             ) : (
-              <StatusPill status={single.status} late={single.isLate} nominated={single.nominated} optional={single.optional} />
+              <StatusPill status={single.status} late={single.isLate} nominated={single.nominated} optional={single.optional && !event.optionalAttendance} />
             )
           ) : null}
           {!cancelled && !single && mine.length > 1 ? (
@@ -616,9 +616,7 @@ export function HomePage() {
   // The next event always, further ones on the same day only if they are games
   const sameDayAs = (first: EventSummary | undefined, list: EventSummary[]) =>
     first ? list.filter((e) => e === first || (e.kind === "game" && e.startsAt.slice(0, 10) === first.startsAt.slice(0, 10))) : [];
-  // Optional trainings only once accepted; otherwise they stay in the list with their "Optional" mark
-  const isMine = (e: EventSummary) => !e.cancelled && e.mine.some((m) => (m.participant && (!m.optional || m.status === "yes")) || m.helpRequest?.status === "open");
-  const mineCards = sameDayAs(pool.find(isMine), pool.filter(isMine));
+  const mineCards = sameDayAs(pool.find(isOwnEvent), pool.filter(isOwnEvent));
   const mineIds = new Set(mineCards.map((e) => e.id));
   const next = mineCards[0];
   const openHelp = helpRequests.filter((e) => !mineIds.has(e.id));

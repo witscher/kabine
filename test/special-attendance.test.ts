@@ -1,9 +1,9 @@
-// Special events: without attendance, optional attendance, registration per family (docs/dev/decisions.md,
+// Special events: without attendance, response required (optional_attendance), registration per family (docs/dev/decisions.md,
 // Special events: attendance modes). Names invented.
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isRelevantEvent } from "../shared/relevance";
-import { sendDeadlineReminders } from "../worker/cron";
+import { sendDeadlineReminders, sendResponseReminders } from "../worker/cron";
 import type { PushJob } from "../worker/domain/notify";
 import { addDays, localToInstant, todayLocal } from "../worker/lib/time";
 import { api, exec, freshDb, guardian, loginAs, member, migrateRest, one, person, rows, season, team, upgradeFrom } from "./helpers";
@@ -44,7 +44,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("without attendance and optional attendance", () => {
+describe("without attendance and response required", () => {
   let kim: number;
   let mona: number;
   let monaCookie: string;
@@ -101,21 +101,22 @@ describe("without attendance and optional attendance", () => {
     ]);
   });
 
-  it("optional attendance: nobody counts as accepted; join and withdraw without a reason; no reminder", async () => {
+  it("response required: open until a yes or no, no reason needed; the deadline reminder is not theirs", async () => {
     const res = await special({ optionalAttendance: true });
     expect(res.status).toBe(201);
     const id = res.body.id as number;
     // The parent reads the child's name
-    expect(await pushesFor(mona)).toEqual([expect.objectContaining({ body: expect.stringContaining("Wenn Kim mitmachen möchte, sag bitte zu.") })]);
+    expect(await pushesFor(mona)).toEqual([expect.objectContaining({ body: expect.stringContaining("Bitte sag für Kim zu oder ab.") })]);
     const ev = (await api("/events", { cookie: monaCookie })).body.events.find((e: any) => e.id === id);
     expect(ev).toMatchObject({ optionalAttendance: true, noAttendance: false });
     expect(ev.mine[0]).toMatchObject({ participant: true, optional: true, status: "open", canAccept: true });
     expect(isRelevantEvent(ev)).toBe(true);
-    expect((await api(`/events/${id}`, { cookie: coachCookie })).body.counts).toMatchObject({ yes: 0, optional: 1 });
+    expect((await api(`/events/${id}`, { cookie: coachCookie })).body.counts).toMatchObject({ yes: 0, no: 0, open: 1, optional: 0 });
 
     expect((await api(`/events/${id}/responses`, { cookie: monaCookie, body: { personId: kim, status: "yes" } })).status).toBe(200);
-    expect((await api(`/events/${id}`, { cookie: coachCookie })).body.counts).toMatchObject({ yes: 1, optional: 0 });
+    expect((await api(`/events/${id}`, { cookie: coachCookie })).body.counts).toMatchObject({ yes: 1, open: 0 });
     expect((await api(`/events/${id}/responses`, { cookie: monaCookie, body: { personId: kim, status: "no" } })).status).toBe(200);
+    expect((await api(`/events/${id}`, { cookie: coachCookie })).body.counts).toMatchObject({ yes: 0, no: 1, open: 0 });
     expect(await rows("SELECT status, is_late FROM responses WHERE event_id = ? AND person_id = ?", id, kim)).toEqual([{ status: "no", is_late: 0 }]);
 
     await exec("DELETE FROM responses WHERE event_id = ?", id);
@@ -125,7 +126,7 @@ describe("without attendance and optional attendance", () => {
     expect(pushes).toEqual([]);
   });
 
-  it("optional attendance: organisers without coach rights see who said yes as “First L.”, never the reasons; parents do not", async () => {
+  it("response required: organisers without coach rights see who said yes as “First L.”, never the reasons; parents do not", async () => {
     const id = (await special({ optionalAttendance: true })).body.id as number;
     await api(`/events/${id}/responses`, { cookie: monaCookie, body: { personId: kim, status: "yes" } });
     const olga = await person("Olga", { lastName: "Stein" });
@@ -136,6 +137,41 @@ describe("without attendance and optional attendance", () => {
     expect((await api(`/events/${id}`, { cookie: monaCookie })).body.optionalYes).toBeNull();
     // Coaches see the participants anyway
     expect((await api(`/events/${id}`, { cookie: coachCookie })).body.optionalYes).toBeNull();
+  });
+
+  it("response required: whoever has not answered is reminded 7 and 2 days before, once each, and by the coach", async () => {
+    const lea = await person("Lea", { lastName: "Lang", birthYear: 2014 });
+    await member(lea, wd);
+    await loginAs(lea);
+    await exec("INSERT INTO push_subscriptions (account_id, endpoint, p256dh, auth) SELECT id, 'https://push.example/lea', 'k', 'a' FROM accounts WHERE person_id = ?", lea);
+    const id = (await special({ optionalAttendance: true }, 10)).body.id as number;
+    await api(`/events/${id}/responses`, { cookie: await loginAs(lea), body: { personId: lea, status: "no" } });
+    const at = (days: number, hour = "16") => localToInstant(`${addDays(todayLocal(), 10 - days)}T${hour}:00`);
+    const run = async (now: number) => {
+      pushes.length = 0;
+      await sendResponseReminders(env, now);
+      return { mona: (await pushesFor(mona)).length, lea: (await pushesFor(lea)).length };
+    };
+    expect(await run(at(8))).toEqual({ mona: 0, lea: 0 });
+    // A week before: only who has not answered. Lea said no
+    expect(await run(at(7, "17"))).toEqual({ mona: 1, lea: 0 });
+    expect(pushes[0]!.payload).toMatchObject({ title: "Bitte gib Bescheid", body: expect.stringContaining("Bitte sag für Kim zu oder ab."), url: `/termine/${id}` });
+    expect(await run(at(6))).toEqual({ mona: 0, lea: 0 });
+    expect(await run(at(2, "17"))).toEqual({ mona: 1, lea: 0 });
+    expect(await run(at(1))).toEqual({ mona: 0, lea: 0 });
+    // The coach at any time
+    pushes.length = 0;
+    expect((await api(`/events/${id}/remind`, { cookie: coachCookie, body: {} })).body).toMatchObject({ persons: 1 });
+    expect(await pushesFor(mona)).toEqual([expect.objectContaining({ body: expect.stringContaining("Bitte sag für Kim zu oder ab.") })]);
+  });
+
+  it("response required: no reminder right after the invitation, and move notices reach everyone invited", async () => {
+    const id = (await special({ optionalAttendance: true }, 2)).body.id as number;
+    pushes.length = 0;
+    await sendResponseReminders(env);
+    expect(pushes).toEqual([]);
+    expect((await patch(id, { startsAt: `${addDays(todayLocal(), 3)}T16:00`, endsAt: null })).status).toBe(200);
+    expect((await pushesFor(mona)).map((p) => p.url)).toEqual([`/termine/${id}`]);
   });
 
   it("at most one mode: two at once answer 400 attendance_conflict, turning one on turns the others off", async () => {
@@ -227,14 +263,28 @@ describe("registration per family", () => {
         { label: "Kim K., Lea K., Tom B., Mona K. und Paul B.", count: 5 },
         { label: "Ada S.", count: 2 },
       ],
+      waiting: ["Olga L."],
     });
     const status = (pid: number) => coachView.participants.find((p: any) => p.person.id === pid).status;
     expect([status(kim), status(ada), status(olga)]).toEqual(["yes", "yes", "open"]);
 
     // Organiser without coach rights sees the overview; other parents do not
     await exec("INSERT INTO event_organizers (event_id, person_id) VALUES (?, ?)", id, olga);
-    expect((await api(`/events/${id}`, { cookie: await loginAs(olga) })).body.families).toMatchObject({ persons: 7, registered: 2 });
+    expect((await api(`/events/${id}`, { cookie: await loginAs(olga) })).body.families).toMatchObject({ persons: 7, registered: 2, open: 1, waiting: null });
     expect((await api(`/events/${id}`, { cookie: await loginAs(nina) })).body.families).toBeNull();
+  });
+
+  it("families without an answer are reminded, registered ones and those not coming are not", async () => {
+    const id = (await special({ familyAttendance: true }, 5)).body.id as number;
+    await exec("UPDATE events SET created_at = '2026-01-01T00:00:00.000Z' WHERE id = ?", id);
+    await api(`/events/${id}/family`, { method: "PUT", cookie: await loginAs(mona), body: { count: 4 } });
+    await loginAs(paul);
+    await loginAs(nina);
+    await exec("INSERT INTO push_subscriptions (account_id, endpoint, p256dh, auth) SELECT id, 'https://push.example/' || id, 'k', 'a' FROM accounts");
+    pushes.length = 0;
+    await sendResponseReminders(env);
+    expect(await pushesFor(nina)).toEqual([expect.objectContaining({ body: expect.stringContaining("Gebt bitte an, wie viele aus eurer Familie kommen."), url: `/termine/${id}` })]);
+    expect([await pushesFor(mona), await pushesFor(paul)]).toEqual([[], []]);
   });
 
   it("who cannot register: strangers, coaches without a family, children their parents restrict, parents not in charge", async () => {
