@@ -236,7 +236,9 @@ export function SpecialEventPage({ id }: { id?: string }) {
                   // Time slots follow the date of the event (the date may have been changed after the slots were created)
                   duties: blocks.map((b) => {
                     const due = b.when ? taskTime(b.when, `${date}T${start}`, end ? `${date}T${end}` : null) : null;
-                    return { ...newBlockBody(b), startsAt: due ?? `${date}${b.startsAt.slice(10)}`, endsAt: due ?? `${date}${b.endsAt.slice(10)}` };
+                    const startsAt = due ?? `${date}${b.startsAt.slice(10)}`;
+                    // By length, so a shift past midnight ends on the next day
+                    return { ...newBlockBody(b), startsAt, endsAt: due ?? addMinutes(startsAt, minutesBetween(b.startsAt, b.endsAt)) };
                   }),
                 });
                 if (blocks.length) invalidate("/duties");
@@ -359,6 +361,8 @@ function NewGameForm({
 function HelperBlocks({ date, start, end, blocks, onChange }: { date: string; start: string; end: string; blocks: NewBlock[]; onChange: (b: NewBlock[]) => void }) {
   const [on, setOn] = useState(blocks.length > 0);
   const [adding, setAdding] = useState<"task" | "onsite" | null>(null);
+  const [editing, setEditing] = useState<NewBlock | null>(null);
+  const replace = (b: NewBlock, by: NewBlock) => onChange(blocks.map((x) => (x === b ? by : x)));
   const teamOptions = useTeamOptions();
   const [templateId, setTemplateId] = useState("");
   const types = useQuery<{ types: DutyTypeInfo[] }>(on ? "/duty-types" : null);
@@ -406,24 +410,30 @@ function HelperBlocks({ date, start, end, blocks, onChange }: { date: string; st
           <span class="small muted duty-list-sub">{sub}</span>
         </div>
         {list.length ? (
-          <ul class="list">
+          <ul class="duty-block-list">
             {list.map((b) => {
-              const slots = b.slots;
-              const label = b.label;
-              const at = timeOf(b.startsAt);
+              // Two shifts of the same duty differ by their time
+              const label = kind === "task" ? b.label : `${b.label} ${timeOf(b.startsAt)}`;
               const h = b.helpers;
               return (
-                <li class="list-row">
-                  <span class="main">
-                    <span class="title">{b.label}</span>
-                    <span class="sub">
-                      {b.when ? taskLabel(b.when) : blockTime(b, eventStart)} · {plural(slots, { one: "# slot", other: "# slots" })}
-                    </span>
-                    <span class="sub">
+                <li class="duty-block-row">
+                  <button type="button" class="duty-block-label" aria-label={t`${label}: change`} onClick={() => setEditing(b)}>
+                    <strong>{b.label}</strong>
+                    <span class="small muted">{b.when ? taskLabel(b.when) : blockTime(b, eventStart)}</span>
+                    <span class="small muted">
                       {whoText({ who: h.who, assignOnly: h.assignOnly, mode: h.mode, teamNames: h.teams.map((id) => teamOptions.find((tm) => tm.id === id)?.name ?? "?"), invited: true })}
                     </span>
-                  </span>
-                  <button type="button" class="icon-btn icon-btn-sm" aria-label={kind === "task" ? t`Remove ${label}` : t`Remove ${label} ${at}`} onClick={() => onChange(blocks.filter((x) => x !== b))}>
+                  </button>
+                  <div class="duty-stepper-inline">
+                    <button type="button" class="icon-btn icon-btn-sm" aria-label={t`${label}: one slot fewer`} disabled={b.slots <= 1} onClick={() => replace(b, { ...b, slots: b.slots - 1 })}>
+                      −
+                    </button>
+                    <strong aria-live="polite">{b.slots}</strong>
+                    <button type="button" class="icon-btn icon-btn-sm" aria-label={t`${label}: one slot more`} disabled={b.slots >= 20} onClick={() => replace(b, { ...b, slots: b.slots + 1 })}>
+                      +
+                    </button>
+                  </div>
+                  <button type="button" class="icon-btn icon-btn-sm" aria-label={t`Remove ${label}`} onClick={() => onChange(blocks.filter((x) => x !== b))}>
                     <Icon name="trash" size={16} />
                   </button>
                 </li>
@@ -500,6 +510,18 @@ function HelperBlocks({ date, start, end, blocks, onChange }: { date: string; st
           eventEnd={eventEnd}
           onClose={() => setAdding(null)}
           onSave={(b) => onChange([...blocks, b])}
+        />
+      ) : null}
+      {editing ? (
+        <BlockSheet
+          date={editing.startsAt.slice(0, 10)}
+          kind={editing.mode}
+          block={editing}
+          start={start}
+          eventStart={eventStart}
+          eventEnd={eventEnd}
+          onClose={() => setEditing(null)}
+          onSave={(b) => replace(editing, b)}
         />
       ) : null}
     </section>

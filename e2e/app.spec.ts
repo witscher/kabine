@@ -839,14 +839,50 @@ test("Helferdienste: Admin pflegt Dienste und Dienstplan, Trainer legt Sonderter
   const shifts = page.getByRole("region", { name: "Schichten vor Ort" });
   for (const time of ["14:00–15:00", "15:00–17:00", "17:00–19:00"]) await expect(shifts).toContainText(time);
   await expect(page.getByRole("region", { name: "Aufgaben" })).toContainText("zum Terminstart");
+
+  // Everything in the list can still be changed: slots right there, the rest with a tap
+  const setUp = shifts.getByRole("listitem").filter({ hasText: "Aufbau" });
+  await setUp.getByRole("button", { name: "Aufbau 14:00: ein Platz mehr" }).click();
+  await expect(setUp.locator("[aria-live]")).toHaveText("3");
+  await setUp.getByRole("button", { name: "Aufbau 14:00: ändern" }).click();
+  block = page.getByRole("dialog", { name: "Aufbau bearbeiten" });
+  await expect(block.getByLabel("Ende")).toHaveValue("15:00");
+  await block.getByLabel("Ende").fill("13:00");
+  await expect(block.getByRole("button", { name: "Speichern" })).toBeDisabled();
+  await block.getByLabel("Beginn").fill("13:30");
+  await block.getByLabel("Ende").fill("14:45");
+  await expect(block.locator(".duty-preview").last()).toHaveText("Aufbau · 13:30–14:45 · 3 Plätze");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/block-edit.png` });
+  await block.getByRole("button", { name: "Speichern" }).click();
+  await expect(setUp).toContainText("13:30–14:45");
+  // A shift of a plan goes until after midnight
+  const lateShift = shifts.getByRole("listitem").filter({ hasText: "17:00–19:00" });
+  await lateShift.getByRole("button", { name: "Grill 17:00: ändern" }).click();
+  block = page.getByRole("dialog", { name: "Grill bearbeiten" });
+  await block.getByLabel("Ende").fill("00:30");
+  await block.getByRole("button", { name: "Speichern" }).click();
+  await expect(shifts).toContainText("17:00–00:30");
+  const batter = page.getByRole("region", { name: "Aufgaben" }).getByRole("listitem");
+  await batter.getByRole("button", { name: "Waffelteig: ändern" }).click();
+  block = page.getByRole("dialog", { name: "Waffelteig bearbeiten" });
+  await block.getByLabel("Was ist zu tun?").fill("Waffelteig (2 l)");
+  await block.getByRole("button", { name: "Speichern" }).click();
+  await expect(batter).toContainText("Waffelteig (2 l)");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/block-list.png`, fullPage: true });
   await page.getByRole("button", { name: "Termin anlegen" }).click();
   await expect(page).toHaveURL(/\/termine\/\d+/);
 
   // Auf der Terminseite öffnet „Helferdienste verwalten“ dasselbe Fenster wie im Reiter Helfer
   await page.getByRole("button", { name: "Helferdienste verwalten" }).click();
   const manageHere = page.getByRole("dialog", { name: "Dienste verwalten" });
-  await expect(manageHere.getByRole("region", { name: "Schichten vor Ort" })).toContainText("15:00–17:00");
+  for (const time of ["13:30–14:45", "15:00–17:00", "17:00–00:30"]) await expect(manageHere.getByRole("region", { name: "Schichten vor Ort" })).toContainText(time);
   await expect(manageHere.getByRole("region", { name: "Aufgaben" })).toContainText("Waffelteig");
+  // The shift until after midnight can be changed there as well
+  await manageHere.locator(".duty-block-row", { hasText: "17:00–00:30" }).locator(".duty-block-label").click();
+  const late = page.getByRole("dialog", { name: "Grill" });
+  await late.getByLabel("Ende").fill("01:00");
+  await late.getByRole("button", { name: "Speichern" }).click();
+  await expect(manageHere.getByRole("region", { name: "Schichten vor Ort" })).toContainText("17:00–01:00");
   await manageHere.getByRole("button", { name: "Schließen" }).click();
   // Im Reiter Helfer die Karte mit der Aufgabe und drei Schichten
   await page.getByRole("link", { name: "Helfer", exact: true }).click();

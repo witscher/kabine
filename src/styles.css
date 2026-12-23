@@ -2619,6 +2619,12 @@ button.announcement-head {
   font-variant-numeric: tabular-nums;
 }
 
+.duty-block-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .duty-block-row {
   display: grid;
   grid-template-columns: 1fr auto 32px;

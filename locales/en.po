@@ -1438,6 +1438,7 @@ msgid "What's new"
 msgstr "What's new"
 
 #: src/duty-manage.tsx
+#: src/pages/special.tsx
 msgid "{label}: one slot more"
 msgstr "{label}: one slot more"
 
@@ -1873,6 +1874,7 @@ msgid "Make coach"
 msgstr "Make coach"
 
 #: src/duty-manage.tsx
+#: src/pages/special.tsx
 msgid "{label}: change"
 msgstr "{label}: change"
 
@@ -3008,6 +3010,7 @@ msgid "Approval for {duty} in the {club} app"
 msgstr "Approval for {duty} in the {club} app"
 
 #: src/duty-manage.tsx
+#: src/pages/special.tsx
 msgid "{label}: one slot fewer"
 msgstr "{label}: one slot fewer"
 
@@ -8317,6 +8320,7 @@ msgid "Start"
 msgstr "Start"
 
 #: modules/duties/app/admin.tsx
+#: src/duty-blocks.tsx
 msgid "Edit {name}"
 msgstr "Edit {name}"
 
@@ -10598,7 +10602,6 @@ msgstr "Says so at the game, without the league table"
 
 #: modules/duties/app/admin.tsx
 #: src/duty-blocks.tsx
-#: src/pages/special.tsx
 msgid "{slots, plural, one {# slot} other {# slots}}"
 msgstr "{slots, plural, one {# slot} other {# slots}}"
 
@@ -13752,6 +13755,7 @@ msgstr "Player invitation links opened on a signed-in device lead straight to th
 #: modules/polls/app/pages.tsx
 #: modules/sms/app/settings.tsx
 #: src/duty-blocks.tsx
+#: src/duty-blocks.tsx
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
@@ -15177,6 +15181,7 @@ msgstr "Update pull requests on GitHub now open reliably. If your copy is on 0.2
 msgid "The upcoming season {upcomingName} and its age classes will be deleted. Nothing changes in the current season, teams, persons and events."
 msgstr "The upcoming season {upcomingName} and its age classes will be deleted. Nothing changes in the current season, teams, persons and events."
 
+#: src/duty-blocks.tsx
 #: src/duty-blocks.tsx
 #: src/pages/event.tsx
 msgid "End time"
@@ -16725,10 +16730,6 @@ msgstr "The season already has age groups. They stay as they are."
 #: src/pages/profile.tsx
 msgid "Profile picture and permissions"
 msgstr "Profile picture and permissions"
-
-#: src/pages/special.tsx
-msgid "Remove {label} {at}"
-msgstr "Remove {label} {at}"
 
 #: worker/routes/events.ts
 msgid "Only one is possible: no answer needed, response required or registration per family."

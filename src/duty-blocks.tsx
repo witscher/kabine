@@ -323,6 +323,20 @@ export interface NewBlock {
   helpers: Helpers;
 }
 
+const editTitle = (name: string) => t`Edit ${name}`;
+
+/**
+ * End of a shift from its time of day: before the start means the next day (a shift until 1 am), but null when that
+ * makes it longer than 12 hours (then it is a typo) or a time is missing.
+ */
+export function shiftEnd(startsAt: string, end: string): string | null {
+  if (!end || startsAt.length < 16) return null;
+  const sameDay = `${startsAt.slice(0, 10)}T${end}`;
+  if (sameDay > startsAt) return sameDay;
+  const nextDay = addMinutes(sameDay, 1440);
+  return minutesBetween(startsAt, nextDay) <= 12 * 60 ? nextDay : null;
+}
+
 /** What the server gets for a new block (times of tasks from the event). */
 export function newBlockBody(b: NewBlock) {
   return {
@@ -334,10 +348,13 @@ export function newBlockBody(b: NewBlock) {
 
 /**
  * Add a duty. Special events (kind): a task or a shift, with a name of one's own or a duty of the club, everyone invited
- * may help unless changed. Games: a duty of the club; whether it is a shift or a task comes from the duty.
+ * may help unless changed. Games: a duty of the club; whether it is a shift or a task comes from the duty. With `block`
+ * it changes one that is not saved yet (special events): a shift then has an end time instead of a duration, because one
+ * from the duty plan can be of any length.
  */
 export function BlockSheet(props: {
   kind?: "onsite" | "task";
+  block?: NewBlock;
   date: string;
   start: string;
   eventStart: string;
@@ -346,28 +363,31 @@ export function BlockSheet(props: {
   onClose: () => void;
   onSave: (b: NewBlock) => Promise<void> | void;
 }) {
-  const { kind } = props;
+  const { kind, block } = props;
   const types = useQuery<{ types: DutyTypeInfo[] }>("/duty-types");
   const choices = (types.data?.types ?? []).filter((ty) => !ty.whoQualified && !ty.archived && (!kind || ty.mode === kind));
   const [typeId, setTypeId] = useState("");
-  const [name, setName] = useState("");
-  const [start, setStart] = useState(props.start);
+  const [name, setName] = useState(block?.label ?? "");
+  const [start, setStart] = useState(block ? block.startsAt.slice(11, 16) : props.start);
+  const [end, setEnd] = useState(block ? block.endsAt.slice(11, 16) : "");
   const [duration, setDuration] = useState<number | "end">(120);
-  const [when, setWhen] = useState<TaskWhen>(kind ? "start" : "end");
-  const [slots, setSlots] = useState(2);
-  const [noteAllowed, setNoteAllowed] = useState(false);
-  const [adultsOnly, setAdultsOnly] = useState(false);
-  const [changed, setChanged] = useState<Helpers | null>(null);
+  const [when, setWhen] = useState<TaskWhen>(block?.when ?? (kind ? "start" : "end"));
+  const [slots, setSlots] = useState(block?.slots ?? 2);
+  const [noteAllowed, setNoteAllowed] = useState(block?.noteAllowed ?? false);
+  const [adultsOnly, setAdultsOnly] = useState(block?.adultsOnly ?? false);
+  const [changed, setChanged] = useState<Helpers | null>(block?.helpers ?? null);
   // A typed name that the club has as a duty is that duty
   const selected = kind ? choices.find((ty) => ty.name.toLowerCase() === name.trim().toLowerCase()) : choices.find((ty) => String(ty.id) === typeId);
+  // Unchanged it stays the duty it was, also one that is not offered here (from a duty plan) or not loaded yet
+  const dutyTypeId = selected?.id ?? (block?.label === name.trim() ? block.dutyTypeId : undefined);
   const helpers = changed ?? (kind ? { who: EVERYONE, assignOnly: false, mode: "default" as const, teams: [] } : typeHelpers(selected));
   const mode = kind ?? selected?.mode ?? "onsite";
   const label = kind ? (selected?.name ?? name.trim()) : (selected?.name ?? "");
   const startsAt = mode === "task" ? taskTime(when, props.eventStart, props.eventEnd) : `${props.date}T${start}`;
-  const endsAt = mode === "task" ? startsAt : duration === "end" && props.eventEnd ? props.eventEnd : addMinutes(startsAt, duration === "end" ? 120 : duration);
+  const endsAt = mode === "task" ? startsAt : block ? (shiftEnd(startsAt, end) ?? "") : duration === "end" && props.eventEnd ? props.eventEnd : addMinutes(startsAt, duration === "end" ? 120 : duration);
   const valid = !!label && (mode === "task" || (!!start && endsAt > startsAt)) && helpersValid(helpers);
   return (
-    <Sheet open onClose={props.onClose} title={kind === "task" ? t`New task` : kind === "onsite" ? t`New shift` : t`Add duty`}>
+    <Sheet open onClose={props.onClose} title={block ? editTitle(block.label) : kind === "task" ? t`New task` : kind === "onsite" ? t`New shift` : t`Add duty`}>
       {kind ? (
         <>
           <TextField label={kind === "task" ? t`What is to be done?` : t`Which duty?`} value={name} onInput={setName} maxLength={40} placeholder={kind === "task" ? t`e.g. bring waffle batter` : t`e.g. counter`} />
@@ -405,28 +425,33 @@ export function BlockSheet(props: {
         <TaskWhenField value={when} onChange={setWhen} />
       ) : (
         <>
-          <Field label={t`Start time`}>{(id) => <input id={id} class="input" type="time" value={start} onInput={(e) => setStart((e.target as HTMLInputElement).value)} />}</Field>
-          <div class="field" role="group" aria-label={t`Duration`}>
-            <span class="field-label">
-              <Trans>Duration</Trans>
-            </span>
-            <div class="chips">
-              {DURATIONS.map((d) => (
-                <button type="button" class={`chip ${duration === d ? "selected" : ""}`} aria-pressed={duration === d ? "true" : "false"} onClick={() => setDuration(d)}>
-                  {durationLabel(d)}
-                </button>
-              ))}
-              {props.eventEnd ? (
-                <button type="button" class={`chip ${duration === "end" ? "selected" : ""}`} aria-pressed={duration === "end" ? "true" : "false"} onClick={() => setDuration("end")}>
-                  <Trans>until end of event</Trans>
-                </button>
-              ) : null}
-            </div>
+          <div class={block ? "grid-2" : undefined}>
+            <Field label={t`Start time`}>{(id) => <input id={id} class="input" type="time" value={start} onInput={(e) => setStart((e.target as HTMLInputElement).value)} />}</Field>
+            {block ? <Field label={t`End time`}>{(id) => <input id={id} class="input" type="time" value={end} onInput={(e) => setEnd((e.target as HTMLInputElement).value)} />}</Field> : null}
           </div>
+          {block ? null : (
+            <div class="field" role="group" aria-label={t`Duration`}>
+              <span class="field-label">
+                <Trans>Duration</Trans>
+              </span>
+              <div class="chips">
+                {DURATIONS.map((d) => (
+                  <button type="button" class={`chip ${duration === d ? "selected" : ""}`} aria-pressed={duration === d ? "true" : "false"} onClick={() => setDuration(d)}>
+                    {durationLabel(d)}
+                  </button>
+                ))}
+                {props.eventEnd ? (
+                  <button type="button" class={`chip ${duration === "end" ? "selected" : ""}`} aria-pressed={duration === "end" ? "true" : "false"} onClick={() => setDuration("end")}>
+                    <Trans>until end of event</Trans>
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          )}
         </>
       )}
       <SlotsStepper value={slots} onChange={setSlots} />
-      {kind && !selected ? (
+      {kind && !dutyTypeId ? (
         <ul class="list">
           <li>
             <SwitchRow label={t`Note allowed`} sub={t`Whoever signs up can add something, e.g. which cake.`} checked={noteAllowed} onChange={setNoteAllowed} />
@@ -449,7 +474,7 @@ export function BlockSheet(props: {
         disabled={!valid}
         onClick={async () => {
           await props.onSave({
-            ...(selected ? { dutyTypeId: selected.id } : { newTypeName: name.trim(), noteAllowed, adultsOnly }),
+            ...(dutyTypeId ? { dutyTypeId } : { newTypeName: name.trim(), noteAllowed, adultsOnly }),
             mode,
             ...(mode === "task" ? { when } : {}),
             label,
@@ -461,7 +486,7 @@ export function BlockSheet(props: {
           props.onClose();
         }}
       >
-        <Trans>Add</Trans>
+        {block ? t`Save` : t`Add`}
       </Button>
     </Sheet>
   );
@@ -518,6 +543,7 @@ export function BlockEditSheet(props: {
   const [end, setEnd] = useState(props.block.endsAt.slice(11, 16));
   const [when, setWhen] = useState<TaskWhen>(props.block.startsAt <= props.eventStart ? "start" : "end");
   const task = props.block.mode === "task";
+  const until = start ? shiftEnd(`${date}T${start}`, end) : null;
   return (
     <Sheet open onClose={props.onClose} title={props.block.label}>
       <p class="small muted">
@@ -554,7 +580,7 @@ export function BlockEditSheet(props: {
         variant="primary"
         size="lg"
         block
-        disabled={(!task && (!start || !end || end < start)) || (!turns && !helpersValid(helpers))}
+        disabled={(!task && !until) || (!turns && !helpersValid(helpers))}
         onClick={async () => {
           if (task) {
             const at = taskTime(when, props.eventStart, props.eventEnd);
@@ -562,7 +588,7 @@ export function BlockEditSheet(props: {
           } else
             await props.onSave({
               startsAt: `${date}T${start}`,
-              endsAt: `${date}T${end}`,
+              endsAt: until!,
               ...extra(),
             });
           props.onClose();

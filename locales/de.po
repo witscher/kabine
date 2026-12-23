@@ -1597,6 +1597,7 @@ msgid "What's new"
 msgstr "Was ist neu"
 
 #: src/duty-manage.tsx
+#: src/pages/special.tsx
 msgid "{label}: one slot more"
 msgstr "{label}: ein Platz mehr"
 
@@ -2091,6 +2092,7 @@ msgstr "Als Trainer"
 
 # ai
 #: src/duty-manage.tsx
+#: src/pages/special.tsx
 msgid "{label}: change"
 msgstr "{label}: ändern"
 
@@ -3349,6 +3351,7 @@ msgid "Approval for {duty} in the {club} app"
 msgstr "Freigabe für {duty} in der {club}-App"
 
 #: src/duty-manage.tsx
+#: src/pages/special.tsx
 msgid "{label}: one slot fewer"
 msgstr "{label}: ein Platz weniger"
 
@@ -9334,6 +9337,7 @@ msgstr "Beginn"
 
 # ai
 #: modules/duties/app/admin.tsx
+#: src/duty-blocks.tsx
 msgid "Edit {name}"
 msgstr "{name} bearbeiten"
 
@@ -11877,7 +11881,6 @@ msgstr "Steht dann am Spiel, ohne Tabelle der Liga"
 
 #: modules/duties/app/admin.tsx
 #: src/duty-blocks.tsx
-#: src/pages/special.tsx
 msgid "{slots, plural, one {# slot} other {# slots}}"
 msgstr "{slots, plural, one {# Platz} other {# Plätze}}"
 
@@ -15414,6 +15417,7 @@ msgstr "Spielerlinks, die auf einem angemeldeten Gerät geöffnet werden, führe
 #: modules/polls/app/pages.tsx
 #: modules/sms/app/settings.tsx
 #: src/duty-blocks.tsx
+#: src/duty-blocks.tsx
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
 #: src/pages/admin.tsx
@@ -16995,6 +16999,7 @@ msgstr "Update-Pull-Requests auf GitHub öffnen sich jetzt zuverlässig. Ist dei
 msgid "The upcoming season {upcomingName} and its age classes will be deleted. Nothing changes in the current season, teams, persons and events."
 msgstr "Die kommende Saison {upcomingName} und ihre Altersklassen werden gelöscht. An der laufenden Saison, an Mannschaften, Personen und Terminen ändert sich nichts."
 
+#: src/duty-blocks.tsx
 #: src/duty-blocks.tsx
 #: src/pages/event.tsx
 msgid "End time"
@@ -18728,10 +18733,6 @@ msgstr "Die Saison hat schon Altersklassen. Sie bleiben, wie sie sind."
 msgid "Profile picture and permissions"
 msgstr "Profilbild und Freigaben"
 
-#: src/pages/special.tsx
-msgid "Remove {label} {at}"
-msgstr "{label} {at} entfernen"
-
 # ai
 #: worker/routes/events.ts
 msgid "Only one is possible: no answer needed, response required or registration per family."
@@ -19655,4 +19656,3 @@ msgstr "Offen"
 #: worker/routes/events.ts
 msgid "In one time block the end is before the start."
 msgstr "Bei einem Zeitblock liegt das Ende vor dem Beginn."
-
