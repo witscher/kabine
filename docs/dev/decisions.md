@@ -583,7 +583,8 @@ Special events and friendlies often take place somewhere that comes up once: a b
 
 - **Open until answered.** Nobody counts as coming by default, nobody as missing: an invitation is no training. The attendance record and the statistics stay as before (only whoever was there).
 - **Yes or no with one tap, no reason.** A required reason would cost answers, and nobody has to justify skipping a party.
-- **Reminders 7 and 2 days before the event** (`sendResponseReminders`), not a day before the decline deadline as elsewhere: numbers are needed in time to shop and book. The invitation is a push itself, so a new event waits a day (last) or two (first). No date "answer by" for now.
+- **Reminders 7 and 2 days before the event** (`sendResponseReminders`), not a day before the decline deadline as elsewhere: numbers are needed in time to shop and book. The invitation is a push itself, so a new event waits a day (last) or two (first).
+- **"Respond by" is optional** (`events.respond_by`, the maintainer's decision): with it, both reminders count from the evening of that day instead of the event, and pushes and the event page name it. A late answer still counts, because the coach is better off knowing; after that day only the coach reminds. The day moves along with the event by as many days (`movedRespondBy`), and a changed day lets reminders go out again.
 - **Registration per family follows the same rule**, because it is a box under the same answer. Coaches and admins see which families have not answered; organisers without coach rights still see only the registered ones and the number.
 - **Move and cancel notices reach everyone invited**, not only those who said yes.
 - **Optional trainings stay as they were:** joining another team's training is an offer, nobody waits for an answer.

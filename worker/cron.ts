@@ -6,7 +6,7 @@ import { recordAttendance } from "./domain/attendance";
 import { GAME_REMINDER_DAYS, REMIND_BEFORE_DEADLINE_MS } from "./domain/reminders";
 import { RESPONSE_REMINDER_DAYS } from "../shared/attendance";
 import { syncAutoSquads } from "./domain/auto-squad";
-import { asksForResponse, deadlineInstant, type EventRow, EVENT_SELECT, eventTeams, eventTitle, loadEventContext, waitsForResponse } from "./domain/events";
+import { asksForResponse, deadlineInstant, type EventRow, EVENT_SELECT, eventTeams, eventTitle, loadEventContext, responseDue, waitsForResponse } from "./domain/events";
 import { ensureGenerated } from "./domain/generate";
 import { syncAutoGroups } from "./domain/groups";
 import { areYouComing, ifYouCannot, notifyCoaches, notifyPersons, pleaseRespond, pushForm, sendOnce, shortDate, shortTime, whoNames } from "./domain/notify";
@@ -119,7 +119,7 @@ export async function sendDeadlineReminders(env: Env, now = Date.now()): Promise
 
 /**
  * Special events with "response required": whoever has not said yes or no (or whose family has not registered) is
- * reminded a week and two days before the event. The invitation was a push itself, so a new event waits a day before
+ * reminded a week and two days before the last day to answer, or before the event without one. The invitation was a push itself, so a new event waits a day before
  * the last reminder and two before the first, and a first one that would come right before the last is left out.
  */
 export async function sendResponseReminders(env: Env, now = Date.now()): Promise<number> {
@@ -128,13 +128,16 @@ export async function sendResponseReminders(env: Env, now = Date.now()): Promise
   const rows = await all<EventRow>(
     env.DB,
     `${EVENT_SELECT} WHERE e.kind = 'special' AND e.cancelled_at IS NULL AND e.reminder_sent_at IS NULL
-       AND (e.optional_attendance = 1 OR e.family_attendance = 1) AND e.starts_at > ? AND e.starts_at <= ?`,
+       AND (e.optional_attendance = 1 OR e.family_attendance = 1) AND e.starts_at > ?
+       AND (e.starts_at <= ? OR e.respond_by IS NOT NULL)`,
     nowL,
     addMinutesLocal(nowL, RESPONSE_REMINDER_DAYS.first * 24 * 60),
   );
   const due = rows.filter(asksForResponse).flatMap((e) => {
-    const left = localToInstant(e.starts_at) - now;
+    const left = responseDue(e) - now;
     const age = now - Date.parse(e.created_at);
+    // After the last day to answer coaches remind by hand
+    if (left <= 0 || left > RESPONSE_REMINDER_DAYS.first * DAY) return [];
     if (left <= RESPONSE_REMINDER_DAYS.last * DAY) return age >= DAY ? [{ e, mark: "reminder_sent_at" }] : [];
     return !e.game_reminder_sent_at && age >= 2 * DAY && left > (RESPONSE_REMINDER_DAYS.last + 1) * DAY ? [{ e, mark: "game_reminder_sent_at" }] : [];
   });
@@ -152,7 +155,7 @@ export async function sendResponseReminders(env: Env, now = Date.now()): Promise
         (who) => {
           const label = eventTitle(e, teams);
           const when = `${shortDate(e.starts_at)}, ${shortTime(e.starts_at)}`;
-          const ask = pleaseRespond(who, ctx.families.has(e.id));
+          const ask = pleaseRespond(who, ctx.families.has(e.id), e.respond_by);
           return { title: t`Please let us know`, body: t`${label} on ${when}. ${ask}`, url: `/termine/${e.id}`, tag: `remind-${e.id}` };
         },
         { teamIds: teams.map((tm) => tm.id) },

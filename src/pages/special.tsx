@@ -165,7 +165,7 @@ export function SpecialEventPage({ id }: { id?: string }) {
               )}
             </Field>
             <ul class="list" aria-label={t`Responses`}>
-              <AttendanceModeSwitches value={modes} onChange={setModes} />
+              <AttendanceModeSwitches value={modes} eventDate={date} onChange={setModes} />
             </ul>
             {me.isAdmin ? (
               <ul class="list">
@@ -217,6 +217,10 @@ export function SpecialEventPage({ id }: { id?: string }) {
               onClick={async () => {
                 if (end && end <= start) {
                   toast(t`The end must be after the start.`, "error");
+                  return;
+                }
+                if (modes.respondBy && modes.respondBy > date) {
+                  toast(t`The last day to respond must not be after the event.`, "error");
                   return;
                 }
                 const event = await api.post<EventDetail>("/events", {

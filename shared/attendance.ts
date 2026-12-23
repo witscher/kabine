@@ -22,7 +22,20 @@ export function unexcusedAllowed(status: ParticipationStatus, optional: boolean)
 }
 
 /**
- * Special events with "response required": this many days before the start whoever has not answered is reminded, and
- * once more. The marks are the columns of the other two reminders (game_reminder_sent_at, reminder_sent_at).
+ * Special events with "response required": this many days before the last day to answer (without one: the start)
+ * whoever has not answered is reminded, and once more. The marks are the columns of the other two reminders (game_reminder_sent_at, reminder_sent_at).
  */
 export const RESPONSE_REMINDER_DAYS = { first: 7, last: 2 };
+
+/**
+ * The last day to answer moves along with the event, by as many days. It stays between today and the event, so an event
+ * moved forward still leaves a day to answer.
+ */
+export function movedRespondBy(respondBy: string, from: string, to: string, today: string): string {
+  const day = (s: string) => Date.parse(`${s.slice(0, 10)}T00:00:00Z`);
+  const moved = day(respondBy) + day(to) - day(from);
+  if (!Number.isFinite(moved) || day(from) === day(to)) return respondBy;
+  const date = new Date(moved).toISOString().slice(0, 10);
+  const last = to.slice(0, 10);
+  return date < today ? (today < last ? today : last) : date;
+}

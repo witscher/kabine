@@ -301,6 +301,8 @@ export interface EventSummary {
   optionalAttendance: boolean;
   /** Special event with "registration per family": each family says how many people come */
   familyAttendance: boolean;
+  /** Response required or registration per family: the last day to answer (local date), if the coach set one */
+  respondBy: string | null;
   /** Registration per family: one's own family (or oneself without parent links), else null */
   myFamily: MyFamily | null;
   cancelled: { at: string; byName: string | null; reason: string | null } | null;

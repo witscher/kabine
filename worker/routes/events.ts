@@ -30,8 +30,8 @@ import {
   waitsForResponse,
 } from "../domain/events";
 import { loadClub } from "../domain/club";
-import { afterMoveStatements } from "../domain/reminders";
-import { ATTENDANCE_MARKS, type AttendanceMark, defaultMark, unexcusedAllowed } from "../../shared/attendance";
+import { afterMoveStatements, remindAgainStatements } from "../domain/reminders";
+import { ATTENDANCE_MARKS, type AttendanceMark, defaultMark, movedRespondBy, unexcusedAllowed } from "../../shared/attendance";
 import { attendanceSync } from "../domain/attendance";
 import { CREATOR_IN_CHARGE_SQL, dutyManagers, ensureEventDuties, loadDutyTypes, loadHelpersNeeded, loadMyDuties, mayManageDuties, minutesBetween, storeWho, type Who } from "../domain/duties";
 import { notifyDutyHubs } from "../duties/hub";
@@ -762,6 +762,9 @@ eventRoutes.post("/events/:id/uncancel", async (c) => {
   return c.json({ ok: true });
 });
 
+/** Special events that ask for a response: the last day to answer */
+const respondByField = z.string().refine(isDate, { error: () => t`Invalid date` }).nullable().optional();
+
 const updateSchema = z.object({
   title: lineText().min(1).max(80).optional(),
   startsAt: z.string().refine(isLocalDateTime, { error: () => t`Invalid time` }).optional(),
@@ -779,6 +782,7 @@ const updateSchema = z.object({
   noAttendance: z.boolean().optional(),
   optionalAttendance: z.boolean().optional(),
   familyAttendance: z.boolean().optional(),
+  respondBy: respondByField,
 });
 
 interface AttendanceModes {
@@ -800,6 +804,20 @@ function attendanceModes(input: Partial<AttendanceModes>, current: Pick<EventRow
     optionalAttendance: keep(input.optionalAttendance, current.optional_attendance),
     familyAttendance: keep(input.familyAttendance, current.family_attendance),
   };
+}
+
+/**
+ * The last day to answer of a special event that asks for a response (null: none). Left out (older apps) it stays as it
+ * is and moves along with the event. A later answer still counts, so a day in the past may stay, but not be chosen.
+ */
+function respondByOf(input: string | null | undefined, modes: AttendanceModes, startsAt: string, current?: EventRow): string | null {
+  if (!modes.optionalAttendance && !modes.familyAttendance) return null;
+  const stored = current?.respond_by ?? null;
+  if (input === undefined) return current && stored ? movedRespondBy(stored, current.starts_at, startsAt, todayLocal()) : null;
+  if (input === null) return null;
+  if (input > startsAt.slice(0, 10)) throw badRequest(t`The last day to respond must not be after the event.`, "respond_by_late");
+  if (input !== stored && input < todayLocal()) throw badRequest(t`The last day to respond is in the past.`, "respond_by_past");
+  return input;
 }
 
 /** New opponent or home/away of a game created by hand, or null without a change. The own side keeps its name. */
@@ -884,6 +902,7 @@ eventRoutes.patch("/events/:id", async (c) => {
     throw badRequest(t`Only special events can change how people respond.`, "not_special");
   }
   const modes = attendanceModes(modeInput, event);
+  const respondBy = respondByOf(input.respondBy, modes, startsAt, event);
   if (!manualGame && (input.opponent !== undefined || input.isHome !== undefined)) throw badRequest(t`Only games have an opponent.`);
   const pairing = manualGame ? await changedPairing(c.env.DB, event, input) : null;
   if (event.kind === "training" && input.place) throw badRequest(t`A training takes place at one of the venues.`);
@@ -904,7 +923,7 @@ eventRoutes.patch("/events/:id", async (c) => {
     c.env.DB,
     `UPDATE events SET title = ?, starts_at = ?, ends_at = ?, location_id = ?, place = ?, notes = ?, meeting_point = ?, meeting_time = ?,
        coach_notes = ?, decline_hours = ?, is_detached = ?, no_attendance = ?, optional_attendance = ?, family_attendance = ?,
-       updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+       respond_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
      WHERE id = ?`,
     input.title ?? event.title,
     startsAt,
@@ -920,6 +939,7 @@ eventRoutes.patch("/events/:id", async (c) => {
     modes.noAttendance ? 1 : 0,
     modes.optionalAttendance ? 1 : 0,
     modes.familyAttendance ? 1 : 0,
+    respondBy,
     event.id,
   );
   await c.env.DB.batch([
@@ -945,6 +965,10 @@ eventRoutes.patch("/events/:id", async (c) => {
     // The reminders before the new date come again (not after a small move)
     const after = afterMoveStatements(c.env.DB, (await loadEvent(c.env.DB, event.id))!, eventTeams(event, ctx));
     if (after.length) await c.env.DB.batch(after);
+  } else if (respondBy !== event.respond_by) {
+    // Another last day to answer: its reminders count anew
+    const again = remindAgainStatements(c.env.DB, (await loadEvent(c.env.DB, event.id))!, eventTeams(event, ctx));
+    if (again.length) await c.env.DB.batch(again);
   }
 
   // Not for a cancelled event: "is now on …" would sound as if it took place
@@ -995,13 +1019,14 @@ eventRoutes.patch("/events/:id", async (c) => {
       c.env,
       (ctx.participants.get(event.id) ?? []).filter((p) => p.isActive).map((p) => p.person.id),
       "events",
-      () => {
+      (who) => {
         const title = eventTitle(fresh, teams);
         const date = shortDate(fresh.starts_at);
         const time = shortTime(fresh.starts_at);
+        const ask = pleaseRespond(who, true, fresh.respond_by);
         return {
           title: t`Registration per family: ${title}`,
-          body: t`${date}, ${time}. Please register how many of your family are coming. Earlier acceptances no longer count.`,
+          body: t`${date}, ${time}. Earlier acceptances no longer count. ${ask}`,
           url: `/termine/${event.id}`,
         };
       },
@@ -1068,7 +1093,7 @@ eventRoutes.post("/events/:id/remind", async (c) => {
       const label = event.kind === "training" ? t`Training` : eventTitle(event, teams);
       const when = `${shortDate(event.starts_at)}, ${shortTime(event.starts_at)}`;
       const question = areYouComing(who);
-      const ask = asksForResponse(event) ? pleaseRespond(who, ctx.families.has(event.id)) : null;
+      const ask = asksForResponse(event) ? pleaseRespond(who, ctx.families.has(event.id), event.respond_by) : null;
       return {
         title: t`Please let us know`,
         body: ask ? t`${label} on ${when}. ${ask}` : t`${label} on ${when}: ${question}`,
@@ -1096,6 +1121,7 @@ const specialSchema = z.object({
   noAttendance: z.boolean().default(false),
   optionalAttendance: z.boolean().default(false),
   familyAttendance: z.boolean().default(false),
+  respondBy: respondByField,
   /** Helper duties as time blocks; newTypeName creates a special duty for this event only. */
   duties: z
     .array(
@@ -1133,6 +1159,7 @@ eventRoutes.post("/events", async (c) => {
   if (input.startsAt <= nowLocal()) throw badRequest(t`The event must be in the future.`);
   if (input.endsAt && input.endsAt <= input.startsAt) throw badRequest(t`The end must be after the start.`);
   const modes = attendanceModes(input, { no_attendance: 0, optional_attendance: 0, family_attendance: 0 });
+  const respondBy = respondByOf(input.respondBy, modes, input.startsAt);
   const db = c.env.DB;
   const where = await eventPlace(db, input);
   if (teamIds.length && (await all<{ id: number }>(db, "SELECT id FROM teams WHERE id IN (SELECT value FROM json_each(?))", JSON.stringify(teamIds))).length !== teamIds.length) {
@@ -1145,8 +1172,8 @@ eventRoutes.post("/events", async (c) => {
     stmt(
       db,
       `INSERT INTO events (kind, title, starts_at, ends_at, location_id, place, notes, club_wide, decline_hours, created_by,
-                           no_attendance, optional_attendance, family_attendance)
-       VALUES ('special', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+                           no_attendance, optional_attendance, family_attendance, respond_by)
+       VALUES ('special', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
       input.title,
       input.startsAt,
       input.endsAt ?? null,
@@ -1159,6 +1186,7 @@ eventRoutes.post("/events", async (c) => {
       modes.noAttendance ? 1 : 0,
       modes.optionalAttendance ? 1 : 0,
       modes.familyAttendance ? 1 : 0,
+      respondBy,
     ),
     ...teamIds.map((t) => stmt(db, "INSERT INTO event_teams (event_id, team_id) VALUES ((SELECT max(id) FROM events), ?)", t)),
     ...dutyStatements,
@@ -1183,7 +1211,7 @@ eventRoutes.post("/events", async (c) => {
       const ask = modes.noAttendance
         ? t`No need to accept or decline.`
         : modes.familyAttendance || modes.optionalAttendance
-          ? pleaseRespond(who, modes.familyAttendance)
+          ? pleaseRespond(who, modes.familyAttendance, respondBy)
           : select(form, {
               you: "Please let us know if you are coming.",
               one: `Please let us know if ${names} is coming.`,

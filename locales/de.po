@@ -426,6 +426,11 @@ msgid "Club settings (name, colours, logo, region, functions)"
 msgstr "Vereinseinstellungen (Name, Farben, Logo, Region, Funktionen)"
 
 # ai
+#: src/special-attendance.tsx
+msgid "Deadline: {date}"
+msgstr "Frist: {date}"
+
+# ai
 #: src/pages/mail-settings.tsx
 msgid "Own server"
 msgstr "Eigener Server"
@@ -5342,6 +5347,11 @@ msgid "The check for new versions is off. Update pull requests still arrive in y
 msgstr "Die Suche nach neuen Versionen ist aus. Update-Pull-Requests kommen trotzdem in der Kopie deines Vereins auf GitHub an."
 
 # ai
+#: src/special-attendance.tsx
+msgid "Reminders then go out {first} and {last} days before this day"
+msgstr "Erinnert wird dann {first} und {last} Tage vor diesem Tag"
+
+# ai
 #: src/list-import.tsx
 msgid "Choose an age group for every new team."
 msgstr "Wähle für jede neue Mannschaft eine Altersklasse."
@@ -6414,6 +6424,11 @@ msgstr "Seite konnte nicht geladen werden"
 msgctxt "game schedule"
 msgid "Source"
 msgstr "Quelle"
+
+# ai
+#: src/special-attendance.tsx
+msgid "Deadline: {date}. Reminders also go out by themselves, {first} and {last} days before it."
+msgstr "Frist ist {date}, Erinnerungen gehen auch automatisch raus, {first} und {last} Tage vorher."
 
 #: src/format.ts
 msgid "Today"
@@ -12855,6 +12870,11 @@ msgid "Chat {teamName}"
 msgstr "Chat {teamName}"
 
 # ai
+#: src/special-attendance.tsx
+msgid "The deadline was {date}. Reminders no longer go out by themselves."
+msgstr "Die Frist war {date}, Erinnerungen gehen nicht mehr automatisch raus."
+
+# ai
 #: src/pages/join.tsx
 msgid "Setup password"
 msgstr "Einrichtungspasswort"
@@ -13656,6 +13676,11 @@ msgstr "Selbst zu- und absagen {name}"
 msgid "Show update"
 msgstr "Update ansehen"
 
+# ai
+#: worker/domain/notify.ts
+msgid "{ask} Deadline: {date}"
+msgstr "{ask} Frist: {date}"
+
 #: src/pages/profile.tsx
 msgid "Test notification is on its way."
 msgstr "Test-Benachrichtigung ist unterwegs."
@@ -14011,6 +14036,11 @@ msgstr "In OpenStreetMap öffnen"
 msgid "Kick-off {kickoff}"
 msgstr "Anpfiff {kickoff} Uhr"
 
+# ai
+#: worker/routes/events.ts
+msgid "{date}, {time}. Earlier acceptances no longer count. {ask}"
+msgstr "{date}, {time}. Bisherige Zusagen zählen nicht mehr. {ask}"
+
 #: src/avatar.tsx
 msgid "Visible to everyone signed in to the app."
 msgstr "Sichtbar für alle, die in der App angemeldet sind."
@@ -14261,6 +14291,13 @@ msgstr "Angebot zurückgezogen"
 #: modules/gameday/app/pages.tsx
 msgid "{h}:00"
 msgstr "{h} Uhr"
+
+# ai
+#: src/pages/event.tsx
+#: src/pages/special.tsx
+#: worker/routes/events.ts
+msgid "The last day to respond must not be after the event."
+msgstr "Die Frist für die Rückmeldung darf nicht nach dem Termin liegen."
 
 # ai
 #: src/pages/stats.tsx
@@ -14744,6 +14781,11 @@ msgid "These details are kept even when the fixture list is synced again."
 msgstr "Diese Angaben bleiben auch erhalten, wenn der Spielplan neu abgeglichen wird."
 
 # ai
+#: src/special-attendance.tsx
+msgid "Please respond by {date}"
+msgstr "Bitte antworte bis {date}"
+
+# ai
 #: modules/polls/app/settings.tsx
 msgid "Payment details saved."
 msgstr "Bezahlangaben gespeichert."
@@ -14907,6 +14949,11 @@ msgstr "Als Admin arbeiten"
 #: src/pages/stats.tsx
 msgid "All ({all})"
 msgstr "Alle ({all})"
+
+# ai
+#: src/special-attendance.tsx
+msgid "Respond by (optional)"
+msgstr "Rückmeldung bis (optional)"
 
 #: src/faq.tsx
 msgid "My name is missing from the invitation link or is already taken."
@@ -15387,11 +15434,6 @@ msgstr "Neue Versionen kommen als Pull Request in die Kopie deines Vereins auf G
 #: worker/routes/chat.ts
 msgid "You have been muted in this chat."
 msgstr "Du wurdest in diesem Chat stummgeschaltet."
-
-# ai
-#: worker/routes/events.ts
-msgid "{date}, {time}. Please register how many of your family are coming. Earlier acceptances no longer count."
-msgstr "{date}, {time}. Bitte meldet an, wie viele aus eurer Familie kommen. Bisherige Zusagen zählen nicht mehr."
 
 # ai
 #: modules/polls/app/pages.tsx
@@ -18175,6 +18217,11 @@ msgid "No longer invited: {label}"
 msgstr "Nicht mehr eingeladen: {label}"
 
 # ai
+#: worker/routes/events.ts
+msgid "The last day to respond is in the past."
+msgstr "Die Frist für die Rückmeldung liegt in der Vergangenheit."
+
+# ai
 #: modules/duties/module.ts
 msgid "Parents or players sign up for duties at games and special events (cake, timekeeping, washing shirts)."
 msgstr "Eltern oder Spieler tragen sich für Dienste bei Spielen und Sonderterminen ein (Kuchen, Zeitnehmer, Trikots waschen)."
@@ -19032,6 +19079,7 @@ msgstr "Verknüpfen"
 #: worker/routes/admin.ts
 #: worker/routes/events.ts
 #: worker/routes/events.ts
+#: worker/routes/events.ts
 #: worker/routes/plans.ts
 #: worker/routes/plans.ts
 msgid "Invalid date"
@@ -19393,6 +19441,11 @@ msgstr "Sondertermin"
 #: src/pages/chat.tsx
 msgid "Reactions"
 msgstr "Reaktionen"
+
+# ai
+#: src/special-attendance.tsx
+msgid "(over, but a late answer still helps)"
+msgstr "(vorbei, aber auch eine späte Antwort hilft)"
 
 #: src/format.ts
 msgid "never"

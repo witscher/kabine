@@ -2887,10 +2887,17 @@ test("Sondertermine: ohne Anwesenheit, Rückmeldung erforderlich und Anmeldung j
   await eventMenu(c, /^Bearbeiten/);
   const sheet = c.getByRole("dialog", { name: "Termin bearbeiten" });
   await expect(sheet.getByRole("radio", { name: /Keine Antwort nötig/ })).toBeChecked();
-  await sheet.getByRole("radio", { name: /Rückmeldung erforderlich/ }).check();
+  // Choosing the last day to answer takes "response required"
+  await sheet.getByLabel(/^Rückmeldung bis/).fill("2099-07-25");
+  await expect(sheet.getByRole("radio", { name: /Rückmeldung erforderlich/ })).toBeChecked();
+  if (process.env.E2E_SHOTS) {
+    await sheet.getByLabel(/^Rückmeldung bis/).scrollIntoViewIfNeeded();
+    await c.screenshot({ path: `${process.env.E2E_SHOTS}/respond-by-choice.png` });
+  }
   await sheet.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(c.getByText("Rückmeldung erforderlich: Bitte sag zu oder ab.")).toBeVisible();
   // Everyone is open until they answer; the coach sees who and can remind
+  await expect(c.getByText("Frist: Samstag, 25.07.")).toBeVisible();
   const waiting = c.getByRole("region", { name: "Keine Rückmeldung" });
   await expect(waiting).toContainText("Ida");
   await expect(waiting.getByRole("button", { name: /Erinnern|Alle erinnern/ })).toBeVisible();

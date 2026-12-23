@@ -1,4 +1,5 @@
 import { select, t } from "@lingui/core/macro";
+import { todayLocal } from "../lib/time";
 import type { NotificationTopic } from "../../shared/types";
 import { parentsInChargeSql } from "../auth/actor";
 import { isLocale } from "../../shared/i18n";
@@ -155,8 +156,16 @@ export function areYouComing(w: PushFor): string {
   return select(form, { you: "Are you coming?", one: `Is ${names} coming?`, youAnd: `Are ${names} coming?`, other: `Are ${names} coming?` });
 }
 
-/** Special events with "response required": what is asked of whom, per person or for the whole family. */
-export function pleaseRespond(w: PushFor, perFamily: boolean): string {
+/** Special events with "response required": what is asked of whom, per person or for the whole family, and until when. */
+export function pleaseRespond(w: PushFor, perFamily: boolean, respondBy: string | null): string {
+  const ask = whatToSay(w, perFamily);
+  // A reminder after that day asks without it
+  if (!respondBy || respondBy < todayLocal()) return ask;
+  const date = shortDate(respondBy);
+  return t`${ask} Deadline: ${date}`;
+}
+
+function whatToSay(w: PushFor, perFamily: boolean): string {
   if (perFamily) return t`Please register how many of your family are coming.`;
   const form = pushForm(w);
   const names = whoNames(w);

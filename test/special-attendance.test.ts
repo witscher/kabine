@@ -2,11 +2,12 @@
 // Special events: attendance modes). Names invented.
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { shortDateIn } from "../shared/dates";
 import { isRelevantEvent } from "../shared/relevance";
 import { sendDeadlineReminders, sendResponseReminders } from "../worker/cron";
 import type { PushJob } from "../worker/domain/notify";
 import { addDays, localToInstant, todayLocal } from "../worker/lib/time";
-import { api, exec, freshDb, guardian, loginAs, member, migrateRest, one, person, rows, season, team, upgradeFrom } from "./helpers";
+import { api, eventIn, exec, freshDb, guardian, loginAs, member, migrateRest, one, person, rows, season, team, upgradeFrom } from "./helpers";
 
 let wd: number;
 let coach: number;
@@ -163,6 +164,50 @@ describe("without attendance and response required", () => {
     pushes.length = 0;
     expect((await api(`/events/${id}/remind`, { cookie: coachCookie, body: {} })).body).toMatchObject({ persons: 1 });
     expect(await pushesFor(mona)).toEqual([expect.objectContaining({ body: expect.stringContaining("Bitte sag für Kim zu oder ab.") })]);
+  });
+
+  it("respond by: the reminders count from that day, name it, and stop after it; a late answer still counts", async () => {
+    const by = addDays(todayLocal(), 10);
+    const id = (await special({ optionalAttendance: true, respondBy: by }, 30)).body.id as number;
+    expect((await api(`/events/${id}`, { cookie: coachCookie })).body.respondBy).toBe(by);
+    expect((await pushesFor(mona)).at(-1)!.body).toContain(`Bitte sag für Kim zu oder ab. Frist: ${shortDateIn("de", by)}`);
+    const run = async (day: number, hour = "19") => {
+      pushes.length = 0;
+      await sendResponseReminders(env, localToInstant(`${addDays(by, day)}T${hour}:00`));
+      return (await pushesFor(mona)).map((p) => p.body);
+    };
+    expect(await run(-7, "17")).toEqual([]);
+    expect(await run(-7)).toEqual([expect.stringContaining("Bitte sag für Kim zu oder ab.")]);
+    expect(await run(-6)).toEqual([]);
+    expect(await run(-2)).toHaveLength(1);
+    // A later day: both reminders go again before it. Not after it, and not before the event either
+    expect((await patch(id, { respondBy: addDays(by, 10) })).status).toBe(200);
+    expect(await run(3)).toHaveLength(1);
+    expect((await patch(id, { respondBy: addDays(by, 11) })).status).toBe(200);
+    expect([await run(12), await run(18)]).toEqual([[], []]);
+    // The day is over: yes and no still work
+    await exec("UPDATE events SET respond_by = ? WHERE id = ?", addDays(todayLocal(), -1), id);
+    expect((await api(`/events/${id}/responses`, { cookie: await loginAs(mona), body: { personId: kim, status: "yes" } })).status).toBe(200);
+  });
+
+  it("respond by: between today and the event, only where a response is asked, and it moves along", async () => {
+    const day = (n: number) => addDays(todayLocal(), n);
+    expect((await special({ optionalAttendance: true, respondBy: day(6) }, 5)).body.error.code).toBe("respond_by_late");
+    expect((await special({ optionalAttendance: true, respondBy: day(-1) }, 5)).body.error.code).toBe("respond_by_past");
+    expect((await special({ optionalAttendance: true, respondBy: "2026-02-31" }, 5)).status).toBe(400);
+    expect((await special({ noAttendance: true, respondBy: day(3) }, 5)).body.respondBy).toBeNull();
+    const id = (await special({ familyAttendance: true, respondBy: day(5) }, 10)).body.id as number;
+    const by = async () => (await one<{ respond_by: string | null }>("SELECT respond_by FROM events WHERE id = ?", id))!.respond_by;
+    // An older app sends no day: it follows the event, but not into the past
+    await patch(id, { startsAt: `${day(12)}T16:00`, endsAt: null });
+    expect(await by()).toBe(day(7));
+    await patch(id, { startsAt: `${day(3)}T16:00`, endsAt: null });
+    expect(await by()).toBe(day(0));
+    await patch(id, { respondBy: null });
+    expect(await by()).toBeNull();
+    await patch(id, { respondBy: day(2) });
+    await patch(id, { noAttendance: true });
+    expect(await by()).toBeNull();
   });
 
   it("response required: no reminder right after the invitation, and move notices reach everyone invited", async () => {
@@ -342,5 +387,17 @@ describe("migration 202611200300_core_special-event-attendance.sql", () => {
     await exec("INSERT INTO event_family_responses (event_id, anchor_id, count, updated_by, updated_at) VALUES (?, ?, 3, ?, '2026-11-20T10:00:00Z')", id, p, p);
     await exec("DELETE FROM events WHERE id = ?", id);
     expect(await rows("SELECT * FROM event_family_responses")).toEqual([]);
+  });
+});
+
+describe("Update", () => {
+  it("events of a club have no last day to respond", async () => {
+    await upgradeFrom("202612251000_core_respond-by.sql");
+    await season();
+    const t = await team("wC", "wC");
+    const id = await eventIn(t, 4, { kind: "special", title: "Sommerfest" });
+    await exec("UPDATE events SET optional_attendance = 1 WHERE id = ?", id);
+    await migrateRest();
+    expect(await one("SELECT optional_attendance, respond_by FROM events WHERE id = ?", id)).toEqual({ optional_attendance: 1, respond_by: null });
   });
 });

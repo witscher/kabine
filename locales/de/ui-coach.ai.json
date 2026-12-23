@@ -56,5 +56,16 @@
   "Reminders also go out by themselves, {first} and {last} days before the event.": "Erinnerungen gehen auch automatisch raus, {first} und {last} Tage vor dem Termin.",
   "{label} on {when}. {ask}": "{label} am {when}. {ask}",
   "Only one is possible: no answer needed, response required or registration per family.": "Es geht nur eins: keine Antwort nötig, Rückmeldung erforderlich oder Anmeldung je Familie.",
-  "{form, select, you {Please say yes or no.} one {Please say yes or no for {names}.} youAnd {Please say yes or no for each of you.} other {Please say yes or no for {names}.}}": "{form, select, you {Bitte sag zu oder ab.} one {Bitte sag für {names} zu oder ab.} youAnd {Bitte sag für jeden von euch zu oder ab.} other {Bitte sag für {names} zu oder ab.}}"
+  "{form, select, you {Please say yes or no.} one {Please say yes or no for {names}.} youAnd {Please say yes or no for each of you.} other {Please say yes or no for {names}.}}": "{form, select, you {Bitte sag zu oder ab.} one {Bitte sag für {names} zu oder ab.} youAnd {Bitte sag für jeden von euch zu oder ab.} other {Bitte sag für {names} zu oder ab.}}",
+  "{ask} Deadline: {date}": "{ask} Frist: {date}",
+  "{date}, {time}. Earlier acceptances no longer count. {ask}": "{date}, {time}. Bisherige Zusagen zählen nicht mehr. {ask}",
+  "The last day to respond must not be after the event.": "Die Frist für die Rückmeldung darf nicht nach dem Termin liegen.",
+  "The last day to respond is in the past.": "Die Frist für die Rückmeldung liegt in der Vergangenheit.",
+  "Respond by (optional)": "Rückmeldung bis (optional)",
+  "Reminders then go out {first} and {last} days before this day": "Erinnert wird dann {first} und {last} Tage vor diesem Tag",
+  "Deadline: {date}": "Frist: {date}",
+  "(over, but a late answer still helps)": "(vorbei, aber auch eine späte Antwort hilft)",
+  "Please respond by {date}": "Bitte antworte bis {date}",
+  "The deadline was {date}. Reminders no longer go out by themselves.": "Die Frist war {date}, Erinnerungen gehen nicht mehr automatisch raus.",
+  "Deadline: {date}. Reminders also go out by themselves, {first} and {last} days before it.": "Frist ist {date}, Erinnerungen gehen auch automatisch raus, {first} und {last} Tage vorher."
 }

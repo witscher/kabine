@@ -2,7 +2,7 @@
 import { RESPONSE_REMINDER_DAYS } from "../../shared/attendance";
 import { stmt } from "../lib/db";
 import { localToInstant } from "../lib/time";
-import { asksForResponse, deadlineInstant, type EventRow, type TeamInfo } from "./events";
+import { asksForResponse, deadlineInstant, responseDue, type EventRow, type TeamInfo } from "./events";
 
 /** Reminder to everyone without a response: this long before the decline deadline. */
 export const REMIND_BEFORE_DEADLINE_MS = 24 * 3_600_000;
@@ -11,8 +11,7 @@ export const GAME_REMINDER_DAYS = 3;
 
 /**
  * For an event moved to its current start (`e` as read after the update): while the new start is ahead, an
- * attendance record of the old date goes, and a reminder sent before the reminder window of the new start opened
- * goes again in that window. One sent within that window (a small move) is not repeated.
+ * attendance record of the old date goes, and the reminders of the new date go out again.
  */
 export function afterMoveStatements(db: D1Database, e: EventRow, teams: TeamInfo[], now = Date.now()): D1PreparedStatement[] {
   const start = localToInstant(e.starts_at);
@@ -25,9 +24,19 @@ export function afterMoveStatements(db: D1Database, e: EventRow, teams: TeamInfo
       stmt(db, "UPDATE events SET attendance_recorded_at = NULL WHERE id = ?", e.id),
     );
   }
+  return [...out, ...remindAgainStatements(db, e, teams)];
+}
+
+/**
+ * For another start or last day to answer: a reminder sent before its new reminder window opened goes again in that
+ * window. One sent within that window (a small move) is not repeated.
+ */
+export function remindAgainStatements(db: D1Database, e: EventRow, teams: TeamInfo[]): D1PreparedStatement[] {
+  const out: D1PreparedStatement[] = [];
+  const start = localToInstant(e.starts_at);
   const asked = asksForResponse(e);
-  const last = asked ? start - RESPONSE_REMINDER_DAYS.last * 86_400_000 : deadlineInstant(e, teams) - REMIND_BEFORE_DEADLINE_MS;
-  const first = start - (asked ? RESPONSE_REMINDER_DAYS.first : GAME_REMINDER_DAYS) * 86_400_000;
+  const last = asked ? responseDue(e) - RESPONSE_REMINDER_DAYS.last * 86_400_000 : deadlineInstant(e, teams) - REMIND_BEFORE_DEADLINE_MS;
+  const first = asked ? responseDue(e) - RESPONSE_REMINDER_DAYS.first * 86_400_000 : start - GAME_REMINDER_DAYS * 86_400_000;
   if (e.reminder_sent_at && Date.parse(e.reminder_sent_at) < last) {
     out.push(stmt(db, "UPDATE events SET reminder_sent_at = NULL WHERE id = ?", e.id));
   }

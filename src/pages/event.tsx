@@ -1,7 +1,7 @@
 import { plural, select, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "preact/hooks";
-import { type AttendanceMark, defaultMark, unexcusedAllowed } from "../../shared/attendance";
+import { type AttendanceMark, defaultMark, movedRespondBy, unexcusedAllowed } from "../../shared/attendance";
 import type { EventDetail, LeaderRole, LocationRef, MyParticipation, ParticipantDetail, RosterEntry } from "../../shared/types";
 import { api, errorMessage } from "../api";
 import { dutyLines, helperPath, neededText } from "../duties";
@@ -222,7 +222,7 @@ export function EventPage({ id }: { id: string }) {
             {leaders}
             {moduleSections}
             {event.counts && !event.participants ? <TeamCounts counts={event.counts} /> : null}
-            {event.families ? <FamilyOverviewCard families={event.families} /> : null}
+            {event.families ? <FamilyOverviewCard families={event.families} respondBy={event.respondBy} /> : null}
             {event.optionalYes ? <OptionalYesCard event={event} /> : null}
           </>
         )}
@@ -613,7 +613,7 @@ function CoachView({ event, onChanged }: { event: EventDetail; onChanged: () => 
     `${p.name}${grouped ? ` (${(p.teamIds.length ? p.teamIds : [p.teamId]).map(teamName).join(" · ")})` : ""}${p.isHelper ? ` · ${t`Stand-in`}` : ""}`;
 
   const sheet = person ? <ParticipantSheet event={event} p={person} onClose={() => setPerson(null)} onDone={refresh} /> : null;
-  const families = event.familyAttendance && event.families ? <FamilyOverviewCard families={event.families} onRemind={canRemind ? () => remind() : undefined} /> : null;
+  const families = event.familyAttendance && event.families ? <FamilyOverviewCard families={event.families} respondBy={event.respondBy} onRemind={canRemind ? () => remind() : undefined} /> : null;
   if (recording) {
     return (
       <>
@@ -640,7 +640,7 @@ function CoachView({ event, onChanged }: { event: EventDetail; onChanged: () => 
         {open.length || asked ? <Tile kind="dark" n={asked ? waiting.length : open.length} label={t`open`} /> : null}
       </div>
 
-      {asked && waiting.length && canRemind ? <WaitingCard names={waiting.map(nameFor)} onRemind={() => remind()} onSelect={(i) => setPerson(waiting[i]!)} /> : null}
+      {asked && waiting.length && canRemind ? <WaitingCard names={waiting.map(nameFor)} respondBy={event.respondBy} onRemind={() => remind()} onSelect={(i) => setPerson(waiting[i]!)} /> : null}
 
       {missing.length && !asked ? (
         <section class="card card-body" aria-label={t({ message: "Missing", context: "responses" })}>
@@ -1020,7 +1020,10 @@ function EditSheet({ event, onClose, onDone }: { event: EventDetail; onClose: ()
     noAttendance: event.noAttendance,
     optionalAttendance: event.optionalAttendance,
     familyAttendance: event.familyAttendance,
+    respondBy: event.respondBy,
   });
+  // Until another day is chosen, the last day to answer moves along with the event
+  const shown = date && modes.respondBy && modes.respondBy === event.respondBy ? { ...modes, respondBy: movedRespondBy(modes.respondBy, event.startsAt, date, todayLocal()) } : modes;
   // Switching to registration per family: responses given so far no longer count (they stay stored)
   const answered = (event.participants ?? []).filter((p) => p.respondedAt).length;
   const accepted = (event.participants ?? []).filter((p) => p.respondedAt && p.status === "yes").length;
@@ -1049,7 +1052,7 @@ function EditSheet({ event, onClose, onDone }: { event: EventDetail; onClose: ()
       </Field>
       <EventTeamsField state={teams} />
       <ul class="list" aria-label={t`Responses`}>
-        <AttendanceModeChoice value={modes} onChange={setModes} />
+        <AttendanceModeChoice value={shown} eventDate={date} onChange={setModes} />
       </ul>
       {modes.familyAttendance && !event.familyAttendance && !past ? (
         <Notice kind="warn" icon="alert">
@@ -1073,8 +1076,12 @@ function EditSheet({ event, onClose, onDone }: { event: EventDetail; onClose: ()
             toast(t`The event must be in the future.`, "error");
             return;
           }
+          if (shown.respondBy && shown.respondBy > date) {
+            toast(t`The last day to respond must not be after the event.`, "error");
+            return;
+          }
           await teams.save();
-          const body: Record<string, unknown> = { title: title.trim(), notes: notes.trim() || null, ...modes };
+          const body: Record<string, unknown> = { title: title.trim(), notes: notes.trim() || null, ...shown };
           if (!past) Object.assign(body, { startsAt: `${date}T${start}`, endsAt: end ? `${date}T${end}` : null, ...place });
           await api.patch(`/events/${event.id}`, body);
           toast(moved ? t`Saved, everyone has been informed.` : t`Saved.`);

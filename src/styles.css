@@ -3613,6 +3613,15 @@ button.chip {
   padding-top: 0;
   padding-left: 48px;
 }
+.choice-date {
+  flex-wrap: wrap;
+}
+.choice-date .main {
+  flex: 1 1 200px;
+}
+.choice-date .input {
+  flex: 0 1 180px;
+}
 .list > .choice-head + li {
   border-top: 0;
 }

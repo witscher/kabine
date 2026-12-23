@@ -386,6 +386,10 @@ msgstr "by appearances"
 msgid "Club settings (name, colours, logo, region, functions)"
 msgstr "Club settings (name, colours, logo, region, functions)"
 
+#: src/special-attendance.tsx
+msgid "Deadline: {date}"
+msgstr "Deadline: {date}"
+
 #: src/pages/mail-settings.tsx
 msgid "Own server"
 msgstr "Own server"
@@ -4772,6 +4776,10 @@ msgstr "Ready"
 msgid "The check for new versions is off. Update pull requests still arrive in your club's copy on GitHub."
 msgstr "The check for new versions is off. Update pull requests still arrive in your club's copy on GitHub."
 
+#: src/special-attendance.tsx
+msgid "Reminders then go out {first} and {last} days before this day"
+msgstr "Reminders then go out {first} and {last} days before this day"
+
 #: src/list-import.tsx
 msgid "Choose an age group for every new team."
 msgstr "Choose an age group for every new team."
@@ -5737,6 +5745,10 @@ msgstr "The page could not be loaded"
 msgctxt "game schedule"
 msgid "Source"
 msgstr "Source"
+
+#: src/special-attendance.tsx
+msgid "Deadline: {date}. Reminders also go out by themselves, {first} and {last} days before it."
+msgstr "Deadline: {date}. Reminders also go out by themselves, {first} and {last} days before it."
 
 #: src/format.ts
 msgid "Today"
@@ -11474,6 +11486,10 @@ msgstr "Children in this team have no own access. The parents use the app for {f
 msgid "Chat {teamName}"
 msgstr "Chat {teamName}"
 
+#: src/special-attendance.tsx
+msgid "The deadline was {date}. Reminders no longer go out by themselves."
+msgstr "The deadline was {date}. Reminders no longer go out by themselves."
+
 #: src/pages/join.tsx
 msgid "Setup password"
 msgstr "Setup password"
@@ -12175,6 +12191,10 @@ msgstr "Respond themselves {name}"
 msgid "Show update"
 msgstr "Show update"
 
+#: worker/domain/notify.ts
+msgid "{ask} Deadline: {date}"
+msgstr "{ask} Deadline: {date}"
+
 #: src/pages/profile.tsx
 msgid "Test notification is on its way."
 msgstr "Test notification is on its way."
@@ -12504,6 +12524,10 @@ msgstr "Open in OpenStreetMap"
 msgid "Kick-off {kickoff}"
 msgstr "Kick-off {kickoff}"
 
+#: worker/routes/events.ts
+msgid "{date}, {time}. Earlier acceptances no longer count. {ask}"
+msgstr "{date}, {time}. Earlier acceptances no longer count. {ask}"
+
 #: src/avatar.tsx
 msgid "Visible to everyone signed in to the app."
 msgstr "Visible to everyone signed in to the app."
@@ -12726,6 +12750,12 @@ msgstr "Offer withdrawn"
 #: modules/gameday/app/pages.tsx
 msgid "{h}:00"
 msgstr "{h}:00"
+
+#: src/pages/event.tsx
+#: src/pages/special.tsx
+#: worker/routes/events.ts
+msgid "The last day to respond must not be after the event."
+msgstr "The last day to respond must not be after the event."
 
 #: src/pages/stats.tsx
 msgid "at short notice"
@@ -13158,6 +13188,10 @@ msgstr "The location is still used in a training plan."
 msgid "These details are kept even when the fixture list is synced again."
 msgstr "These details are kept even when the fixture list is synced again."
 
+#: src/special-attendance.tsx
+msgid "Please respond by {date}"
+msgstr "Please respond by {date}"
+
 #: modules/polls/app/settings.tsx
 msgid "Payment details saved."
 msgstr "Payment details saved."
@@ -13303,6 +13337,10 @@ msgstr "Work as admin"
 #: src/pages/stats.tsx
 msgid "All ({all})"
 msgstr "All ({all})"
+
+#: src/special-attendance.tsx
+msgid "Respond by (optional)"
+msgstr "Respond by (optional)"
 
 #: src/faq.tsx
 msgid "My name is missing from the invitation link or is already taken."
@@ -13735,10 +13773,6 @@ msgstr "New versions arrive as a pull request in your club's copy on GitHub. Mer
 #: worker/routes/chat.ts
 msgid "You have been muted in this chat."
 msgstr "You have been muted in this chat."
-
-#: worker/routes/events.ts
-msgid "{date}, {time}. Please register how many of your family are coming. Earlier acceptances no longer count."
-msgstr "{date}, {time}. Please register how many of your family are coming. Earlier acceptances no longer count."
 
 #: modules/polls/app/pages.tsx
 msgid "Poll saved."
@@ -16239,6 +16273,10 @@ msgstr "Who is approved?"
 msgid "No longer invited: {label}"
 msgstr "No longer invited: {label}"
 
+#: worker/routes/events.ts
+msgid "The last day to respond is in the past."
+msgstr "The last day to respond is in the past."
+
 #: modules/duties/module.ts
 msgid "Parents or players sign up for duties at games and special events (cake, timekeeping, washing shirts)."
 msgstr "Parents or players sign up for duties at games and special events (cake, timekeeping, washing shirts)."
@@ -17005,6 +17043,7 @@ msgstr "Link schedule"
 #: worker/routes/admin.ts
 #: worker/routes/events.ts
 #: worker/routes/events.ts
+#: worker/routes/events.ts
 #: worker/routes/plans.ts
 #: worker/routes/plans.ts
 msgid "Invalid date"
@@ -17325,6 +17364,10 @@ msgstr "Special event"
 #: src/pages/chat.tsx
 msgid "Reactions"
 msgstr "Reactions"
+
+#: src/special-attendance.tsx
+msgid "(over, but a late answer still helps)"
+msgstr "(over, but a late answer still helps)"
 
 #: src/format.ts
 msgid "never"

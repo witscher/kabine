@@ -47,6 +47,8 @@ export interface EventRow {
   optional_attendance: number;
   /** Special event: each family says how many people come (event_family_responses) */
   family_attendance: number;
+  /** The two modes before: the last day to answer, local date (reminders count from it) */
+  respond_by: string | null;
   decline_hours: number | null;
   cancelled_at: string | null;
   cancelled_by: number | null;
@@ -480,6 +482,15 @@ export function asksForResponse(e: Pick<EventRow, "kind" | "no_attendance" | "op
   return e.kind === "special" && e.no_attendance !== 1 && (e.optional_attendance === 1 || e.family_attendance === 1);
 }
 
+/**
+ * Until when an answer is wanted: the evening of the last day to answer, else the start. The hour is when the reminders
+ * go out, so not midnight. A later answer still counts.
+ */
+export function responseDue(e: Pick<EventRow, "starts_at" | "respond_by">): number {
+  const evening = e.respond_by ? `${e.respond_by}T18:00` : e.starts_at;
+  return localToInstant(evening < e.starts_at ? evening : e.starts_at);
+}
+
 /** Whose answer is missing: these people get the reminders. Optional trainings ask nobody. */
 export function waitsForResponse(p: Pick<Participant, "status" | "optional" | "asked">): boolean {
   return p.status === "open" && (!p.optional || p.asked);
@@ -860,6 +871,7 @@ export function toSummary(e: EventRow, ctx: EventContext, actor: Actor, now: num
     noAttendance: isNoAttendance(e),
     optionalAttendance: e.kind === "special" && e.optional_attendance === 1 && e.no_attendance !== 1,
     familyAttendance: ctx.families.has(e.id),
+    respondBy: asksForResponse(e) ? e.respond_by : null,
     myFamily: myFamily(ctx.families.get(e.id), actor),
     cancelled: e.cancelled_at
       ? {

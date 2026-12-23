@@ -24,7 +24,7 @@ import { Button, CoachMark, Empty, ErrorBox, Segmented, StatusPill, useDocumentT
 import { isLiveWindow, LiveCard } from "../live";
 import { ResultLine } from "../result";
 import { isOwnEvent, isRelevantEvent } from "../../shared/relevance";
-import { FamilyShort } from "../special-attendance";
+import { FamilyShort, RespondByLine } from "../special-attendance";
 
 const kindLabel = () => ({ training: t`Training`, game: t`Game`, special: t`Event` }) as const;
 
@@ -196,6 +196,7 @@ function NextCard({ event, onDecline, later = false }: { event: EventSummary; on
             </div>
           </div>
         ) : null}
+        <RespondByLine event={event} />
         {event.familyAttendance ? (
           <FamilyShort event={event} />
         ) : single ? (

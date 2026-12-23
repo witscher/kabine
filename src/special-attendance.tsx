@@ -8,6 +8,7 @@ import { RESPONSE_REMINDER_DAYS } from "../shared/attendance";
 import type { EventDetail, EventSummary, FamilyOverview, MyFamily } from "../shared/types";
 import { api } from "./api";
 import { refreshBadge } from "./badge";
+import { longDate, shortDate, todayLocal } from "./format";
 import { invalidate } from "./store";
 import { Button, Notice, toast, useUniqueId } from "./ui";
 
@@ -15,21 +16,26 @@ export interface AttendanceModes {
   noAttendance: boolean;
   optionalAttendance: boolean;
   familyAttendance: boolean;
+  /** The last day to answer, only with one of the last two */
+  respondBy: string | null;
 }
 
-export const NO_MODE: AttendanceModes = { noAttendance: false, optionalAttendance: false, familyAttendance: false };
+export const NO_MODE: AttendanceModes = { noAttendance: false, optionalAttendance: false, familyAttendance: false, respondBy: null };
 
 /**
  * How do those invited respond? One question with three answers, as rows for a `<ul class="list">`. Without any mode
  * everyone counts as coming until they decline; the server refuses two modes at once. Registration per family is a
- * box under "response required": there too, whoever has not answered is reminded. It always shows; ticking it takes
- * that answer, another answer unticks it.
+ * box under "response required": there too, whoever has not answered is reminded. It always shows, as does the last day
+ * to answer; using either takes that answer, another answer clears both. eventDate: no later day can be chosen.
  */
-export function AttendanceModeChoice({ value, onChange }: { value: AttendanceModes; onChange: (v: AttendanceModes) => void }) {
+export function AttendanceModeChoice({ value, eventDate, onChange }: { value: AttendanceModes; eventDate: string; onChange: (v: AttendanceModes) => void }) {
   const name = useUniqueId();
+  const { first, last } = RESPONSE_REMINDER_DAYS;
   const current = value.noAttendance ? "noAttendance" : value.optionalAttendance || value.familyAttendance ? "optionalAttendance" : null;
-  const choose = (mode: keyof AttendanceModes | null) => onChange(mode ? { ...NO_MODE, [mode]: true } : NO_MODE);
-  const answers: { mode: keyof AttendanceModes | null; label: string; sub: string }[] = [
+  type Mode = Exclude<keyof AttendanceModes, "respondBy">;
+  const choose = (mode: Mode | null, respondBy = value.respondBy) =>
+    onChange(mode ? { ...NO_MODE, [mode]: true, respondBy: mode === "noAttendance" ? null : respondBy } : NO_MODE);
+  const answers: { mode: Mode | null; label: string; sub: string }[] = [
     { mode: null, label: t`Everyone comes, whoever can't declines`, sub: t`As for training` },
     { mode: "optionalAttendance", label: t`Response required (RSVP)`, sub: t`Everyone says yes or no. Whoever has not answered is reminded.` },
     { mode: "noAttendance", label: t`No answer needed`, sub: t`Whoever wants to just comes along` },
@@ -49,21 +55,42 @@ export function AttendanceModeChoice({ value, onChange }: { value: AttendanceMod
             </span>
           </label>
           {a.mode === "optionalAttendance" ? (
-            <label class="list-row choice-row choice-sub">
-              <input
-                type="checkbox"
-                checked={value.familyAttendance}
-                onChange={(e) => choose((e.target as HTMLInputElement).checked ? "familyAttendance" : "optionalAttendance")}
-              />
-              <span class="main">
-                <span class="title">
-                  <Trans>Families register together</Trans>
+            <>
+              <label class="list-row choice-row choice-sub">
+                <input
+                  type="checkbox"
+                  checked={value.familyAttendance}
+                  onChange={(e) => choose((e.target as HTMLInputElement).checked ? "familyAttendance" : "optionalAttendance")}
+                />
+                <span class="main">
+                  <span class="title">
+                    <Trans>Families register together</Trans>
+                  </span>
+                  <span class="sub">
+                    <Trans>One registration per family with the number of people, for example for the summer party</Trans>
+                  </span>
                 </span>
-                <span class="sub">
-                  <Trans>One registration per family with the number of people, for example for the summer party</Trans>
-                </span>
-              </span>
-            </label>
+              </label>
+              <div class="list-row choice-sub choice-date">
+                <label class="main" for={`${name}-by`}>
+                  <span class="title">
+                    <Trans>Respond by (optional)</Trans>
+                  </span>
+                  <span class="sub">
+                    <Trans>Reminders then go out {first} and {last} days before this day</Trans>
+                  </span>
+                </label>
+                <input
+                  id={`${name}-by`}
+                  class="input"
+                  type="date"
+                  value={value.respondBy ?? ""}
+                  min={todayLocal()}
+                  max={eventDate}
+                  onInput={(e) => choose(value.familyAttendance ? "familyAttendance" : "optionalAttendance", (e.target as HTMLInputElement).value || null)}
+                />
+              </div>
+            </>
           ) : null}
         </li>
       ))}
@@ -88,6 +115,7 @@ export function AttendanceModeNotice({ event }: { event: EventSummary }) {
     return (
       <Notice icon="info">
         <Trans>Response required: please say yes or no.</Trans>
+        <RespondBy event={event} />
       </Notice>
     );
   }
@@ -95,10 +123,38 @@ export function AttendanceModeNotice({ event }: { event: EventSummary }) {
     return (
       <Notice icon="info">
         <Trans>Registration per family: please say how many of your family are coming.</Trans>
+        <RespondBy event={event} />
       </Notice>
     );
   }
   return null;
+}
+
+/** Until when an answer is wanted, in bold; after that day also that a late one still counts. */
+function RespondBy({ event }: { event: EventSummary }) {
+  if (!event.respondBy || event.isPast) return null;
+  const date = longDate(event.respondBy);
+  return (
+    <>
+      {" "}
+      <strong>
+        <Trans>Deadline: {date}</Trans>
+      </strong>
+      {event.respondBy < todayLocal() ? <> {t`(over, but a late answer still helps)`}</> : null}
+    </>
+  );
+}
+
+/** On the start page: the last day to answer, as long as an own answer is missing. */
+export function RespondByLine({ event }: { event: EventSummary }) {
+  const waiting = event.familyAttendance ? event.myFamily?.count === null : event.mine.some((m) => m.participant && m.status === "open");
+  if (!event.respondBy || !waiting || event.cancelled || event.isPast) return null;
+  const date = shortDate(event.respondBy);
+  return (
+    <p class="small muted">
+      <Trans>Please respond by {date}</Trans>
+    </p>
+  );
 }
 
 const personsText = (n: number) => plural(n, { one: "# person", other: "# people" });
@@ -193,7 +249,7 @@ export function FamilyCard({ event, family, onChanged }: { event: EventSummary; 
 }
 
 /** Registration per family: numbers and registered families for coaches, admins and organisers. */
-export function FamilyOverviewCard({ families, onRemind }: { families: FamilyOverview; onRemind?: () => Promise<void> }) {
+export function FamilyOverviewCard({ families, respondBy, onRemind }: { families: FamilyOverview; respondBy: string | null; onRemind?: () => Promise<void> }) {
   const registered = families.registered;
   const waiting = families.waiting ?? [];
   return (
@@ -222,7 +278,7 @@ export function FamilyOverviewCard({ families, onRemind }: { families: FamilyOve
           </div>
         </div>
       </div>
-      {waiting.length && onRemind ? <WaitingCard names={waiting} onRemind={onRemind} /> : null}
+      {waiting.length && onRemind ? <WaitingCard names={waiting} respondBy={respondBy} onRemind={onRemind} /> : null}
       <section class="card card-body" aria-label={t`Registered families`}>
         <h2 class="section-title" style={{ margin: 0 }}>
           {plural(registered, { one: "Registered · # family", other: "Registered · # families" })}
@@ -252,8 +308,9 @@ export function FamilyOverviewCard({ families, onRemind }: { families: FamilyOve
  * "Response required": who has not answered yet, for coaches and admins, with the button to remind them all. onSelect
  * opens a person (families have none).
  */
-export function WaitingCard({ names, onRemind, onSelect }: { names: string[]; onRemind: () => Promise<void>; onSelect?: (index: number) => void }) {
+export function WaitingCard({ names, respondBy, onRemind, onSelect }: { names: string[]; respondBy: string | null; onRemind: () => Promise<void>; onSelect?: (index: number) => void }) {
   const { first, last } = RESPONSE_REMINDER_DAYS;
+  const date = respondBy ? shortDate(respondBy) : "";
   return (
     <section class="card dark card-body" aria-label={t`No response`}>
       <div class="row-gap waiting-head">
@@ -276,9 +333,11 @@ export function WaitingCard({ names, onRemind, onSelect }: { names: string[]; on
         )}
       </div>
       <p class="small">
-        <Trans>
-          Reminders also go out by themselves, {first} and {last} days before the event.
-        </Trans>
+        {!respondBy
+          ? t`Reminders also go out by themselves, ${first} and ${last} days before the event.`
+          : respondBy < todayLocal()
+            ? t`The deadline was ${date}. Reminders no longer go out by themselves.`
+            : t`Deadline: ${date}. Reminders also go out by themselves, ${first} and ${last} days before it.`}
       </p>
     </section>
   );
