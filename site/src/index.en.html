@@ -22,24 +22,38 @@
 </header>
 
 <main>
-<div class="hero">
+<div class="stage">
+  <div class="wrap">
+    <div class="slides" data-carousel data-progress data-label="Kabine at a glance" data-item="slide">
+      <div class="slide slide-intro">
+        <div class="intro-text">
+          <p class="eyebrow">Free · open source · for any club</p>
+          <h1>Team organisation <mark>made simple</mark>. Free and ad-free – forever.</h1>
+        </div>
+        <div class="intro-shots" aria-hidden="true">
+          <img src="/shots/en/01-events.webp" alt="" width="390" height="844" fetchpriority="high">
+          <img src="/shots/en/03-coach-responses.webp" alt="" width="390" height="844">
+        </div>
+      </div>
+      <figure class="slide slide-handball">
+        <img src="/sports/handball-1200.webp" srcset="/sports/handball-1200.webp 1200w, /sports/handball-1600.webp 1600w" sizes="(max-width: 560px) 160vw, (max-width: 1120px) 100vw, 1080px" width="1600" height="900" alt="Handball goalkeeper stretching for a shot in the hall" loading="lazy">
+        <figcaption><span class="slide-title">Kabine for <mark>handball</mark></span><small class="credit">Photo: Andreas Arndt</small></figcaption>
+      </figure>
+      <figure class="slide slide-football">
+        <img src="/sports/football-1200.webp" srcset="/sports/football-1200.webp 1200w, /sports/football-2000.webp 2000w" sizes="(max-width: 560px) 160vw, (max-width: 1120px) 100vw, 1080px" width="2000" height="1125" alt="Football boot about to strike the ball on the pitch" loading="lazy">
+        <figcaption><span class="slide-title">Kabine for <mark>football</mark></span><small class="credit">Photo: <a href="https://unsplash.com/photos/lQpFRPrepQ8">Md Mahdi</a> / <a href="https://unsplash.com/">Unsplash</a></small></figcaption>
+      </figure>
+      <figure class="slide slide-volleyball">
+        <img src="/sports/volleyball-1200.webp" srcset="/sports/volleyball-1200.webp 1200w, /sports/volleyball-2000.webp 2000w" sizes="(max-width: 560px) 160vw, (max-width: 1120px) 100vw, 1080px" width="2000" height="1125" alt="Volleyball player tossing the ball for a serve" loading="lazy">
+        <figcaption><span class="slide-title">Kabine for <mark>volleyball</mark></span><small class="credit">Photo: <a href="https://unsplash.com/photos/ZWVNmbPr1FA">Taiki Ishikawa</a> / <a href="https://unsplash.com/">Unsplash</a></small></figcaption>
+      </figure>
+    </div>
+  </div>
+</div>
+
+<div class="hero hero-info">
   <div class="wrap">
     <div>
-      <p class="eyebrow">Free · open source · for any club</p>
-      <h1>Team organisation <mark>made simple</mark>. Free and ad-free – forever.</h1>
-      <section class="proof" aria-label="What users say">
-        <p class="proof-score"><span class="stars" aria-hidden="true">★★★★★</span> <strong>4.9 / 5</strong><span class="sr-only"> stars</span></p>
-        <ul class="proof-stats">
-          <li><strong>100%</strong> find Kabine helpful</li>
-          <li><strong>89%</strong> “wouldn’t want to miss it”</li>
-          <li><strong>91%</strong> use it daily or several times a week</li>
-        </ul>
-        <div class="quotes" data-carousel>
-          <figure class="quote"><blockquote>“I’ve had sooo many apps (x, y and z*), but none was this practical and versatile and still so intuitive.”</blockquote></figure>
-          <figure class="quote"><blockquote>“A great idea and brilliantly done. I’m seriously impressed!”</blockquote></figure>
-        </div>
-        <p class="proof-note">User survey in a handball club with more than 400 active app users, as of December 2026, still running; quotes translated from German. * Well-known team apps we leave unnamed to be fair.</p>
-      </section>
       <p class="lead">Trainings and games with yes/no responses, squads, team chat, helper duties and carpools. For players, parents and coaches, installable on the phone, no app store.</p>
       <div class="cta">
         <a class="btn primary" href="#demo">Try the demo</a>
@@ -52,10 +66,19 @@
         <li>AGPL-3.0</li>
       </ul>
     </div>
-    <div class="hero-shots" aria-hidden="true">
-      <img src="/shots/en/01-events.webp" alt="" width="390" height="844" fetchpriority="high">
-      <img src="/shots/en/03-coach-responses.webp" alt="" width="390" height="844">
-    </div>
+    <section class="proof" aria-label="What users say">
+      <p class="proof-score"><span class="stars" aria-hidden="true">★★★★★</span> <strong>4.9 / 5</strong><span class="sr-only"> stars</span></p>
+      <ul class="proof-stats">
+        <li><strong>100%</strong> find Kabine helpful</li>
+        <li><strong>89%</strong> “wouldn’t want to miss it”</li>
+        <li><strong>91%</strong> use it daily or several times a week</li>
+      </ul>
+      <div class="quotes" data-carousel>
+        <figure class="quote"><blockquote>“I’ve had sooo many apps (x, y and z*), but none was this practical and versatile and still so intuitive.”</blockquote></figure>
+        <figure class="quote"><blockquote>“A great idea and brilliantly done. I’m seriously impressed!”</blockquote></figure>
+      </div>
+      <p class="proof-note">User survey in a handball club with more than 400 active app users, as of December 2026, still running; quotes translated from German. * Well-known team apps we leave unnamed to be fair.</p>
+    </section>
   </div>
 </div>
 
@@ -104,7 +127,7 @@
     <div class="grid g3">
       <div class="card"><h3>Helper duties</h3><p>Cake, cash desk, referees: duties for home games with templates and a live plan; parents sign up themselves.</p><a class="more-link" href="/en/features/helper-duties/">More on helper duties</a></div>
       <div class="card"><h3>Carpools</h3><p>Parents offer seats, players book one. The team chat reminds before the game while someone is still looking.</p><a class="more-link" href="/en/features/carpools/">More on carpools</a></div>
-      <div class="card"><h3>Modules for the club</h3><p>Fixtures from handball4all, games from spreadsheets, youth referees, sign-in codes by SMS. All switchable.</p></div>
+      <div class="card"><h3>Modules for the club</h3><p>Fixtures from handball4all, handball.net and SAMS (volleyball), games from spreadsheets, youth referees, sign-in codes by SMS. All switchable.</p></div>
       <div class="card"><h3>Season change</h3><p>Invited once, in for good: at the new season players move up to the team of their new age class, with a preview. Access stays, nobody needs a new invitation.</p></div>
       <div class="card"><h3>Kabine is colourful</h3><p>Upload the club logo, pick a main and an accent colour: the app appears in the club colours, with a preview while you choose.</p></div>
       <div class="card"><h3>Attendance</h3><p>Recorded in a minute after the event: present, excused, unexcused. At the end of the season there are the statistics.</p><a class="more-link" href="/en/features/attendance/">More on attendance</a></div>
@@ -212,7 +235,7 @@
       <details class="faq"><summary>Do children need their own phone or an e-mail address?</summary><p>No. Parents respond for their children. Children with a device of their own get access by link, without an e-mail address and without a phone number. Parents decide what their child may do in the app and approve profile pictures.</p></details>
       <details class="faq"><summary>How much work is running it?</summary><p>Installing takes about 30 minutes. After that there is no server to look after: updates arrive as pull requests in the club's copy and are taken over with one click, the season change runs once a year with a wizard, and the data export saves everything to a file. Coaches manage their teams themselves.</p></details>
       <details class="faq"><summary>What happens if we stop?</summary><p>The club exports its data and deletes the Worker, database, KV store and queue in its own Cloudflare account. Then the data is gone. There is no provider to cancel or to ask for deletion.</p></details>
-      <details class="faq"><summary>Which sports does Kabine suit?</summary><p>Kabine started in a handball club and brings age groups, playing times, helper duties and the game schedules from handball4all for handball. Football and other sports have basic settings. More sports and fixture systems can be contributed on GitHub.</p></details>
+      <details class="faq"><summary>Which sports does Kabine suit?</summary><p>Kabine started in a handball club and brings age groups, playing times, helper duties and the game schedules from handball4all and handball.net for handball. Volleyball has its own age groups, playing times and helper duties too, with game schedules from SAMS. Football and other sports have basic settings. More sports and fixture systems can be contributed on GitHub.</p></details>
       <details class="faq"><summary>Is there support?</summary><p>Kabine is free software without commercial support. Questions, bugs and ideas go into the issues on GitHub. You can try everything in the demo first.</p></details>
     </div>
   </div>
@@ -225,7 +248,7 @@
     <p class="sub">Kabine is built so that clubs can contribute with Claude Code, Codex, Cursor or another agent: a module, a fixture connector or a sport is a folder of its own. A generator creates the skeleton, and tests show at once what is missing.</p>
     <div class="grid g3">
       <div class="card"><h3>Modules</h3><p>Polls, documents, statistics: functions a club can switch on. New modules start as beta and switched off.</p></div>
-      <div class="card"><h3>Game schedules</h3><p>handball360, nuLiga, SAMS, basketball-bund and more, through permitted access only: official interfaces, public exports or the association's permission.</p></div>
+      <div class="card"><h3>Game schedules</h3><p>handball360, nuLiga, basketball-bund and more, through permitted access only: official interfaces, public exports or the association's permission.</p></div>
       <div class="card"><h3>Sports</h3><p>Age groups, playing times and typical helper duties of your sport, as one file.</p></div>
     </div>
     <figure class="review">

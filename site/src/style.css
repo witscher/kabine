@@ -70,12 +70,61 @@ img { max-width: 100%; height: auto; display: block; }
 .btn:hover { transform: translateY(-1px); }
 .facts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 26px; padding: 0; list-style: none; font-size: 15px; color: var(--on-dark); }
 .facts li::before { content: "✓ "; color: var(--yellow); font-weight: 700; }
-.hero-shots { display: flex; gap: 14px; justify-content: center; transform: rotate(3deg); }
-.hero-shots img:nth-child(2) { margin-top: 36px; }
-.hero-shots img { width: 46%; border-radius: 22px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5); border: 1px solid #333; }
-@media (max-width: 860px) { .hero .wrap { grid-template-columns: minmax(0, 1fr); } .hero-shots { transform: none; } .hero-shots img { width: 44%; } }
+@media (max-width: 860px) { .hero .wrap { grid-template-columns: minmax(0, 1fr); } }
 
-/* Promise band right under the hero: invitation only, data stays with the club */
+/* Below the stage on the start page: what it is and the demo button, next to it the survey */
+.hero-info { margin-top: -1px; padding: 29px 0 56px; } /* overlaps the stage: no hairline between them */
+.hero-info p.lead { margin-top: 0; }
+.hero-info .proof { margin-top: 0; max-width: none; }
+
+/* Stage of the start page: headline with the app, then the sport photos. A swipeable strip; carousel.js adds the dots
+   and moves it on by itself. All slides are as high as the highest one. */
+.stage { background: var(--black); color: #fff; padding: 20px 0 0; }
+.slides { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; border-radius: 18px; }
+.slides::-webkit-scrollbar { display: none; }
+.slide { position: relative; flex: 0 0 100%; min-width: 0; margin: 0; scroll-snap-align: start; aspect-ratio: 2 / 1; overflow: hidden; background: #222; }
+.slide > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+figure.slide::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgb(0 0 0 / 0.5) 0%, rgb(0 0 0 / 0) 28%), linear-gradient(20deg, rgb(0 0 0 / 0.75) 0%, rgb(0 0 0 / 0.35) 38%, rgb(0 0 0 / 0) 62%); pointer-events: none; }
+.slide figcaption { position: absolute; inset: auto 0 0 0; z-index: 1; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; padding: clamp(16px, 4vw, 40px); }
+.slide-title { font: 800 clamp(30px, 6vw, 68px)/0.95 var(--font-cond); letter-spacing: 0.005em; text-shadow: 0 2px 18px rgb(0 0 0 / 0.35); }
+.slide-title mark { background: none; color: var(--yellow); }
+.credit { font-size: 12px; color: rgb(255 255 255 / 0.8); text-shadow: 0 1px 4px rgb(0 0 0 / 0.6); }
+.credit a { color: inherit; }
+.slide-handball img { object-position: 50% 30%; }
+.slide-football img { object-position: 50% 60%; }
+.slide-volleyball img { object-position: 50% 35%; }
+.slide-intro { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; background: linear-gradient(120deg, #1b1b1b 40%, #2b2817); }
+.intro-text { align-self: center; padding: 28px 0 28px clamp(16px, 4vw, 40px); }
+.slide-intro h1 { font-size: clamp(38px, 5.7vw, 62px); }
+.slide-intro h1 mark { background: none; color: var(--yellow); }
+/* The phones do not make the slide higher: they stand on its upper edge and run out at the bottom */
+.intro-shots { position: relative; }
+.intro-shots img { position: absolute; top: 34px; left: 2%; width: 44%; border-radius: 20px; box-shadow: 0 18px 40px rgb(0 0 0 / 0.5); border: 1px solid #333; transform: rotate(3deg); }
+.intro-shots img:nth-child(2) { top: 72px; left: 50%; }
+.stage .quote-dots { justify-content: center; margin-top: 12px; }
+/* The current dot as a bar that fills in the 7 seconds until the next photo (carousel.js, data-progress) */
+.progress-dots button[aria-current="true"] { width: 44px; }
+.progress-dots button[aria-current="true"]::before { width: 34px; border-radius: 4px; background: #555 linear-gradient(var(--yellow), var(--yellow)) no-repeat left / 100% 100%; }
+.progress-dots button[data-run]::before { animation: dot-fill 7s linear both; }
+@keyframes dot-fill { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
+@media (prefers-reduced-motion: reduce) { .progress-dots button[data-run]::before { animation: none; } }
+@media (max-width: 860px) { .slide { aspect-ratio: 16 / 9; } }
+/* Phones: upright slides, the app below the headline */
+@media (max-width: 560px) {
+  .stage { padding-top: 12px; }
+  .slides { border-radius: 12px; }
+  .slide { aspect-ratio: 4 / 5; }
+  .credit { font-size: 11px; }
+  .slide-football img { object-position: 82% 60%; }
+  .slide-volleyball img { object-position: 46% 35%; }
+  .slide-handball img { object-position: 42% 30%; }
+  .slide-intro { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(150px, 1fr); gap: 0; }
+  .intro-text { align-self: start; padding: 20px 16px 0; }
+  .intro-text .eyebrow { font-size: 13px; margin-bottom: 10px; }
+  .intro-shots img { top: 22px; left: 9%; width: 38%; border-radius: 14px; }
+  .intro-shots img:nth-child(2) { top: 40px; left: 53%; }
+}
+/* Promise band below: invitation only, data stays with the club */
 .promise { background: var(--yellow); color: var(--black); padding: 30px 0; }
 .promise .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 48px; }
 .promise-item { display: flex; gap: 16px; align-items: flex-start; }
