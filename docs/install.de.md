@@ -1,6 +1,6 @@
 # Kabine installieren
 
-Kabine läuft im eigenen Cloudflare-Konto deines Vereins. Niemand sonst hostet eure Daten, und für einen kleinen Verein reicht der kostenlose Tarif von Cloudflare (größere Vereine: 5 US-Dollar im Monat, siehe [Kosten und Grenzen](#kosten-und-grenzen)). Diese Anleitung dauert etwa 30 Minuten. Es gibt auch eine [englische Fassung](install.md).
+Kabine läuft im eigenen Cloudflare-Konto deines Vereins. Niemand sonst hostet eure Daten, und für einen kleinen Verein reicht der kostenlose Tarif von Cloudflare (größere Vereine: 5 US-Dollar im Monat, siehe [Kosten und Grenzen](#kosten-und-grenzen)). Diese Anleitung dauert etwa 30 Minuten. Technisches Vorwissen brauchst du nicht: Geh die Schritte einfach der Reihe nach durch. Es gibt auch eine [englische Fassung](install.md).
 
 ## Was du brauchst
 

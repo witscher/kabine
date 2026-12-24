@@ -126,12 +126,12 @@ figure.slide::after { content: ""; position: absolute; inset: 0; background: lin
 }
 /* Promise band below: invitation only, data stays with the club */
 .promise { background: var(--yellow); color: var(--black); padding: 30px 0; }
-.promise .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 48px; }
+.promise .wrap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px 40px; }
 .promise-item { display: flex; gap: 16px; align-items: flex-start; }
 .promise-item svg { flex: none; margin-top: 2px; }
-.promise-item h2 { font-size: clamp(28px, 3.6vw, 38px); }
+.promise-item h2 { font-size: clamp(28px, 2.6vw, 34px); }
 .promise-item p { margin-top: 6px; font-size: 17px; line-height: 1.45; }
-@media (max-width: 760px) { .promise .wrap { grid-template-columns: 1fr; } }
+@media (max-width: 960px) { .promise .wrap { grid-template-columns: 1fr; } }
 
 /* Sections */
 section { padding: 64px 0; }

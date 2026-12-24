@@ -1,6 +1,6 @@
 # Installing Kabine
 
-Kabine runs in your club's own Cloudflare account. Nobody else hosts your data, and for a small club Cloudflare's free plan is enough (larger clubs: 5 US dollars a month, see [Costs and limits](#costs-and-limits)). This guide takes about 30 minutes.
+Kabine runs in your club's own Cloudflare account. Nobody else hosts your data, and for a small club Cloudflare's free plan is enough (larger clubs: 5 US dollars a month, see [Costs and limits](#costs-and-limits)). This guide takes about 30 minutes. You need no technical knowledge: just follow the steps in order.
 
 ## What you need
 
