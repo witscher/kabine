@@ -102,7 +102,7 @@
       <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.8"/><path d="m8 12.4 2.8 2.8L16.2 9.6"/></svg>
       <div>
         <h2>Kein technisches Vorwissen nötig</h2>
-        <p>Ein Knopf richtet alles ein, ein Assistent führt durch den Rest. Kein Server, keine Programmierung, in etwa 30 Minuten fertig.</p>
+        <p>In 5 Minuten per Knopfdruck installiert, in etwa 20 Minuten mit dem Assistenten eingerichtet. Kein Server, keine Programmierung.</p>
       </div>
     </div>
   </div>
@@ -241,7 +241,7 @@
       <details class="faq"><summary>Wer hat Zugriff auf unsere Daten?</summary><p>Nur der Verein. Jede Installation liegt im eigenen Cloudflare-Konto des Vereins. Es gibt keinen zentralen Kabine-Server, und die Entwickler von Kabine haben keinen Zugriff auf die Daten irgendeines Vereins. In der App sieht jede Person nur, was ihre Rolle braucht: Absagegründe zum Beispiel nur Trainer und Admins.</p></details>
       <details class="faq"><summary>Ist Kabine DSGVO-konform?</summary><p>Kabine ist auf Datensparsamkeit gebaut: Von Spielern und Eltern nur Vorname, Nachname und Jahrgang, kein Tracking, Löschfristen eingebaut. Ob die Verarbeitung im Verein rechtmäßig ist, verantwortet der Verein selbst. Dafür gibt es eine vollständige Liste der gespeicherten Daten (wer sieht was, wann wird es gelöscht) und eine Vorlage für die Datenschutzerklärung: <a href="/docs/datenschutz/">Datenschutz und Datenverzeichnis</a>.</p></details>
       <details class="faq"><summary>Brauchen Kinder ein eigenes Handy oder eine E-Mail-Adresse?</summary><p>Nein. Eltern sagen für ihre Kinder zu und ab. Kinder mit eigenem Gerät bekommen über einen Link Zugang, ohne E-Mail-Adresse und ohne Telefonnummer. Die Eltern legen fest, was ihr Kind in der App darf, und geben Profilbilder frei.</p></details>
-      <details class="faq"><summary>Wie viel Arbeit macht der Betrieb?</summary><p>Die Installation dauert etwa 30 Minuten. Danach gibt es keinen Server zu pflegen: Updates werden mit einem Klick übernommen, der Saisonwechsel läuft einmal im Jahr mit einem Assistenten, und der Datenexport sichert alles in eine Datei. Trainer verwalten ihre Mannschaften selbst.</p></details>
+      <details class="faq"><summary>Wie viel Arbeit macht der Betrieb?</summary><p>Die Installation ist in 5 Minuten erledigt, die Einrichtung mit dem Assistenten dauert etwa 20 Minuten. Am schnellsten geht es mit einer Excel-Liste aller Spieler und ihrer Mannschaften: Kabine liest sie ein und legt alle auf einmal an.</p><p>Danach gibt es keinen Server zu pflegen: Updates werden mit einem Klick übernommen, der Saisonwechsel läuft einmal im Jahr mit einem Assistenten, und der Datenexport sichert alles in eine Datei. Trainer verwalten ihre Mannschaften selbst.</p></details>
       <details class="faq"><summary>Was passiert, wenn wir aufhören?</summary><p>Der Verein exportiert seine Daten und löscht Worker, Datenbank, KV-Speicher und Warteschlange im eigenen Cloudflare-Konto. Dann sind die Daten weg. Es gibt keinen Anbieter, bei dem man kündigen oder eine Löschung beantragen muss.</p></details>
       <details class="faq"><summary>Für welche Sportarten eignet sich Kabine?</summary><p>Kabine ist in einem Handballverein entstanden und bringt für Handball Altersklassen, Spielzeiten, Helferdienste und die Spielpläne aus handball4all und handball.net mit. Für Volleyball gibt es ebenfalls Altersklassen, Spielzeiten, Helferdienste und die Spielpläne aus SAMS. Für Fußball und andere Sportarten gibt es Grundeinstellungen. Weitere Sportarten und Spielplan-Systeme können über GitHub beigesteuert werden.</p></details>
       <details class="faq"><summary>Gibt es Support?</summary><p>Kabine ist freie Software ohne kommerziellen Support. Fragen, Fehler und Ideen gehören in die Issues auf GitHub. Ausprobieren lässt sich alles vorher in der Demo.</p></details>
@@ -272,8 +272,9 @@
   <div class="wrap two">
     <div>
       <p class="kicker">Installation</p>
-      <h2>In etwa 30 Minuten im eigenen Konto.</h2>
+      <h2>In 5 Minuten installiert, in 20 eingerichtet.</h2>
       <p class="sub">Technisches Vorwissen ist nicht nötig. Es braucht nur ein Cloudflare-Konto (der kostenlose Tarif reicht für einen kleinen Verein), ein GitHub-Konto und am besten eine Domain des Vereins. Der Knopf legt alles an, man wählt nur ein Passwort für den ersten Admin. Updates werden später mit einem Klick installiert.</p>
+      <p class="sub"><b>Tipp:</b> Leg dir vorher eine Excel-Liste aller Spieler mit ihren Mannschaften bereit. Dann geht die Einrichtung besonders schnell.</p>
       <div class="cta">
         <a class="btn primary on-light" href="https://deploy.workers.cloudflare.com/?url=https://github.com/witscher/kabine">Bei Cloudflare installieren</a>
         <a class="btn ghost on-light" href="/docs/installation/">Anleitung</a>

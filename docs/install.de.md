@@ -1,12 +1,13 @@
 # Kabine installieren
 
-Kabine läuft im eigenen Cloudflare-Konto deines Vereins. Niemand sonst hostet eure Daten, und für einen kleinen Verein reicht der kostenlose Tarif von Cloudflare (größere Vereine: 5 US-Dollar im Monat, siehe [Kosten und Grenzen](#kosten-und-grenzen)). Diese Anleitung dauert etwa 30 Minuten. Technisches Vorwissen brauchst du nicht: Geh die Schritte einfach der Reihe nach durch. Es gibt auch eine [englische Fassung](install.md).
+Kabine läuft im eigenen Cloudflare-Konto deines Vereins. Niemand sonst hostet eure Daten, und für einen kleinen Verein reicht der kostenlose Tarif von Cloudflare (größere Vereine: 5 US-Dollar im Monat, siehe [Kosten und Grenzen](#kosten-und-grenzen)). Die Installation selbst ist in 5 Minuten erledigt, die Einrichtung danach dauert etwa 20 Minuten. Technisches Vorwissen brauchst du nicht: Geh die Schritte einfach der Reihe nach durch. Es gibt auch eine [englische Fassung](install.md).
 
 ## Was du brauchst
 
 - Ein **Cloudflare-Konto** für den Verein (kostenlos). Leg es mit einer E-Mail-Adresse des Vereins an, nicht mit einer privaten, damit es einen Vorstandswechsel übersteht.
 - Ein **GitHub-Konto**. Der Deploy-Knopf legt dort eine Kopie von Kabine an, und Updates kommen als Pull Request in diese Kopie.
 - Am besten eine **Domain in Cloudflare**, zum Beispiel `app.dein-verein.de`. Passkeys sind an die Adresse der App gebunden, wähl also die endgültige Adresse, bevor du Leute einlädst. Zum Ausprobieren reicht eine `*.workers.dev`-Adresse.
+- Am besten eine **Excel-Liste aller Spieler** mit Vorname, Nachname, Jahrgang und Mannschaft. Der Einrichtungsassistent liest sie ein und legt Mannschaften und Spieler auf einmal an; das spart die meiste Zeit.
 
 ## 1. Bereitstellen
 

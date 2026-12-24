@@ -1,12 +1,13 @@
 # Installing Kabine
 
-Kabine runs in your club's own Cloudflare account. Nobody else hosts your data, and for a small club Cloudflare's free plan is enough (larger clubs: 5 US dollars a month, see [Costs and limits](#costs-and-limits)). This guide takes about 30 minutes. You need no technical knowledge: just follow the steps in order.
+Kabine runs in your club's own Cloudflare account. Nobody else hosts your data, and for a small club Cloudflare's free plan is enough (larger clubs: 5 US dollars a month, see [Costs and limits](#costs-and-limits)). Installing is done in 5 minutes, setting up afterwards takes about 20 minutes. You need no technical knowledge: just follow the steps in order.
 
 ## What you need
 
 - A **Cloudflare account** for the club (free). Create it with a club e-mail address, not a private one, so it survives a change of board.
 - A **GitHub account**. The deploy button puts a copy of Kabine there, and updates arrive as pull requests in that copy.
 - Ideally a **domain in Cloudflare**, for example `app.your-club.org`. Passkeys are bound to the address of the app, so choose the final address before you invite people. A `*.workers.dev` address works for trying Kabine out.
+- Ideally an **Excel list of all players** with first name, last name, birth year and team. The setup wizard reads it and creates teams and players at once; that saves the most time.
 
 ## 1. Deploy
 

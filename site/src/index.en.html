@@ -102,7 +102,7 @@
       <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.8"/><path d="m8 12.4 2.8 2.8L16.2 9.6"/></svg>
       <div>
         <h2>No technical knowledge needed</h2>
-        <p>One button sets everything up, a wizard guides you through the rest. No server, no programming, done in about 30 minutes.</p>
+        <p>Installed in 5 minutes at the press of a button, set up in about 20 minutes with the wizard. No server, no programming.</p>
       </div>
     </div>
   </div>
@@ -241,7 +241,7 @@
       <details class="faq"><summary>Who has access to our data?</summary><p>Only the club. Every installation lives in the club's own Cloudflare account. There is no central Kabine server, and the developers of Kabine have no access to any club's data. Inside the app, everyone sees only what their role needs: decline reasons, for example, only coaches and admins.</p></details>
       <details class="faq"><summary>Is Kabine GDPR compliant?</summary><p>Kabine is built for data minimisation: of players and parents only first name, last name and year of birth, no tracking, deletion periods built in. Whether the processing in the club is lawful remains the club's responsibility. For that there is a complete list of the stored data (who sees what, when it is deleted) and a template for the privacy policy: <a href="/en/docs/privacy/">privacy and data inventory</a>.</p></details>
       <details class="faq"><summary>Do children need their own phone or an e-mail address?</summary><p>No. Parents respond for their children. Children with a device of their own get access by link, without an e-mail address and without a phone number. Parents decide what their child may do in the app and approve profile pictures.</p></details>
-      <details class="faq"><summary>How much work is running it?</summary><p>Installing takes about 30 minutes. After that there is no server to look after: updates are installed with one click, the season change runs once a year with a wizard, and the data export saves everything to a file. Coaches manage their teams themselves.</p></details>
+      <details class="faq"><summary>How much work is running it?</summary><p>Installing is done in 5 minutes, setting up with the wizard takes about 20 minutes. It is quickest with an Excel list of all players and their teams: Kabine reads it and creates everyone at once.</p><p>After that there is no server to look after: updates are installed with one click, the season change runs once a year with a wizard, and the data export saves everything to a file. Coaches manage their teams themselves.</p></details>
       <details class="faq"><summary>What happens if we stop?</summary><p>The club exports its data and deletes the Worker, database, KV store and queue in its own Cloudflare account. Then the data is gone. There is no provider to cancel or to ask for deletion.</p></details>
       <details class="faq"><summary>Which sports does Kabine suit?</summary><p>Kabine started in a handball club and brings age groups, playing times, helper duties and the game schedules from handball4all and handball.net for handball. Volleyball has its own age groups, playing times and helper duties too, with game schedules from SAMS. Football and other sports have basic settings. More sports and fixture systems can be contributed on GitHub.</p></details>
       <details class="faq"><summary>Is there support?</summary><p>Kabine is free software without commercial support. Questions, bugs and ideas go into the issues on GitHub. You can try everything in the demo first.</p></details>
@@ -272,8 +272,9 @@
   <div class="wrap two">
     <div>
       <p class="kicker">Installation</p>
-      <h2>About 30 minutes, in your own account.</h2>
+      <h2>Installed in 5 minutes, set up in 20.</h2>
       <p class="sub">No technical knowledge needed. All it takes is a Cloudflare account (the free plan is enough for a small club), a GitHub account and ideally a domain of the club. The button creates everything; you only choose a password for the first admin. Updates are installed later with one click.</p>
+      <p class="sub"><b>Tip:</b> have an Excel list of all players with their teams at hand. Then setting up is especially quick.</p>
       <div class="cta">
         <a class="btn primary on-light" href="https://deploy.workers.cloudflare.com/?url=https://github.com/witscher/kabine">Install on Cloudflare</a>
         <a class="btn ghost on-light" href="/en/docs/install/">Installation guide</a>
