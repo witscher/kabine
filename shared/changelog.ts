@@ -36,30 +36,32 @@ export interface CoachNote {
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
     version: "1.1.0",
-    date: "2026-12-23",
+    date: "2026-12-24",
     items: () => [
-      t`After this update players and parents see each other's first names only; letters of the last name are added when two people share one. Admins can choose first name and initial or full names under Administration → Club.`,
-      everyone(t`Special events can ask everyone for a yes or no, with one tap and no reason. Whoever has not answered is reminded 7 and 2 days before.`),
-      t`Special events you already created with optional attendance now ask everyone for an answer too, with reminders. A last day to respond can be set.`,
-      t`New module (beta): tournament. For your own club or with other clubs: check-in on the phone, teams, schedule, results and tables, and a trial run beforehand. Switch it on under Administration → Modules.`,
-      t`Helper duties are simpler: one duty plan says which duties a game gets and who helps, in one sentence per duty. What you set up before stays.`,
-      t`The administration has a search, shows what is still missing and lists the events of all teams.`,
-      t`Chats can delete messages by themselves after 7 to 180 days. Until you choose a period under Administration → Club, everything stays as it was.`,
-      everyone(t`Results can appear sooner, because coaches can enter them. "Win", "Draw" or "Loss" now also shows for games without a league table.`),
-      everyone(t`Coaches can record that someone came late. It counts as present; only you, your parents and the coaches see it.`),
+      t`Admins can now choose whether only first names or first and last names of the players are shown.`,
+      everyone(t`Special events can ask for a response and send reminders automatically.`),
+      t`New module (beta): tournaments within the club or with other clubs.`,
+      t`Helper duties are easier to set up.`,
+      t`The administration has a search and lists the events of all teams.`,
+      t`Chats can delete old messages automatically.`,
+      everyone(t`Coaches can enter the results of games.`),
+      everyone(t`Attendance now also has "Late".`),
     ],
     coaches: () => [
       {
-        text: t`Your event page now starts with who is in and who is missing. Move, edit, cancel and delete are in the menu at the top right, and before a game a short list says what is still to do.`,
+        text: t`The event page shows first who is in and who is missing.`,
       },
       {
-        text: t`Attendance after an event: tap a name and choose. New is "Late": it counts as present and has its own number in the statistics.`,
+        text: t`You can now mark someone as "Late" in the attendance.`,
       },
       {
-        text: t`Once a game has started, you can enter the result on its page. If the game schedule brings one later, that one counts.`,
+        text: t`You can enter the result of a game yourself.`,
       },
       {
-        text: t`Games you create by hand can be edited, cancelled and marked as a friendly. The place can also be free text, such as "Barbecue area at the lake", also for special events.`,
+        text: t`You can edit and cancel games you created by hand and mark them as a friendly.`,
+      },
+      {
+        text: t`For these games and for special events you can enter any place.`,
       },
     ],
   },
