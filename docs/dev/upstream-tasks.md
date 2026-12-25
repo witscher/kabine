@@ -8,6 +8,11 @@ Format per entry: date, title, what changed and why, where in the code (file and
 
 ## Open
 
+- **2026-12-25 Push texts name the team and, for parents, the child.** A push "Not taking place: Training" did not say which team it was about. Children play in two teams and parents have several children, so they had to open the app to find out.
+  - *Training:* pushes name the team in the title ("Training mC", a joint training "Training mC + mD"): not taking place, taking place after all, changed, training time changed. The same label is used in the text of the reminders to respond, in "responded for …" and in the coaches' push about a late decline.
+  - *Child:* for parents the text starts with "For Marie: ", "For Marie and Ben: " or "For you and Marie: " (cancelled, taking place after all, changed or info, training time changed, game moved or cancelled by the schedule import, no longer invited to a special event). Nothing is added when it is only about the person themselves. The name is also there for parents with one child, as in the squad pushes. First names only, and only of the account's own children.
+  - *Code:* `forWhom` in `worker/domain/notify.ts`, `pushTitle` in `worker/domain/events.ts`, used in `worker/routes/events.ts`, `worker/routes/plans.ts`, `worker/routes/games.ts` and `worker/cron.ts`; tests in `test/push-wording.test.ts`. No migration.
+  - *For Kabine:* the pushes with one text for everybody become a text per recipient (`notifyPersons` with a function). Check that a joint event still sends one push per account, and use whole sentences per case for Lingui instead of joining a prefix.
 - **2026-12-22 Proposal: module "Tournament" for special events, with a tournament mode of the app.** The club app got a small separate site to run an in-house youth tournament (check-in, random teams, schedule, results, tables, final, printouts) and used it at a real one. The maintainer wants this as a Kabine module, but inside the app and attached to a special event. This is a proposal, not a finished port: plan it first and settle the open questions with the maintainer before building.
   - *Decided by the maintainer:*
     - The tournament belongs to a special event. No separate site, no separate sign-in.
